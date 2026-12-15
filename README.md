@@ -100,6 +100,7 @@ It works with the official fillable 5e sheet and with D&D Beyond's PDF exports. 
 | G | Open rpgbot.net's guide to the class |
 | O | Open the character's sheet |
 | ? | Show or hide the shortcuts |
+| C | Hide or show the character list, for a narrow window (remembered) |
 | Q | Quit (asks first in the middle of a level-up or a new character) |
 
 ## Where things come from

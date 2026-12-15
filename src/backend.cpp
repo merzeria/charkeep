@@ -13,6 +13,7 @@
 #include <QRandomGenerator>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QSettings>
 #include <QStandardPaths>
 #include <QUrl>
 #include <memory>
@@ -83,6 +84,10 @@ QString signedNumber(int n) {
 Backend::Backend(const QString &storePath, const QStringList &helper, QObject *parent)
     : QObject(parent), m_storePath(storePath.isEmpty() ? defaultStorePath() : storePath),
       m_helper(helper.isEmpty() ? bundledHelper() : helper) {
+    m_settingsPath = storePath.isEmpty() && qEnvironmentVariableIsEmpty("OMASHEET_STORE")
+                         ? QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation) + "/omasheet.ini"
+                         : QFileInfo(m_storePath).absolutePath() + "/.omasheet-window.ini";
+    m_listOpen = QSettings(m_settingsPath, QSettings::IniFormat).value("window/listOpen", true).toBool();
     // The bar plugin writes the store too; follow it, once its write settles.
     m_reload.setSingleShot(true);
     m_reload.setInterval(150);
@@ -767,4 +772,12 @@ void Backend::dismissResult() {
         return;
     m_result.clear();
     emit resultChanged();
+}
+
+void Backend::setListOpen(bool open) {
+    if (open == m_listOpen)
+        return;
+    m_listOpen = open;
+    QSettings(m_settingsPath, QSettings::IniFormat).setValue("window/listOpen", open);
+    emit listOpenChanged();
 }

@@ -190,14 +190,23 @@ Item {
     function toggleProficient() { if (row.kind === "weapon") backend.changeEquipment("weapon", row.index, "proficient") }
     function add() { picker.open() }
 
-    RowLayout {
+    // Side by side when there's room; in a narrow window the summary goes
+    // on top, scrolling on its own, and the list below.
+    readonly property bool stacked: width < 680
+
+    GridLayout {
         anchors.fill: parent
-        spacing: 20
+        columns: page.stacked ? 1 : 2
+        rowSpacing: 16
+        columnSpacing: 20
 
         // Everything carried, by kind.
         ColumnLayout {
+            Layout.row: page.stacked ? 1 : 0
+            Layout.column: 0
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.minimumWidth: 240
             spacing: 8
 
             RowLayout {
@@ -207,6 +216,7 @@ Item {
                     text: page.section === "extras" ? qsTr("Bonuses and traits") : qsTr("Equipment")
                     font.pixelSize: 20
                     font.bold: true
+                    elide: Text.ElideRight
                 }
                 Button {
                     objectName: "addButton"
@@ -334,8 +344,13 @@ Item {
 
         // What it adds up to.
         Rectangle {
-            Layout.preferredWidth: 290
-            Layout.fillHeight: true
+            objectName: "equipmentSummary"
+            Layout.row: 0
+            Layout.column: page.stacked ? 0 : 1
+            Layout.preferredWidth: page.stacked ? -1 : 290
+            Layout.fillWidth: page.stacked
+            Layout.fillHeight: !page.stacked
+            Layout.preferredHeight: page.stacked ? Math.min(summary.implicitHeight + 36, page.height * 0.4) : -1
             radius: theme.radius
             color: win.surface
 
@@ -352,6 +367,7 @@ Item {
                     spacing: 10
 
                     RowLayout {
+                        Layout.fillWidth: true
                         spacing: 18
                         ColumnLayout {
                             spacing: 0
@@ -369,9 +385,19 @@ Item {
                             Label { text: win.signed(page.derived.initiative || 0); font.pixelSize: 22; font.bold: true }
                             Label { text: qsTr("Initiative"); color: win.subtle; font.pixelSize: 12 }
                         }
+                        // A sheet's speed can be long ("30 ft. (Walking)"):
+                        // it takes what room is left, and wraps.
                         ColumnLayout {
                             spacing: 0
-                            Label { text: page.derived.speed || "—"; font.pixelSize: 15; font.bold: true; textFormat: Text.PlainText }
+                            Layout.fillWidth: true
+                            Label {
+                                Layout.fillWidth: true
+                                text: page.derived.speed || "—"
+                                font.pixelSize: 15
+                                font.bold: true
+                                textFormat: Text.PlainText
+                                wrapMode: Text.Wrap
+                            }
                             Label { text: qsTr("Speed"); color: win.subtle; font.pixelSize: 12 }
                         }
                     }

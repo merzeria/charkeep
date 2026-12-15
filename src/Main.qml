@@ -169,6 +169,7 @@ ApplicationWindow {
     Shortcut { sequence: "H"; enabled: win.free && win.view === "overview" && backend.current >= 0; onActivated: overviewPage.focusHp() }
     Shortcut { sequence: "X"; enabled: win.free && win.view === "overview" && backend.current >= 0; onActivated: overviewPage.focusXp() }
     Shortcut { sequence: "L"; enabled: win.free && backend.current >= 0; onActivated: backend.longRest() }
+    Shortcut { sequence: "C"; enabled: !win.typing && !win.asking; onActivated: backend.listOpen = !backend.listOpen }
     Shortcut { sequence: "R"; enabled: win.free && win.view === "overview" && backend.current >= 0; onActivated: overviewPage.openShortRest() }
     // 1 to 9 use one of the character's first nine resources.
     Instantiator {
@@ -207,9 +208,11 @@ ApplicationWindow {
             spacing: 0
 
             // The characters, as the bar plugin keeps them.
+            // C hides it, to give the page the room; ↑ ↓ still switch.
             Rectangle {
                 id: listPane
                 objectName: "listPane"
+                visible: backend.listOpen
                 Layout.preferredWidth: 250
                 Layout.fillHeight: true
                 color: win.surface
@@ -221,13 +224,25 @@ ApplicationWindow {
                     anchors.margins: 12
                     spacing: 8
 
-                    Label {
-                        Layout.leftMargin: 8
-                        Layout.topMargin: 6
-                        text: qsTr("Characters")
-                        font.pixelSize: 13
-                        font.bold: true
-                        color: win.subtle
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Label {
+                            Layout.leftMargin: 8
+                            Layout.fillWidth: true
+                            text: qsTr("Characters")
+                            font.pixelSize: 13
+                            font.bold: true
+                            color: win.subtle
+                        }
+                        Button {
+                            objectName: "hideListButton"
+                            text: qsTr("Hide  (C)")
+                            flat: true
+                            font.pixelSize: 12
+                            Material.roundedScale: theme.radius
+                            focusPolicy: Qt.NoFocus
+                            onClicked: backend.listOpen = false
+                        }
                     }
 
                     ListView {
@@ -351,59 +366,90 @@ ApplicationWindow {
                     anchors.margins: 28
                     spacing: 18
 
-                    // The character's name and where its sheet is.
-                    RowLayout {
+                    // The character's name and where its sheet is, with the
+                    // page's buttons beside it, or under it when it's narrow.
+                    GridLayout {
+                        id: header
                         Layout.fillWidth: true
                         visible: backend.current >= 0 && !builder.active
-                        spacing: 16
+                        columns: width >= actions.rowWidth + (backend.listOpen ? 280 : 420) ? 2 : 1
+                        rowSpacing: 8
+                        columnSpacing: 16
 
-                        ColumnLayout {
+                        RowLayout {
                             Layout.fillWidth: true
-                            spacing: 2
-                            Label {
-                                objectName: "characterName"
-                                Layout.fillWidth: true
-                                text: win.character.name || ""
-                                textFormat: Text.PlainText
-                                font.pixelSize: 28
-                                font.bold: true
-                                elide: Text.ElideRight
+                            spacing: 12
+                            Button {
+                                objectName: "showListButton"
+                                visible: !backend.listOpen
+                                text: qsTr("Characters  (C)")
+                                flat: true
+                                Material.roundedScale: theme.radius
+                                focusPolicy: Qt.NoFocus
+                                onClicked: backend.listOpen = true
                             }
-                            Label {
+                            ColumnLayout {
                                 Layout.fillWidth: true
-                                text: [qsTr("%1 %2").arg(win.character.className || qsTr("Adventurer")).arg(win.character.sheetLevel || 1),
-                                       win.character.subclass && win.character.subclass.name ? win.character.subclass.name : "",
-                                       win.character.rules === "2024" ? qsTr("2024 rules") : qsTr("2014 rules")]
-                                      .filter(function (s) { return s !== "" }).join(" · ")
-                                textFormat: Text.PlainText
-                                color: win.subtle
-                                elide: Text.ElideRight
+                                Layout.minimumWidth: 120
+                                spacing: 2
+                                Label {
+                                    objectName: "characterName"
+                                    Layout.fillWidth: true
+                                    text: win.character.name || ""
+                                    textFormat: Text.PlainText
+                                    font.pixelSize: 28
+                                    font.bold: true
+                                    elide: Text.ElideRight
+                                }
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: [qsTr("%1 %2").arg(win.character.className || qsTr("Adventurer")).arg(win.character.sheetLevel || 1),
+                                           win.character.subclass && win.character.subclass.name ? win.character.subclass.name : "",
+                                           win.character.rules === "2024" ? qsTr("2024 rules") : qsTr("2014 rules")]
+                                          .filter(function (s) { return s !== "" }).join(" · ")
+                                    textFormat: Text.PlainText
+                                    color: win.subtle
+                                    elide: Text.ElideRight
+                                }
                             }
                         }
-                        Button {
-                            objectName: "equipmentButton"
-                            visible: !backend.leveling && win.view === "equipment"
-                            text: win.mode === "equipment" ? qsTr("Bonuses and traits  (B)") : qsTr("Equipment  (E)")
-                            flat: true
-                            Material.roundedScale: theme.radius
-                            focusPolicy: Qt.NoFocus
-                            onClicked: win.mode = win.mode === "equipment" ? "extras" : "equipment"
-                        }
-                        Button {
-                            visible: !backend.leveling && win.view === "equipment"
-                            text: qsTr("Character  (Esc)")
-                            flat: true
-                            Material.roundedScale: theme.radius
-                            focusPolicy: Qt.NoFocus
-                            onClicked: win.mode = "overview"
-                        }
-                        Button {
-                            visible: (win.character.pdf || "") !== ""
-                            text: qsTr("Open sheet")
-                            flat: true
-                            Material.roundedScale: theme.radius
-                            focusPolicy: Qt.NoFocus
-                            onClicked: backend.openSheet()
+                        Flow {
+                            id: actions
+                            // As wide as the buttons in one row.
+                            readonly property real rowWidth: {
+                                let w = 0, n = 0
+                                for (const c of children) if (c.visible) { w += c.implicitWidth; n++ }
+                                return w + Math.max(0, n - 1) * spacing
+                            }
+                            Layout.fillWidth: header.columns === 1
+                            Layout.preferredWidth: header.columns === 1 ? -1 : rowWidth
+                            Layout.alignment: Qt.AlignVCenter
+                            spacing: 8
+                            Button {
+                                objectName: "equipmentButton"
+                                visible: !backend.leveling && win.view === "equipment"
+                                text: win.mode === "equipment" ? qsTr("Bonuses and traits  (B)") : qsTr("Equipment  (E)")
+                                flat: true
+                                Material.roundedScale: theme.radius
+                                focusPolicy: Qt.NoFocus
+                                onClicked: win.mode = win.mode === "equipment" ? "extras" : "equipment"
+                            }
+                            Button {
+                                visible: !backend.leveling && win.view === "equipment"
+                                text: qsTr("Character  (Esc)")
+                                flat: true
+                                Material.roundedScale: theme.radius
+                                focusPolicy: Qt.NoFocus
+                                onClicked: win.mode = "overview"
+                            }
+                            Button {
+                                visible: (win.character.pdf || "") !== ""
+                                text: qsTr("Open sheet")
+                                flat: true
+                                Material.roundedScale: theme.radius
+                                focusPolicy: Qt.NoFocus
+                                onClicked: backend.openSheet()
+                            }
                         }
                     }
 
@@ -444,6 +490,7 @@ ApplicationWindow {
 
                         Equipment {
                             id: equipmentView
+                            objectName: "equipmentView"
                             section: win.mode === "extras" ? "extras" : "gear"
                         }
 
@@ -527,6 +574,7 @@ ApplicationWindow {
                     { keys: "/", action: qsTr("Search the list") },
                     { keys: "O", action: qsTr("Open the character's sheet") },
                     { keys: "?", action: qsTr("Show or hide the shortcuts") },
+                    { keys: "C", action: qsTr("Hide or show the character list") },
                     { keys: "Q", action: qsTr("Quit") },
                     { keys: "N", action: qsTr("Make a new character") },
                     { keys: "I", action: qsTr("Add a character from their PDF sheet") },

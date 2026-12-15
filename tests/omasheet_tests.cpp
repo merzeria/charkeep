@@ -1458,6 +1458,41 @@ private slots:
         QCoreApplication::removeTranslator(&translator);
     }
 
+    void windowFitsANarrowWindow() {
+        Window w;
+        QVERIFY(w.window && QTest::qWaitForWindowExposed(w.window));
+        w.window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(w.window));
+        w.backend.selectId("hollis");
+        auto *list = item(w.window->contentItem(), "listPane");
+        QVERIFY(list->isVisible());
+
+        // C hides the list, and it stays hidden the next time.
+        QTest::keyClick(w.window, Qt::Key_C);
+        QTRY_VERIFY(!list->isVisible());
+        QVERIFY(!Backend(w.table.store(), w.table.helper()).listOpen());
+        // ↑ ↓ still switch characters.
+        QTest::keyClick(w.window, Qt::Key_Down);
+        QCOMPARE(w.backend.character().value("id").toString(), QString("mira"));
+        QTest::keyClick(w.window, Qt::Key_Up);
+
+        // In a narrow window the Equipment page puts its summary on top.
+        w.window->resize(700, 800);
+        QTest::keyClick(w.window, Qt::Key_E);
+        auto *equipment = w.window->findChild<QObject *>("equipmentView");
+        QVERIFY(equipment);
+        QTRY_VERIFY(equipment->property("stacked").toBool());
+        auto *summary = item(w.window->contentItem(), "equipmentSummary");
+        auto *rows = item(w.window->contentItem(), "equipmentList");
+        QVERIFY(summary->mapToScene({0, 0}).y() < rows->mapToScene({0, 0}).y());
+        // Nothing reaches past the window's edge.
+        QVERIFY(summary->mapToScene({summary->width(), 0}).x() <= w.window->width());
+
+        QTest::keyClick(w.window, Qt::Key_C);
+        QTRY_VERIFY(list->isVisible());
+        QVERIFY2(w.warnings.isEmpty(), qPrintable(w.warnings.join('\n')));
+    }
+
     void windowRestsAndSpendsFromTheKeyboard() {
         Window w;
         QVERIFY(w.window && QTest::qWaitForWindowExposed(w.window));

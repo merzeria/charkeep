@@ -44,6 +44,8 @@ class Backend : public QObject {
     Q_PROPERTY(QString guideUrl READ guideUrl NOTIFY currentChanged)
     // What a sheet write or a new character just did, until dismissed.
     Q_PROPERTY(QVariantMap notice READ notice NOTIFY noticeChanged)
+    // Whether the character list beside the page is shown; remembered.
+    Q_PROPERTY(bool listOpen READ listOpen WRITE setListOpen NOTIFY listOpenChanged)
     // The D&D 5e Wiki's magic items, once asked for.
     Q_PROPERTY(QVariantList wikiItems READ wikiItems NOTIFY wikiItemsChanged)
 
@@ -176,7 +178,11 @@ public:
     static QVariantMap applyLevelInput(const QString &text, int current);
     static QVariantMap applyHpInput(const QString &text, const QVariantMap &hp);
 
+    bool listOpen() const { return m_listOpen; }
+    void setListOpen(bool open);
+
 signals:
+    void listOpenChanged();
     void charactersChanged();
     void currentChanged();
     void wizardChanged();
@@ -216,6 +222,10 @@ private:
     void flushSheetWrites();
 
     QString m_storePath;
+    // This computer's window settings: in the config folder, or beside a
+    // list given by path (a test's, or OMASHEET_STORE's), never the user's.
+    QString m_settingsPath;
+    bool m_listOpen = true;
     QStringList m_helper;
     QFileSystemWatcher m_watcher;
     QTimer m_reload;
