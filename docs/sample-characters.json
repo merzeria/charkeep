@@ -1,0 +1,879 @@
+{
+  "characters": [
+    {
+      "build": {
+        "abilities": {
+          "cha": 8,
+          "con": 14,
+          "dex": 14,
+          "int": 12,
+          "str": 17,
+          "wis": 10
+        },
+        "alignment": "",
+        "background": "Soldier",
+        "carryLarger": false,
+        "expertise": [],
+        "feats": [
+          "Savage Attacker"
+        ],
+        "features": [
+          "Human: Resourceful",
+          "Human: Skillful",
+          "Human: Versatile"
+        ],
+        "languages": "Common",
+        "player": "",
+        "saves": [
+          "str",
+          "con"
+        ],
+        "size": "Medium",
+        "skills": [
+          "athletics",
+          "intimidation",
+          "perception",
+          "survival",
+          "acrobatics"
+        ],
+        "slots": [],
+        "species": "Human",
+        "speed": 30,
+        "spells": [],
+        "tools": "Gaming Set"
+      },
+      "className": "Fighter",
+      "equipment": {
+        "armor": {
+          "magic": 0,
+          "name": "Chain Mail"
+        },
+        "coins": {
+          "gp": 18
+        },
+        "items": [
+          {
+            "name": "Dungeoneer's Pack",
+            "qty": 1,
+            "weight": 61.5
+          },
+          {
+            "name": "Arrows (20)",
+            "qty": 1,
+            "weight": 1
+          },
+          {
+            "name": "Gaming Set",
+            "qty": 1,
+            "weight": 0
+          },
+          {
+            "name": "Healer's Kit",
+            "qty": 1,
+            "weight": 3
+          },
+          {
+            "name": "Quiver",
+            "qty": 1,
+            "weight": 1
+          },
+          {
+            "name": "Traveler's Clothes",
+            "qty": 1,
+            "weight": 4
+          }
+        ],
+        "weapons": [
+          {
+            "magic": 0,
+            "name": "Greatsword"
+          },
+          {
+            "magic": 0,
+            "name": "Flail"
+          },
+          {
+            "magic": 0,
+            "name": "Javelin",
+            "qty": 8
+          },
+          {
+            "magic": 0,
+            "name": "Spear"
+          },
+          {
+            "magic": 0,
+            "name": "Shortbow"
+          }
+        ]
+      },
+      "hp": {
+        "current": 9,
+        "max": 12,
+        "temp": 0
+      },
+      "id": "ysolde-marr",
+      "level": 1,
+      "milestone": true,
+      "name": "Ysolde Marr",
+      "pdf": "",
+      "rules": "2024",
+      "sheetLevel": 1,
+      "stats": {
+        "abilities": {
+          "cha": {
+            "mod": -1,
+            "score": 8
+          },
+          "con": {
+            "mod": 2,
+            "score": 14
+          },
+          "dex": {
+            "mod": 2,
+            "score": 14
+          },
+          "int": {
+            "mod": 1,
+            "score": 12
+          },
+          "str": {
+            "mod": 3,
+            "score": 17
+          },
+          "wis": {
+            "mod": 0,
+            "score": 10
+          }
+        },
+        "ac": 16,
+        "currentHp": null,
+        "initiative": 2,
+        "maxHp": 12,
+        "passive": 12,
+        "saves": {
+          "cha": {
+            "prof": 0,
+            "value": -1
+          },
+          "con": {
+            "prof": 1,
+            "value": 4
+          },
+          "dex": {
+            "prof": 0,
+            "value": 2
+          },
+          "int": {
+            "prof": 0,
+            "value": 1
+          },
+          "str": {
+            "prof": 1,
+            "value": 5
+          },
+          "wis": {
+            "prof": 0,
+            "value": 0
+          }
+        },
+        "skills": {
+          "acrobatics": {
+            "ability": "dex",
+            "prof": 1,
+            "value": 4
+          },
+          "animalHandling": {
+            "ability": "wis",
+            "prof": 0,
+            "value": 0
+          },
+          "arcana": {
+            "ability": "int",
+            "prof": 0,
+            "value": 1
+          },
+          "athletics": {
+            "ability": "str",
+            "prof": 1,
+            "value": 5
+          },
+          "deception": {
+            "ability": "cha",
+            "prof": 0,
+            "value": -1
+          },
+          "history": {
+            "ability": "int",
+            "prof": 0,
+            "value": 1
+          },
+          "insight": {
+            "ability": "wis",
+            "prof": 0,
+            "value": 0
+          },
+          "intimidation": {
+            "ability": "cha",
+            "prof": 1,
+            "value": 1
+          },
+          "investigation": {
+            "ability": "int",
+            "prof": 0,
+            "value": 1
+          },
+          "medicine": {
+            "ability": "wis",
+            "prof": 0,
+            "value": 0
+          },
+          "nature": {
+            "ability": "int",
+            "prof": 0,
+            "value": 1
+          },
+          "perception": {
+            "ability": "wis",
+            "prof": 1,
+            "value": 2
+          },
+          "performance": {
+            "ability": "cha",
+            "prof": 0,
+            "value": -1
+          },
+          "persuasion": {
+            "ability": "cha",
+            "prof": 0,
+            "value": -1
+          },
+          "religion": {
+            "ability": "int",
+            "prof": 0,
+            "value": 1
+          },
+          "sleightOfHand": {
+            "ability": "dex",
+            "prof": 0,
+            "value": 2
+          },
+          "stealth": {
+            "ability": "dex",
+            "prof": 0,
+            "value": 2
+          },
+          "survival": {
+            "ability": "wis",
+            "prof": 1,
+            "value": 2
+          }
+        },
+        "speed": "30 ft.",
+        "spellAtk": null,
+        "spellDc": null,
+        "tempHp": null,
+        "weapons": [
+          {
+            "atk": 5,
+            "damage": "2d6+3 slashing",
+            "index": 1,
+            "name": "Greatsword"
+          },
+          {
+            "atk": 5,
+            "damage": "1d8+3 bludgeoning",
+            "index": 2,
+            "name": "Flail"
+          },
+          {
+            "atk": 5,
+            "damage": "1d6+3 piercing",
+            "index": 3,
+            "name": "Javelin"
+          },
+          {
+            "atk": 5,
+            "damage": "1d6+3 piercing",
+            "index": 4,
+            "name": "Spear"
+          },
+          {
+            "atk": 4,
+            "damage": "1d6+2 piercing",
+            "index": 5,
+            "name": "Shortbow"
+          },
+          {
+            "atk": 5,
+            "damage": "4 bludgeoning",
+            "index": 6,
+            "name": "Unarmed Strike"
+          }
+        ]
+      },
+      "xp": 0
+    },
+    {
+      "build": {
+        "abilities": {
+          "cha": 8,
+          "con": 14,
+          "dex": 14,
+          "int": 14,
+          "str": 15,
+          "wis": 10
+        },
+        "alignment": "",
+        "background": "Sage",
+        "carryLarger": false,
+        "expertise": [],
+        "feats": [
+          "Magic Initiate (Wizard)"
+        ],
+        "features": [
+          "Gnome: Darkvision",
+          "Gnome: Gnomish Cunning",
+          "Gnome: Gnomish Lineage"
+        ],
+        "languages": "Common",
+        "player": "",
+        "saves": [
+          "int",
+          "wis"
+        ],
+        "size": "Small",
+        "skills": [
+          "arcana",
+          "history",
+          "investigation",
+          "insight"
+        ],
+        "slots": [],
+        "species": "Gnome",
+        "speed": 30,
+        "spells": [],
+        "tools": "Calligrapher's Supplies"
+      },
+      "className": "Wizard",
+      "equipment": {
+        "coins": {
+          "gp": 13
+        },
+        "items": [
+          {
+            "name": "Arcane Focus",
+            "qty": 1,
+            "weight": 1
+          },
+          {
+            "name": "Robe",
+            "qty": 2,
+            "weight": 4
+          },
+          {
+            "name": "Spellbook",
+            "qty": 1,
+            "weight": 3
+          },
+          {
+            "name": "Scholar's Pack",
+            "qty": 1,
+            "weight": 10
+          },
+          {
+            "name": "Calligrapher's Supplies",
+            "qty": 1,
+            "weight": 5
+          },
+          {
+            "name": "Book",
+            "qty": 1,
+            "weight": 5
+          },
+          {
+            "name": "Parchment (1 sheet)",
+            "qty": 8,
+            "weight": 0
+          }
+        ],
+        "weapons": [
+          {
+            "magic": 0,
+            "name": "Dagger",
+            "qty": 2
+          },
+          {
+            "magic": 0,
+            "name": "Quarterstaff"
+          }
+        ]
+      },
+      "hp": {
+        "current": 8,
+        "max": 8,
+        "temp": 0
+      },
+      "id": "brindle-underbough",
+      "level": 1,
+      "milestone": true,
+      "name": "Brindle Underbough",
+      "pdf": "",
+      "rules": "2024",
+      "sheetLevel": 1,
+      "stats": {
+        "abilities": {
+          "cha": {
+            "mod": -1,
+            "score": 8
+          },
+          "con": {
+            "mod": 2,
+            "score": 14
+          },
+          "dex": {
+            "mod": 2,
+            "score": 14
+          },
+          "int": {
+            "mod": 2,
+            "score": 14
+          },
+          "str": {
+            "mod": 2,
+            "score": 15
+          },
+          "wis": {
+            "mod": 0,
+            "score": 10
+          }
+        },
+        "ac": 12,
+        "currentHp": null,
+        "initiative": 2,
+        "maxHp": 8,
+        "passive": 10,
+        "saves": {
+          "cha": {
+            "prof": 0,
+            "value": -1
+          },
+          "con": {
+            "prof": 0,
+            "value": 2
+          },
+          "dex": {
+            "prof": 0,
+            "value": 2
+          },
+          "int": {
+            "prof": 1,
+            "value": 4
+          },
+          "str": {
+            "prof": 0,
+            "value": 2
+          },
+          "wis": {
+            "prof": 1,
+            "value": 2
+          }
+        },
+        "skills": {
+          "acrobatics": {
+            "ability": "dex",
+            "prof": 0,
+            "value": 2
+          },
+          "animalHandling": {
+            "ability": "wis",
+            "prof": 0,
+            "value": 0
+          },
+          "arcana": {
+            "ability": "int",
+            "prof": 1,
+            "value": 4
+          },
+          "athletics": {
+            "ability": "str",
+            "prof": 0,
+            "value": 2
+          },
+          "deception": {
+            "ability": "cha",
+            "prof": 0,
+            "value": -1
+          },
+          "history": {
+            "ability": "int",
+            "prof": 1,
+            "value": 4
+          },
+          "insight": {
+            "ability": "wis",
+            "prof": 1,
+            "value": 2
+          },
+          "intimidation": {
+            "ability": "cha",
+            "prof": 0,
+            "value": -1
+          },
+          "investigation": {
+            "ability": "int",
+            "prof": 1,
+            "value": 4
+          },
+          "medicine": {
+            "ability": "wis",
+            "prof": 0,
+            "value": 0
+          },
+          "nature": {
+            "ability": "int",
+            "prof": 0,
+            "value": 2
+          },
+          "perception": {
+            "ability": "wis",
+            "prof": 0,
+            "value": 0
+          },
+          "performance": {
+            "ability": "cha",
+            "prof": 0,
+            "value": -1
+          },
+          "persuasion": {
+            "ability": "cha",
+            "prof": 0,
+            "value": -1
+          },
+          "religion": {
+            "ability": "int",
+            "prof": 0,
+            "value": 2
+          },
+          "sleightOfHand": {
+            "ability": "dex",
+            "prof": 0,
+            "value": 2
+          },
+          "stealth": {
+            "ability": "dex",
+            "prof": 0,
+            "value": 2
+          },
+          "survival": {
+            "ability": "wis",
+            "prof": 0,
+            "value": 0
+          }
+        },
+        "speed": "30 ft.",
+        "spellAtk": 4,
+        "spellDc": 12,
+        "tempHp": null,
+        "weapons": [
+          {
+            "atk": 4,
+            "damage": "1d4+2 piercing",
+            "index": 1,
+            "name": "Dagger"
+          },
+          {
+            "atk": 4,
+            "damage": "1d6+2 bludgeoning",
+            "index": 2,
+            "name": "Quarterstaff"
+          },
+          {
+            "atk": 4,
+            "damage": "3 bludgeoning",
+            "index": 3,
+            "name": "Unarmed Strike"
+          }
+        ]
+      },
+      "xp": 300
+    },
+    {
+      "build": {
+        "abilities": {
+          "cha": 8,
+          "con": 13,
+          "dex": 14,
+          "int": 12,
+          "str": 15,
+          "wis": 12
+        },
+        "alignment": "",
+        "background": "Acolyte",
+        "carryLarger": false,
+        "expertise": [],
+        "feats": [
+          "Magic Initiate (Cleric)"
+        ],
+        "features": [
+          "Dwarf: Darkvision",
+          "Dwarf: Dwarven Resilience",
+          "Dwarf: Dwarven Toughness",
+          "Dwarf: Stonecunning"
+        ],
+        "languages": "Common",
+        "player": "",
+        "saves": [
+          "wis",
+          "cha"
+        ],
+        "size": "Medium",
+        "skills": [
+          "insight",
+          "religion",
+          "medicine",
+          "persuasion"
+        ],
+        "slots": [],
+        "species": "Dwarf",
+        "speed": 30,
+        "spells": [],
+        "tools": "Calligrapher's Supplies"
+      },
+      "className": "Cleric",
+      "equipment": {
+        "armor": {
+          "magic": 0,
+          "name": "Chain Shirt"
+        },
+        "coins": {
+          "gp": 15
+        },
+        "items": [
+          {
+            "name": "Holy Symbol",
+            "qty": 2,
+            "weight": 1
+          },
+          {
+            "name": "Priest's Pack",
+            "qty": 1,
+            "weight": 24
+          },
+          {
+            "name": "Calligrapher's Supplies",
+            "qty": 1,
+            "weight": 5
+          },
+          {
+            "name": "Book",
+            "qty": 1,
+            "weight": 5
+          },
+          {
+            "name": "Parchment (1 sheet)",
+            "qty": 10,
+            "weight": 0
+          },
+          {
+            "name": "Robe",
+            "qty": 1,
+            "weight": 4
+          }
+        ],
+        "shield": {
+          "magic": 0
+        },
+        "weapons": [
+          {
+            "magic": 0,
+            "name": "Mace"
+          }
+        ]
+      },
+      "hp": {
+        "current": 10,
+        "max": 10,
+        "temp": 0
+      },
+      "id": "pell",
+      "level": 1,
+      "milestone": true,
+      "name": "Pell",
+      "pdf": "",
+      "rules": "2024",
+      "sheetLevel": 1,
+      "stats": {
+        "abilities": {
+          "cha": {
+            "mod": -1,
+            "score": 8
+          },
+          "con": {
+            "mod": 1,
+            "score": 13
+          },
+          "dex": {
+            "mod": 2,
+            "score": 14
+          },
+          "int": {
+            "mod": 1,
+            "score": 12
+          },
+          "str": {
+            "mod": 2,
+            "score": 15
+          },
+          "wis": {
+            "mod": 1,
+            "score": 12
+          }
+        },
+        "ac": 17,
+        "currentHp": null,
+        "initiative": 2,
+        "maxHp": 10,
+        "passive": 11,
+        "saves": {
+          "cha": {
+            "prof": 1,
+            "value": 1
+          },
+          "con": {
+            "prof": 0,
+            "value": 1
+          },
+          "dex": {
+            "prof": 0,
+            "value": 2
+          },
+          "int": {
+            "prof": 0,
+            "value": 1
+          },
+          "str": {
+            "prof": 0,
+            "value": 2
+          },
+          "wis": {
+            "prof": 1,
+            "value": 3
+          }
+        },
+        "skills": {
+          "acrobatics": {
+            "ability": "dex",
+            "prof": 0,
+            "value": 2
+          },
+          "animalHandling": {
+            "ability": "wis",
+            "prof": 0,
+            "value": 1
+          },
+          "arcana": {
+            "ability": "int",
+            "prof": 0,
+            "value": 1
+          },
+          "athletics": {
+            "ability": "str",
+            "prof": 0,
+            "value": 2
+          },
+          "deception": {
+            "ability": "cha",
+            "prof": 0,
+            "value": -1
+          },
+          "history": {
+            "ability": "int",
+            "prof": 0,
+            "value": 1
+          },
+          "insight": {
+            "ability": "wis",
+            "prof": 1,
+            "value": 3
+          },
+          "intimidation": {
+            "ability": "cha",
+            "prof": 0,
+            "value": -1
+          },
+          "investigation": {
+            "ability": "int",
+            "prof": 0,
+            "value": 1
+          },
+          "medicine": {
+            "ability": "wis",
+            "prof": 1,
+            "value": 3
+          },
+          "nature": {
+            "ability": "int",
+            "prof": 0,
+            "value": 1
+          },
+          "perception": {
+            "ability": "wis",
+            "prof": 0,
+            "value": 1
+          },
+          "performance": {
+            "ability": "cha",
+            "prof": 0,
+            "value": -1
+          },
+          "persuasion": {
+            "ability": "cha",
+            "prof": 1,
+            "value": 1
+          },
+          "religion": {
+            "ability": "int",
+            "prof": 1,
+            "value": 3
+          },
+          "sleightOfHand": {
+            "ability": "dex",
+            "prof": 0,
+            "value": 2
+          },
+          "stealth": {
+            "ability": "dex",
+            "prof": 0,
+            "value": 2
+          },
+          "survival": {
+            "ability": "wis",
+            "prof": 0,
+            "value": 1
+          }
+        },
+        "speed": "30 ft.",
+        "spellAtk": 3,
+        "spellDc": 11,
+        "tempHp": null,
+        "weapons": [
+          {
+            "atk": 4,
+            "damage": "1d6+2 bludgeoning",
+            "index": 1,
+            "name": "Mace"
+          },
+          {
+            "atk": 4,
+            "damage": "3 bludgeoning",
+            "index": 2,
+            "name": "Unarmed Strike"
+          }
+        ]
+      },
+      "xp": 0
+    }
+  ],
+  "version": 1
+}

@@ -166,7 +166,10 @@ Item {
             Component.onCompleted: if (!maker.draft.name) nameField.forceActiveFocus()
 
             ColumnLayout {
-                Layout.preferredWidth: 300
+                // A layout fills by default; this one keeps its width so the
+                // class list beside it gets the rest.
+                Layout.fillWidth: false
+                Layout.preferredWidth: 360
                 Layout.fillHeight: true
                 spacing: 12
                 TextField {

@@ -1,10 +1,12 @@
 # Omasheet
 
-![Omasheet showing a fighter's weapons, armor and gear, with Armor Class and carried weight beside them](docs/screenshot.png)
+![Omasheet showing a fighter's page: a level-up waiting, her Armor Class, initiative, speed and attacks](docs/character.png)
 
 Make D&D 5e characters, keep what they carry, and level them up one step at a time, with everything written to a PDF sheet. Omasheet works on the characters kept by the Omasheet panel in the Omarchy bar, which handles dice, hit points and XP at the table; the app takes what needs choices.
 
 ## A new character
+
+![The first step of a new character: name, rules and levelling, beside the list of classes](docs/builder.png)
 
 N makes one without D&D Beyond, by the 2014 or the 2024 rules, chosen per character:
 
@@ -17,6 +19,8 @@ N makes one without D&D Beyond, by the 2014 or the 2024 rules, chosen per charac
 - **Review**, then it's made, ready to print with S.
 
 ## What they carry
+
+![A fighter's weapons, armor and gear, with Armor Class and carried weight beside them](docs/equipment.png)
 
 E opens the character's equipment, and A adds to it from the SRD's weapons, armor, gear and magic items, the D&D 5e Wiki's 700 magic items (type two letters to see them), or anything typed by name, a homebrew weapon with its own damage included. A magic item from the wiki knows whether it needs attunement, and simple bonuses on its page (+1 to AC and saving throws, a spell attack bonus, Constitution 19) count once it's attuned.
 
@@ -43,6 +47,8 @@ For a character with a sheet, the sheet's own hit points, saves, skills and spee
 S makes a fresh copy of the official fillable sheet (downloaded once from Wizards of the Coast and checked) filled with the character: scores, saves and skills ticked, attacks, equipment, features, proficiencies, spells and slots. It goes in `~/Documents/Omasheet/`, never over an existing file, and becomes the sheet of a character who had none. A D&D Beyond export can be copied onto it too, to print on the plain sheet.
 
 ## Levelling up
+
+![A wizard's level-up asking how many hit points level 2 adds: the average or a roll](docs/levelup.png)
 
 A level-up goes through:
 
@@ -105,5 +111,7 @@ bin/build
 bin/test
 cmake --install build --prefix ~/.local   # adds it to the app launcher
 ```
+
+`bin/screenshots` remakes the pictures in `docs/` from the made-up characters in `docs/sample-characters.json`.
 
 `bin/test` runs the app's tests offscreen, including a level-up, a new character and equipment driven through the window with the keyboard, and `tests/test_sheet.py` for the sheet and wiki handling.

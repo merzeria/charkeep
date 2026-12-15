@@ -1280,8 +1280,12 @@ private slots:
         w.window->requestActivate();
         QVERIFY(QTest::qWaitForWindowActive(w.window));
 
+        w.window->resize(1040, 720);
         QTest::keyClick(w.window, Qt::Key_N);
         QVERIFY(w.builder.active());
+        // The class list gets the room beside the name, not a sliver of it.
+        QTRY_VERIFY(item(w.window->contentItem(), "classList")
+                    && item(w.window->contentItem(), "classList")->width() >= 300);
         // The name field has the keyboard; Enter leaves it for the class list.
         w.type("Pell");
         QTest::keyClick(w.window, Qt::Key_Return);

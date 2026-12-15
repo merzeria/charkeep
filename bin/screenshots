@@ -1,0 +1,25 @@
+#!/bin/bash
+# Remakes the README's pictures in docs/ from the made-up characters in
+# docs/sample-characters.json, never the real list: the app is pointed at a
+# temporary copy with OMASHEET_STORE. Uses Omarchy's look tool, so it needs
+# an Omarchy desktop, and the wiki for the level-up's class table.
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
+app="$repo/build/omasheet"
+[[ -x $app ]] || { echo "screenshots: build the app first with bin/build" >&2; exit 1; }
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+shot() {
+  local name=$1 keys=$2
+  # A fresh copy each time, so one picture never changes the next.
+  cp "$repo/docs/sample-characters.json" "$work/characters.json"
+  OMASHEET_STORE="$work/characters.json" omarchy agent look app --theme tokyo-night --size 1200x800 \
+    --after 4 --keys "$keys" --out "$repo/docs/$name.png" -- "$app" >/dev/null
+  echo "docs/$name.png"
+}
+
+shot character ""          # the README's first picture: Ysolde's page
+shot equipment "E"         # what she carries
+shot levelup "Down Space"  # Brindle's level-up, due from 300 XP
+shot builder "N"           # a new character
