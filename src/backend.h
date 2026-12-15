@@ -6,6 +6,7 @@
 
 #include "filepicker.h"
 #include <QStringList>
+#include <QDateTime>
 #include <QTimer>
 #include <QVariant>
 #include <functional>
@@ -46,6 +47,11 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantMap notice READ notice NOTIFY noticeChanged)
     // Whether the character list beside the page is shown; remembered.
     Q_PROPERTY(bool listOpen READ listOpen WRITE setListOpen NOTIFY listOpenChanged)
+    // The sheet's Features & Traits, as sections of features to read, and the
+    // sheet they were read from (they're for the current character only when
+    // that's its sheet).
+    Q_PROPERTY(QVariantList traits READ traits NOTIFY traitsChanged)
+    Q_PROPERTY(QString traitsPdf READ traitsPdf NOTIFY traitsChanged)
     // The D&D 5e Wiki's magic items, once asked for.
     Q_PROPERTY(QVariantList wikiItems READ wikiItems NOTIFY wikiItemsChanged)
 
@@ -180,10 +186,16 @@ public:
 
     bool listOpen() const { return m_listOpen; }
     QString storePath() const { return m_storePath; }
+    QVariantList traits() const { return m_traits; }
+    QString traitsPdf() const { return m_traitsPdf; }
+    // Reads them for the current character, unless they're read already and
+    // the sheet hasn't changed since.
+    Q_INVOKABLE void loadTraits();
     void setListOpen(bool open);
 
 signals:
     void listOpenChanged();
+    void traitsChanged();
     void charactersChanged();
     void currentChanged();
     void wizardChanged();
@@ -227,6 +239,9 @@ private:
     // list given by path (a test's, or OMASHEET_STORE's), never the user's.
     QString m_settingsPath;
     bool m_listOpen = true;
+    QVariantList m_traits;
+    QString m_traitsPdf;
+    QDateTime m_traitsTime;
     QStringList m_helper;
     QFileSystemWatcher m_watcher;
     QTimer m_reload;

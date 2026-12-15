@@ -516,6 +516,14 @@ Item {
                     onClicked: win.mode = "extras"
                 }
                 Button {
+                    objectName: "featuresButton"
+                    text: qsTr("Features  (F)")
+                    flat: true
+                    Material.roundedScale: theme.radius
+                    focusPolicy: Qt.NoFocus
+                    onClicked: win.mode = "features"
+                }
+                Button {
                     objectName: "sheetButton"
                     text: backend.loading.indexOf("fill") >= 0 ? qsTr("Making the sheet…") : qsTr("Printable sheet  (S)")
                     enabled: backend.loading.indexOf("fill") < 0

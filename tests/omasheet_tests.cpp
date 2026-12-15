@@ -186,6 +186,7 @@ QString fakeHelper(const QString &directory) {
                   "  item) echo '{\"ok\": true, \"item\": {\"name\": \"Bracers of the Table\", \"attunement\": true, \"effect\": {\"ac\": 9, \"score\": {\"str\": 19}}, \"url\": \"https://dnd-5e.fandom.com/wiki/Bracers_of_the_Table\", \"rarity\": \"Rare\"}}' ;;\n"
                   "  read) echo '{\"ok\": true, \"name\": \"Wren Ashby\", \"className\": \"Wizard\", \"xp\": 900, \"level\": 3, \"milestone\": false, \"rules\": \"2014\"}' ;;\n"
                   "  write) echo '{\"ok\": true}' ;;\n"
+                  "  traits) echo '{\"ok\": true, \"sections\": [{\"title\": \"Fighter Features\", \"features\": [{\"name\": \"Second Wind\", \"source\": \"PHB 91\", \"uses\": [\"2 / Long Rest\"], \"text\": \"Regain hit points.\", \"options\": []}]}, {\"title\": \"Gunslinger\", \"features\": [{\"name\": \"Trick Shots\", \"source\": \"CR\", \"uses\": [], \"text\": \"\", \"options\": [{\"name\": \"Deadeye Shot\", \"uses\": [\"Special\"], \"text\": \"Spend grit for <b>advantage</b>.\"}]}, {\"name\": \"Gunsmith\", \"source\": \"CR\", \"uses\": [], \"text\": \"Craft ammunition.\", \"options\": []}]}]}' ;;\n"
                   "  apply) echo '{\"ok\": true, \"written\": {\"AC\": \"19\"}, \"notes\": [], \"stats\": {\"ac\": 19, \"maxHp\": 36}}' ;;\n"
                   "  fill) echo '{\"ok\": true, \"path\": \"'\"$2\"'\", \"notes\": [], \"stats\": {\"ac\": 12, \"maxHp\": 8}}' ;;\n"
                   "esac\n");
@@ -1525,6 +1526,51 @@ private slots:
         QCOMPARE(got.at(0).at(0).toString(), QString("hollis"));
         // Another list's app is never handed to.
         QVERIFY(!other.handOff("mira"));
+    }
+
+    void windowShowsTheSheetsFeatures() {
+        Window w;
+        QVERIFY(w.window && QTest::qWaitForWindowExposed(w.window));
+        w.window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(w.window));
+        // Hollis's sheet, somewhere that exists.
+        const QString pdf = w.table.dir.filePath("hollis.pdf");
+        QVERIFY(write(pdf, "%PDF"));
+        QByteArray store = kStore;
+        store.replace("/sheets/hollis.pdf", pdf.toUtf8());
+        QVERIFY(write(w.table.store() + ".new", store));
+        QVERIFY(QFile::remove(w.table.store()));
+        QVERIFY(QFile::rename(w.table.store() + ".new", w.table.store()));
+        QTRY_COMPARE(w.backend.character().value("pdf").toString(), pdf);
+        w.backend.selectId("hollis");
+
+        QTest::keyClick(w.window, Qt::Key_F);
+        auto *page = w.window->findChild<QObject *>("featuresView");
+        QVERIFY(page);
+        QTRY_COMPARE(page->property("rows").toList().size(), 5);   // two titles, three features
+        QVERIFY(w.table.calls().contains("traits " + pdf));
+        // Opening it again reads nothing new: the sheet hasn't changed.
+        QTest::keyClick(w.window, Qt::Key_Escape);
+        QTest::keyClick(w.window, Qt::Key_F);
+        QTest::qWait(200);
+        QCOMPARE(w.table.calls().count("traits "), 1);
+
+        // The highlight starts on a feature, and ↓ skips the section title.
+        QCOMPARE(page->property("selected").toInt(), 1);
+        QTest::keyClick(w.window, Qt::Key_Down);
+        QCOMPARE(page->property("selected").toInt(), 3);
+
+        // / searches the descriptions and the choices within a feature too.
+        QTest::keyClick(w.window, Qt::Key_Slash);
+        w.type("grit");
+        QTRY_COMPARE(page->property("rows").toList().size(), 2);
+        QCOMPARE(page->property("rows").toList().at(1).toMap().value("feature").toMap().value("name").toString(),
+                 QString("Trick Shots"));
+        QTest::keyClick(w.window, Qt::Key_Escape);   // leaves the search, and clears it
+        QTRY_COMPARE(page->property("rows").toList().size(), 5);
+        QTest::keyClick(w.window, Qt::Key_Escape);   // back to the character
+        QTRY_COMPARE(w.window->property("view").toString(), QString("overview"));
+        QVERIFY2(w.warnings.isEmpty(), qPrintable(w.warnings.join('\n')));
     }
 
     void windowFitsANarrowWindow() {

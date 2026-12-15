@@ -29,7 +29,8 @@ ApplicationWindow {
                                    : backend.current < 0 ? "empty" : mode === "extras" ? "equipment" : mode
     readonly property var page: view === "builder" ? builderView.loader.item
                               : view === "wizard" ? wizardLoader.item
-                              : view === "equipment" ? equipmentView : null
+                              : view === "equipment" ? equipmentView
+                              : view === "features" ? featuresView : null
     // Letter keys are off while a text field has the keyboard, or typing a
     // spell's name would roll hit points.
     readonly property bool typing: activeFocusItem instanceof TextInput
@@ -113,7 +114,7 @@ ApplicationWindow {
     function back() {
         if (builder.active) builder.back()
         else if (backend.leveling) backend.back()
-        else if (view === "equipment") mode = "overview"
+        else if (view === "equipment" || view === "features") mode = "overview"
         else backend.dismissNotice()
     }
     function newCharacter() {
@@ -136,7 +137,10 @@ ApplicationWindow {
         sequence: "Escape"
         enabled: !win.asking
         onActivated: {
-            if (win.typing) listPane.forceActiveFocus()
+            if (win.typing) {
+                win.call("leaveSearch")
+                listPane.forceActiveFocus()
+            }
             else if (backend.error !== "") backend.clearError()
             else win.back()
         }
@@ -164,6 +168,12 @@ ApplicationWindow {
     Shortcut { sequence: "A"; enabled: !win.typing && !win.asking && win.view === "equipment"; onActivated: equipmentView.add() }
     Shortcut { sequence: "E"; enabled: win.free && backend.current >= 0; onActivated: win.mode = win.mode === "equipment" ? "overview" : "equipment" }
     Shortcut { sequence: "B"; enabled: win.free && backend.current >= 0; onActivated: win.mode = win.mode === "extras" ? "overview" : "extras" }
+    // F is the level-up's feat switch while levelling, and the features otherwise.
+    Shortcut {
+        sequence: "F"
+        enabled: win.free && backend.current >= 0 && !backend.leveling && !builder.active
+        onActivated: win.mode = win.mode === "features" ? "overview" : "features"
+    }
     Shortcut { sequence: "N"; enabled: win.free; onActivated: win.newCharacter() }
     Shortcut { sequence: "I"; enabled: win.free; onActivated: backend.addFromPdf() }
     Shortcut { sequence: "H"; enabled: win.free && win.view === "overview" && backend.current >= 0; onActivated: overviewPage.focusHp() }
@@ -193,7 +203,7 @@ ApplicationWindow {
         enabled: !win.typing && backend.stepName === "asi"
         onActivated: backend.setAsiMode(backend.choices.asiMode === "feat" ? "scores" : "feat")
     }
-    Shortcut { sequence: "/"; enabled: !win.typing && (backend.leveling || builder.active); onActivated: win.call("focusSearch") }
+    Shortcut { sequence: "/"; enabled: !win.typing && (backend.leveling || builder.active || win.view === "features"); onActivated: win.call("focusSearch") }
     Shortcut { sequence: "O"; enabled: win.free && win.hasSheet; onActivated: backend.openSheet() }
 
     // Right-to-left languages mirror the window; the Translator sets the
@@ -435,7 +445,7 @@ ApplicationWindow {
                                 onClicked: win.mode = win.mode === "equipment" ? "extras" : "equipment"
                             }
                             Button {
-                                visible: !backend.leveling && win.view === "equipment"
+                                visible: !backend.leveling && (win.view === "equipment" || win.view === "features")
                                 text: qsTr("Character  (Esc)")
                                 flat: true
                                 Material.roundedScale: theme.radius
@@ -456,7 +466,7 @@ ApplicationWindow {
                     StackLayout {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        currentIndex: ({ empty: 0, overview: 1, wizard: 2, equipment: 3, builder: 4 })[win.view]
+                        currentIndex: ({ empty: 0, overview: 1, wizard: 2, equipment: 3, builder: 4, features: 5 })[win.view]
 
                         // No characters: say where they come from.
                         Item {
@@ -496,6 +506,11 @@ ApplicationWindow {
 
                         Builder {
                             id: builderView
+                        }
+
+                        Features {
+                            id: featuresView
+                            objectName: "featuresView"
                         }
                     }
 
@@ -575,6 +590,7 @@ ApplicationWindow {
                     { keys: "O", action: qsTr("Open the character's sheet") },
                     { keys: "?", action: qsTr("Show or hide the shortcuts") },
                     { keys: "C", action: qsTr("Hide or show the character list") },
+                    { keys: "F", action: qsTr("The character's features, and what they do") },
                     { keys: "Q", action: qsTr("Quit") },
                     { keys: "N", action: qsTr("Make a new character") },
                     { keys: "I", action: qsTr("Add a character from their PDF sheet") },

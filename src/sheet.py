@@ -1656,6 +1656,121 @@ def cmd_stats(path):
     return out({"ok": True, "stats": stats_of(fields)})
 
 
+# The sheet's Features & Traits, as sections of features to read at the
+# table. D&D Beyond's export spreads them over FeaturesTraits1, 2, ... in a
+# regular layout:
+#   === FIGHTER FEATURES ===          a section
+#   * Second Wind • PHB-2024 91       a feature, and where it's from
+#   As a Bonus Action, you can ...    its description
+#      | 2 / Long Rest • 1 Bonus Action   how often, and what it takes
+#      | Deadeye Shot •                   a choice made within it (a trick
+#      When you make a firearm ...          shot, a weapon mastery), with its
+#         | Special                         own description and use
+#   | Gunslinger (CR)                  a subclass's features follow
+# The official sheet has one free-text box; it comes back as it is.
+TRAIT_FIELDS = re.compile(r"^(FeaturesTraits(\d+)|Features and Traits|Features & Traits|Feat\+Traits)$")
+MAX_TRAIT_TEXT = 60_000
+
+
+def trait_text(fields):
+    found = []
+    for name, field in fields.items():
+        value = getattr(field, "value", field)
+        m = TRAIT_FIELDS.match(name)
+        if m and isinstance(value, str) and value.strip():
+            found.append((int(m.group(2) or 0), name, value))
+    return "\n".join(v for _, _, v in sorted(found))[:MAX_TRAIT_TEXT]
+
+
+def paragraphs(lines):
+    text, para = [], []
+    for line in lines + [""]:
+        if line.strip():
+            para.append(clean(line, 2000))
+        elif para:
+            text.append(" ".join(para))
+            para = []
+    return "\n\n".join(text)
+
+
+def parse_traits(text):
+    sections, section, feature, option = [], None, None, None
+
+    def finish_option():
+        nonlocal option
+        if option is not None:
+            option["text"] = paragraphs(option.pop("lines"))
+            feature["options"].append(option)
+            option = None
+
+    def finish_feature():
+        nonlocal feature
+        finish_option()
+        if feature is not None:
+            feature["text"] = paragraphs(feature.pop("lines"))
+            section["features"].append(feature)
+            feature = None
+
+    def start_section(title):
+        nonlocal section
+        finish_feature()
+        section = {"title": clean(title, 80), "features": []}
+        sections.append(section)
+
+    for raw in text.splitlines():
+        line = raw.rstrip()
+        heading = re.match(r"^\s*=== (.+?) ===\s*$", line)
+        if heading:
+            start_section(heading.group(1).strip().title())
+            continue
+        star = re.match(r"^\* (.+?)(?:\s+•\s*(.*))?$", line)
+        if star:
+            if section is None:
+                start_section("")
+            finish_feature()
+            feature = {"name": clean(star.group(1), 80), "source": clean(star.group(2) or "", 60),
+                       "uses": [], "options": [], "lines": []}
+            continue
+        pipe = re.match(r"^(\s*)\|\s*(.*?)\s*$", line)
+        if pipe:
+            indent, body = len(pipe.group(1)), pipe.group(2)
+            left, bullet, right = body.partition("•")
+            left, right = left.strip(), right.strip()
+            if indent == 0 and not bullet and re.match(r"^[^:\d]+\([^)\d]*\)$", body):
+                # "| Gunslinger (CR)": the subclass's own features follow.
+                start_section(body)
+                continue
+            if feature is None:
+                continue
+            if bullet and not right:
+                finish_option()
+                option = {"name": clean(left, 80), "uses": [], "lines": []}
+                continue
+            use = clean(" · ".join(x for x in (left, right) if x), 80)
+            if use:
+                (option if option is not None and indent >= 6 else feature)["uses"].append(use)
+            continue
+        target = option if option is not None else feature
+        if target is not None:
+            target["lines"].append(line)
+        elif line.strip():
+            if section is None:
+                start_section("")
+            # Text outside any "* feature": the free-text box of the
+            # official sheet, or a section's own words.
+            feature = {"name": "", "source": "", "uses": [], "options": [], "lines": [line]}
+    finish_feature()
+    return [s for s in sections if s["features"] or s["title"]][:40]
+
+
+def cmd_traits(path):
+    opened, error = open_pdf(path)
+    if error is not None:
+        return error
+    _, fields = opened
+    return out({"ok": True, "sections": parse_traits(trait_text(fields))})
+
+
 def cmd_write(path, xp, level, class_name, hp_current=None, hp_temp=None):
     opened, error = open_pdf(path)
     if error is not None:
@@ -2167,6 +2282,8 @@ def main(argv):
             return cmd_read(path)
         if command == "stats":
             return cmd_stats(path)
+        if command == "traits":
+            return cmd_traits(path)
         if command == "write":
             opts, on = parse_args(rest, ["--xp", "--level", "--class", "--hp-current", "--hp-temp"], ["--milestone"])
             xp = None if "--milestone" in on else whole(opts["--xp"], 0, 10_000_000)

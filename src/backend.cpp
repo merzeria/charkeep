@@ -814,3 +814,23 @@ void Backend::setListOpen(bool open) {
     QSettings(m_settingsPath, QSettings::IniFormat).setValue("window/listOpen", open);
     emit listOpenChanged();
 }
+
+void Backend::loadTraits() {
+    const QString pdf = character().value("pdf").toString();
+    const QDateTime time = QFileInfo(pdf).lastModified();
+    if (pdf.isEmpty() || !QFileInfo::exists(pdf) || (pdf == m_traitsPdf && time == m_traitsTime)
+        || m_loading.contains("traits"))
+        return;
+    run(
+        "traits", {"traits", pdf},
+        [this, pdf, time](const QJsonObject &reply) {
+            m_traits = reply.value("sections").toArray().toVariantList();
+            m_traitsPdf = pdf;
+            m_traitsTime = time;
+            emit traitsChanged();
+            // Asked for another character's while this one was being read.
+            if (character().value("pdf").toString() != pdf)
+                loadTraits();
+        },
+        true);
+}

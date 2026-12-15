@@ -11,6 +11,7 @@
         <file alias="StepSpells.qml">StepSpells.qml</file>
         <file alias="StepReview.qml">StepReview.qml</file>
         <file alias="Equipment.qml">Equipment.qml</file>
+        <file alias="Features.qml">Features.qml</file>
         <file alias="AddPicker.qml">AddPicker.qml</file>
         <file alias="Builder.qml">Builder.qml</file>
         <file alias="omasheet.svg">../share/omasheet.svg</file>

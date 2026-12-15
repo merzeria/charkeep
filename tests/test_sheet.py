@@ -491,5 +491,52 @@ class Saving(unittest.TestCase):
         self.assertEqual(self.leftovers(), [])
 
 
+
+class Traits(unittest.TestCase):
+    # In D&D Beyond's layout, made up.
+    TEXT = """=== ROGUE FEATURES ===
+
+* Sneaky Step • PHB 10
+You can move quietly.
+
+Twice as quietly at night.
+
+   | 2 / Long Rest • 1 Bonus Action
+
+* Rogue Subclass • PHB 11
+| Night Walker (XY)
+
+* Tricks • XY
+   | Vanish •
+When you are seen, you can expend a use.
+      | Special
+
+=== FEATS ===
+
+* Lucky Start • PHB 200
+You reroll one die.
+"""
+
+    def test_sections_features_and_choices(self):
+        found = sheet.parse_traits(self.TEXT)
+        self.assertEqual([s["title"] for s in found], ["Rogue Features", "Night Walker (XY)", "Feats"])
+        step = found[0]["features"][0]
+        self.assertEqual((step["name"], step["source"]), ("Sneaky Step", "PHB 10"))
+        self.assertEqual(step["text"], "You can move quietly.\n\nTwice as quietly at night.")
+        self.assertEqual(step["uses"], ["2 / Long Rest · 1 Bonus Action"])
+        tricks = found[1]["features"][0]
+        self.assertEqual(tricks["options"], [{"name": "Vanish", "uses": ["Special"],
+                                              "text": "When you are seen, you can expend a use."}])
+        self.assertEqual(found[2]["features"][0]["text"], "You reroll one die.")
+
+    def test_the_official_sheets_box_comes_back_as_it_is(self):
+        found = sheet.parse_traits("Darkvision: 60 ft.\nRelentless <b>Endurance</b>")
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0]["features"][0]["text"], "Darkvision: 60 ft. Relentless <b>Endurance</b>")
+
+    def test_fields_in_their_order(self):
+        fields = {"FeaturesTraits2": "* B", "FeaturesTraits10": "* C", "FeaturesTraits1": "* A", "Other": "* X"}
+        self.assertEqual(sheet.trait_text(fields), "* A\n* B\n* C")
+
 if __name__ == "__main__":
     unittest.main()
