@@ -767,4 +767,49 @@ QJsonObject derive(const QJsonObject &c) {
     };
 }
 
+QJsonObject forPlugin(const QJsonObject &d) {
+    QJsonObject abilities, saves, skills;
+    const QJsonObject dAbilities = d.value("abilities").toObject();
+    for (auto it = dAbilities.begin(); it != dAbilities.end(); ++it) {
+        const QJsonObject a = it.value().toObject();
+        abilities[it.key()] = QJsonObject{{"score", a.value("score")}, {"mod", a.value("mod")}};
+    }
+    const QJsonObject dSaves = d.value("saves").toObject();
+    for (auto it = dSaves.begin(); it != dSaves.end(); ++it) {
+        const QJsonObject s = it.value().toObject();
+        saves[it.key()] = QJsonObject{{"value", s.value("value")}, {"prof", s.value("prof")}};
+    }
+    const QJsonObject dSkills = d.value("skills").toObject();
+    for (auto it = dSkills.begin(); it != dSkills.end(); ++it) {
+        const QJsonObject s = it.value().toObject();
+        skills[it.key()] = QJsonObject{{"value", s.value("value")}, {"prof", s.value("prof")}};
+    }
+    // The plugin shows eight; the unarmed strike comes last, so it's the one
+    // left out when there are more.
+    QJsonArray weapons;
+    for (const QJsonValue &v : d.value("attacks").toArray()) {
+        if (weapons.size() >= 8)
+            break;
+        const QJsonObject a = v.toObject();
+        weapons.append(QJsonObject{{"name", a.value("name").toString().left(40)},
+                                   {"atk", a.value("bonus").toString().toInt()},
+                                   {"damage", a.value("damage").toString().left(40)}});
+    }
+    const QJsonObject spells = d.value("spellcasting").toObject();
+    QJsonObject out{{"level", d.value("level")},
+                    {"abilities", abilities},
+                    {"saves", saves},
+                    {"skills", skills},
+                    {"weapons", weapons},
+                    {"initiative", d.value("initiative")},
+                    {"ac", d.value("ac")},
+                    {"passive", d.value("passive")},
+                    {"speed", d.value("speed").toString().left(30)}};
+    if (!spells.isEmpty()) {
+        out["spellAtk"] = spells.value("attack");
+        out["spellDc"] = spells.value("dc");
+    }
+    return out;
+}
+
 }  // namespace Character

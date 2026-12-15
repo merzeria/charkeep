@@ -42,6 +42,10 @@ bool proficientWith(const QJsonObject &c, const QJsonObject &weapon);
 
 // Everything the sheet shows that follows from the character's data.
 QJsonObject derive(const QJsonObject &c);
+// What derive() works out, in the shape the bar plugin reads off a sheet
+// (its "stats"), so the panel rolls with the app's numbers: the attacks
+// with what's carried, saves and skills with feats and items.
+QJsonObject forPlugin(const QJsonObject &derived);
 
 // Class resources at the character's level, each with its uses and what
 // brings them back ("short", "shortOne": one on a short rest, or "long").

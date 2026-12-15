@@ -170,11 +170,32 @@ void Backend::watch() {
     m_watcher.addPath(folder);
 }
 
+// The app's numbers for the bar plugin, in extras.app: it rolls with them
+// rather than the sheet's while they're for the character's level.
+static void withNumbers(QJsonObject &c) {
+    QJsonObject extras = c.value("extras").toObject();
+    extras["app"] = Character::forPlugin(Character::derive(c));
+    c["extras"] = extras;
+}
+
+static bool numbersCurrent(QJsonObject c) {
+    const QJsonValue before = c.value("extras").toObject().value("app");
+    withNumbers(c);
+    // Compared as text, after the round trip a save makes, so 3 and 3.0
+    // are the same.
+    const auto text = [](const QJsonValue &v) {
+        return QJsonDocument::fromJson(QJsonDocument(QJsonArray{v}).toJson(QJsonDocument::Compact))
+            .toJson(QJsonDocument::Compact);
+    };
+    return text(before) == text(c.value("extras").toObject().value("app"));
+}
+
 void Backend::load() {
     watch();
     const QString keep = character().value("id").toString();
     static const QRegularExpression validId("^[a-z0-9-]{1,40}$");
     QVariantList list;
+    QStringList stale;
     QFile file(m_storePath);
     m_storeMissing = !file.exists();
     if (file.open(QIODevice::ReadOnly)) {
@@ -184,6 +205,9 @@ void Backend::load() {
             c["pdf"] = absolutePdf(c.value("pdf").toString());
             if (!validId.match(c.value("id").toString()).hasMatch() || c.value("name").toString().trimmed().isEmpty())
                 continue;
+            // Checked on the character as it's stored, as saveCharacter sees it.
+            if (!numbersCurrent(value.toObject()))
+                stale << c.value("id").toString();
             c["levelNow"] = levelOf(c);
             c["sheetLevel"] = sheetLevelOf(c);
             c["due"] = levelOf(c) > sheetLevelOf(c);
@@ -194,6 +218,14 @@ void Backend::load() {
     }
     m_characters = list;
     m_current = list.isEmpty() ? -1 : 0;
+    // A character changed elsewhere (levelled up in the plugin, or saved by
+    // an older Omasheet) gets the app's numbers again. Saving reloads, and
+    // then they match, so this settles after one write.
+    if (!stale.isEmpty())
+        QTimer::singleShot(0, this, [this, stale] {
+            for (const QString &id : stale)
+                saveCharacter(id, [](QJsonObject &) {});
+        });
     for (int i = 0; i < list.size(); ++i)
         if (list[i].toMap().value("id").toString() == keep)
             m_current = i;
@@ -220,6 +252,7 @@ bool Backend::saveCharacter(const QString &id, const std::function<void(QJsonObj
         if (c.value("id").toString() == id) {
             c["pdf"] = absolutePdf(c.value("pdf").toString());
             change(c);
+            withNumbers(c);
             c["pdf"] = portablePdf(c.value("pdf").toString());
             list[i] = c;
             found = true;

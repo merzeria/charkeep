@@ -308,6 +308,55 @@ private slots:
         QTRY_COMPARE(backend.character().value("name").toString(), QString("Hollis the Bold"));
     }
 
+    void givesThePluginItsNumbers() {
+        Table table;
+        Backend backend(table.store(), table.helper());
+        // A list without them gets them once, and then stays as it is.
+        QTRY_VERIFY(table.character("mira").value("extras").toObject().contains("app"));
+        QTest::qWait(600);
+        const QDateTime settled = QFileInfo(table.store()).lastModified();
+        QTest::qWait(600);
+        QCOMPARE(QFileInfo(table.store()).lastModified(), settled);
+        QCOMPARE(table.character("hollis").value("custom").toString(), QString("keep"));
+
+        // What's carried in the app is what the plugin rolls.
+        backend.selectId("mira");
+        backend.addEquipment({{"kind", "weapon"}, {"name", "Pistol"}});
+        QTRY_VERIFY(!table.character("mira").value("extras").toObject().value("app").toObject().value("weapons")
+                         .toArray().isEmpty() &&
+                    table.character("mira").value("extras").toObject().value("app").toObject().value("weapons")
+                            .toArray().first().toObject().value("name").toString() == "Pistol");
+        const QJsonObject app = table.character("mira").value("extras").toObject().value("app").toObject();
+        const QJsonObject pistol = app.value("weapons").toArray().first().toObject();
+        QVERIFY(pistol.value("damage").toString().startsWith("1d10"));
+        QCOMPARE(app.value("level").toInt(), 2);
+        QCOMPARE(app.value("weapons").toArray().last().toObject().value("name").toString(), QString("Unarmed Strike"));
+        QVERIFY(app.value("skills").toObject().contains("arcana"));
+        QVERIFY(app.contains("spellDc"));
+
+        // Levelled up elsewhere: the numbers follow.
+        QByteArray store;
+        {
+            QFile file(table.store());
+            QVERIFY(file.open(QIODevice::ReadOnly));
+            store = file.readAll();
+        }
+        QJsonObject root = QJsonDocument::fromJson(store).object();
+        QJsonArray list = root.value("characters").toArray();
+        for (int i = 0; i < list.size(); ++i) {
+            QJsonObject c = list[i].toObject();
+            if (c.value("id") == "mira") {
+                c["sheetLevel"] = 3;
+                list[i] = c;
+            }
+        }
+        root["characters"] = list;
+        QVERIFY(write(table.store() + ".new", QJsonDocument(root).toJson()));
+        QVERIFY(QFile::remove(table.store()));
+        QVERIFY(QFile::rename(table.store() + ".new", table.store()));
+        QTRY_COMPARE(table.character("mira").value("extras").toObject().value("app").toObject().value("level").toInt(), 3);
+    }
+
     void stepsFollowThePlan() {
         Table table;
         Backend backend(table.store(), table.helper());
