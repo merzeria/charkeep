@@ -27,6 +27,7 @@ E opens the character's equipment, and A adds to it from the SRD's weapons, armo
 - **Weapons** show their attack bonus and damage as the character uses them: Finesse takes the better of Strength and Dexterity, proficiency follows the class and species (P overrides it), +1 to +3 weapons, Archery and Dueling, Mastery in the 2024 rules, and an Unarmed Strike with a monk's die.
 - **Armor Class** from the armor worn, its Dexterity limit, a shield, Unarmored Defense, Defense, magic items such as a Ring of Protection, and anything else as a bonus, with each part listed. Warnings come for armor the character isn't trained in, too little Strength, and Stealth disadvantage.
 - **Gear and coins**, counted and weighed against what the character can carry.
+- **Fighting style**: the ones the class chooses from in its rules (Archery, Defense, Great Weapon Fighting, the Paladin's Blessed Warrior and the rest), as many as it has at its level, from 1 for a Fighter, 2 for a Paladin or Ranger, and the Champion's second. Archery, Defense, Dueling, Thrown Weapon Fighting and Unarmed Fighting count in the attacks and Armor Class, and the rest are noted on the weapons they apply to. A style the character's sheet names (D&D Beyond lists it under Feats) counts without choosing it here, and the character builder asks a new Fighter for one.
 - **Magic items** with attunement, up to three; attuned items that set a score or add to saves count.
 
 W writes the attacks, Armor Class, coins, gear and attuned items to the sheet.

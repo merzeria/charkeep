@@ -25,6 +25,12 @@ ApplicationWindow {
     // What the window shows: the builder, a level-up, a character's
     // equipment, or the character.
     property string mode: "overview"
+    // The sheet's features are read whenever its character is opened, so a
+    // fighting style it names counts in the attacks without the Features
+    // page having been seen.
+    readonly property string sheetPdf: (backend.character || {}).pdf || ""
+    onSheetPdfChanged: if (sheetPdf !== "") Qt.callLater(backend.loadTraits)
+    Component.onCompleted: if (sheetPdf !== "") Qt.callLater(backend.loadTraits)
     readonly property string view: builder.active ? "builder" : backend.leveling ? "wizard"
                                    : backend.current < 0 ? "empty" : mode === "extras" ? "equipment" : mode
     readonly property var page: view === "builder" ? builderView.loader.item
@@ -50,7 +56,7 @@ ApplicationWindow {
         return ({ hp: qsTr("Hit points"), asi: qsTr("Ability or feat"), subclass: qsTr("Subclass"),
                   spells: qsTr("Spells"), review: qsTr("Review"), basics: qsTr("Name and class"),
                   species: qsTr("Species"), background: qsTr("Background"), abilities: qsTr("Abilities"),
-                  bonuses: qsTr("Increases"), skills: qsTr("Skills"), equipment: qsTr("Equipment") })[step] || step
+                  bonuses: qsTr("Increases"), skills: qsTr("Skills"), style: qsTr("Fighting style"), equipment: qsTr("Equipment") })[step] || step
     }
     function skillName(key) {
         return ({ acrobatics: qsTr("Acrobatics"), animalHandling: qsTr("Animal Handling"), arcana: qsTr("Arcana"),

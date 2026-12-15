@@ -1,5 +1,5 @@
 {
- "about": "Equipment, class proficiencies and kits, species, backgrounds and magic items from the System Reference Document 5.1 and 5.2 by Wizards of the Coast LLC, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Kits follow the 2024 Player's Handbook's first option. Firearms beyond the Pistol and Musket: the Dungeon Master's Guide's modern and futuristic ones, and the Gunslinger's (Matt Mercer's homebrew subclass), as dnd5e.wikidot.com lists them. Class resources follow the Player's Handbooks; Grit follows the Gunslinger. Conditions and exhaustion are summarised from the System Reference Document 5.1 and 5.2.",
+ "about": "Equipment, class proficiencies and kits, species, backgrounds and magic items from the System Reference Document 5.1 and 5.2 by Wizards of the Coast LLC, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Kits follow the 2024 Player's Handbook's first option. Firearms beyond the Pistol and Musket: the Dungeon Master's Guide's modern and futuristic ones, and the Gunslinger's (Matt Mercer's homebrew subclass), as dnd5e.wikidot.com lists them. Class resources follow the Player's Handbooks; Grit follows the Gunslinger. Fighting styles, conditions and exhaustion are summarised from the System Reference Document 5.1 and 5.2. Fighting styles beyond the SRD's follow Tasha's Cauldron of Everything, in short.",
  "skills": {
   "acrobatics": "dex",
   "animalHandling": "wis",
@@ -2765,27 +2765,202 @@
  "styles": [
   {
    "name": "Archery",
+   "classes": {
+    "2014": [
+     "Fighter",
+     "Ranger"
+    ],
+    "2024": [
+     "Fighter",
+     "Paladin",
+     "Ranger"
+    ]
+   },
    "effect": {
     "rangedAttack": 2
-   }
+   },
+   "text": "+2 to attack rolls with ranged weapons."
   },
   {
-   "name": "Dueling",
-   "effect": {
-    "oneHandedDamage": 2
-   }
-  },
-  {
-   "name": "Thrown Weapon Fighting",
-   "effect": {
-    "thrownDamage": 2
-   }
+   "name": "Blind Fighting",
+   "classes": {
+    "2014": [
+     "Fighter",
+     "Paladin",
+     "Ranger"
+    ],
+    "2024": [
+     "Fighter",
+     "Paladin",
+     "Ranger"
+    ]
+   },
+   "text": "Blindsight out to 10 feet: you can see anything within 10 feet that isn't behind total cover, even if you're blinded or in darkness, and see invisible creatures there."
   },
   {
    "name": "Defense",
+   "classes": {
+    "2014": [
+     "Fighter",
+     "Paladin",
+     "Ranger"
+    ],
+    "2024": [
+     "Fighter",
+     "Paladin",
+     "Ranger"
+    ]
+   },
    "effect": {
     "armoredAc": 1
-   }
+   },
+   "text": "+1 to Armor Class while wearing armor."
+  },
+  {
+   "name": "Dueling",
+   "classes": {
+    "2014": [
+     "Fighter",
+     "Paladin",
+     "Ranger"
+    ],
+    "2024": [
+     "Fighter",
+     "Paladin",
+     "Ranger"
+    ]
+   },
+   "effect": {
+    "oneHandedDamage": 2
+   },
+   "text": "+2 to damage rolls with a melee weapon held in one hand, when you hold no other weapon."
+  },
+  {
+   "name": "Great Weapon Fighting",
+   "classes": {
+    "2014": [
+     "Fighter",
+     "Paladin"
+    ],
+    "2024": [
+     "Fighter",
+     "Paladin",
+     "Ranger"
+    ]
+   },
+   "text": "With a melee weapon held in two hands (two-handed or versatile), reroll a 1 or 2 on a damage die once, and use the new roll.",
+   "text2024": "With a melee weapon held in two hands (two-handed or versatile), treat a 1 or 2 on a damage die as a 3."
+  },
+  {
+   "name": "Interception",
+   "classes": {
+    "2014": [
+     "Fighter",
+     "Paladin"
+    ],
+    "2024": [
+     "Fighter",
+     "Paladin",
+     "Ranger"
+    ]
+   },
+   "text": "Reaction, when a creature you can see hits someone else within 5 feet of you: reduce the damage by 1d10 + your proficiency bonus. Needs a shield or a simple or martial weapon in hand."
+  },
+  {
+   "name": "Protection",
+   "classes": {
+    "2014": [
+     "Fighter",
+     "Paladin"
+    ],
+    "2024": [
+     "Fighter",
+     "Paladin",
+     "Ranger"
+    ]
+   },
+   "text": "Reaction, when a creature you can see attacks someone else within 5 feet of you: give the attack disadvantage. Needs a shield.",
+   "text2024": "Reaction, when a creature you can see attacks someone else within 5 feet of you: give that attack, and every other attack against them until the start of your next turn, disadvantage. Needs a shield."
+  },
+  {
+   "name": "Superior Technique",
+   "classes": {
+    "2014": [
+     "Fighter"
+    ]
+   },
+   "text": "One Battle Master maneuver, and one superiority die (d6) to fuel it, back on a short or long rest."
+  },
+  {
+   "name": "Thrown Weapon Fighting",
+   "classes": {
+    "2014": [
+     "Fighter",
+     "Ranger"
+    ],
+    "2024": [
+     "Fighter",
+     "Paladin",
+     "Ranger"
+    ]
+   },
+   "effect": {
+    "thrownDamage": 2
+   },
+   "text": "Draw a thrown weapon as part of the attack, and +2 to damage when you throw it."
+  },
+  {
+   "name": "Two-Weapon Fighting",
+   "classes": {
+    "2014": [
+     "Fighter",
+     "Ranger"
+    ],
+    "2024": [
+     "Fighter",
+     "Paladin",
+     "Ranger"
+    ]
+   },
+   "text": "Add your ability modifier to the damage of the off-hand attack when fighting with two weapons."
+  },
+  {
+   "name": "Unarmed Fighting",
+   "classes": {
+    "2014": [
+     "Fighter"
+    ],
+    "2024": [
+     "Fighter",
+     "Paladin",
+     "Ranger"
+    ]
+   },
+   "text": "Unarmed strikes deal 1d6 + Strength bludgeoning, or 1d8 with no weapon or shield in hand. At the start of your turn, a creature you grapple takes 1d4 bludgeoning."
+  },
+  {
+   "name": "Blessed Warrior",
+   "classes": {
+    "2014": [
+     "Paladin"
+    ],
+    "2024": [
+     "Paladin"
+    ]
+   },
+   "text": "Two Cleric cantrips, cast with Charisma. They count as paladin spells."
+  },
+  {
+   "name": "Druidic Warrior",
+   "classes": {
+    "2014": [
+     "Ranger"
+    ],
+    "2024": [
+     "Ranger"
+    ]
+   },
+   "text": "Two Druid cantrips, cast with Wisdom. They count as ranger spells."
   }
  ],
  "feats": [

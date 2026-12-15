@@ -42,6 +42,8 @@ public:
 
     bool active() const { return m_active; }
     QStringList steps() const;
+    // The fighting styles the drafted class chooses from in its rules.
+    Q_INVOKABLE QStringList styleChoices() const;
     int step() const { return m_step; }
     QString stepName() const { return steps().value(m_step); }
     QVariantMap draft() const { return m_draft.toVariantMap(); }

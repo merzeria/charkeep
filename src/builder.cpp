@@ -103,7 +103,11 @@ QStringList Builder::steps() const {
     QStringList out{"basics", "species", "background", "abilities"};
     if (!bonusRule().value("patterns").toList().isEmpty())
         out << "bonuses";
-    out << "skills" << "equipment";
+    out << "skills";
+    // A Fighter has its fighting style from level 1.
+    if (!styleChoices().isEmpty() && Character::slug(m_draft.value("className").toString()) == "fighter")
+        out << "style";
+    out << "equipment";
     if (!m_plan.value("spellList").toString().isEmpty() && !m_spells.isEmpty())
         out << "spells";
     out << "review";
@@ -133,6 +137,14 @@ void Builder::back() {
 }
 
 QJsonObject Builder::classData() const { return Character::classData(m_draft.value("className").toString()); }
+
+QStringList Builder::styleChoices() const {
+    QStringList out;
+    const QJsonObject draft{{"className", m_draft.value("className")}, {"rules", m_draft.value("rules")}};
+    for (const QJsonValue &v : Character::styleOptions(draft))
+        out << v.toString();
+    return out;
+}
 
 QJsonObject Builder::speciesData() const {
     const QString name = m_draft.value("species").toString();
@@ -209,12 +221,14 @@ void Builder::set(const QString &key, const QVariant &value) {
         m_draft["bonuses"] = QJsonObject();
         m_draft["skills"] = QJsonArray();
         m_draft["spells"] = QJsonArray();
+        m_draft.remove("style");
         fetchClass();
     } else if (key == "className") {
         if (Character::classData(value.toString()).isEmpty())
             return;
         m_draft["className"] = value.toString();
         m_draft["skills"] = QJsonArray();
+        m_draft.remove("style");
         m_draft["spells"] = QJsonArray();
         fetchClass();
     } else if (key == "milestone") {
@@ -237,6 +251,10 @@ void Builder::set(const QString &key, const QVariant &value) {
             return;
         m_draft["method"] = method;
         resetScores();
+    } else if (key == "style") {
+        if (!styleChoices().contains(value.toString()))
+            return;
+        m_draft["style"] = value.toString();
     } else if (key == "kit" || key == "bgKit") {
         m_draft[key] = value.toString() == "gold" ? "gold" : "kit";
     } else {
@@ -516,6 +534,8 @@ bool Builder::canGoOn() const {
         return m_draft.value("method").toString() != "roll" || m_draft.value("rolled").toArray().size() == 6;
     if (step == "bonuses")
         return bonusRule().value("valid").toBool();
+    if (step == "style")
+        return styleChoices().contains(m_draft.value("style").toString());
     if (step == "skills") {
         const QVariantMap rule = skillRule();
         QStringList pickable = rule.value("classList").toStringList() + rule.value("extraList").toStringList();
@@ -618,6 +638,8 @@ QJsonObject Builder::character() const {
                                                                   : "Common; " + bg.value("languages").toString()},
         {"features", features},
         {"feats", feats},
+        {"styles", styleChoices().contains(m_draft.value("style").toString()) && steps().contains("style")
+                       ? QJsonArray{m_draft.value("style").toString()} : QJsonArray()},
         {"slots", slotList},
         {"spells", m_draft.value("spells")},
     };

@@ -66,7 +66,7 @@ Item {
             Layout.fillHeight: true
             // Only while building, or the first step would take the keyboard.
             sourceComponent: !builder.active ? null : ({ basics: basicsStep, species: listStep, background: listStep, abilities: scoresStep,
-                                bonuses: bonusStep, skills: skillsStep, equipment: kitStep, spells: spellsStep,
+                                bonuses: bonusStep, skills: skillsStep, style: styleStep, equipment: kitStep, spells: spellsStep,
                                 review: reviewStep })[builder.stepName] || null
         }
 
@@ -583,6 +583,57 @@ Item {
                     chosen: modelData.locked || (skills.rule.chosen || []).indexOf(modelData.key) >= 0
                     onPicked: { skills.highlighted = index; skills.choose() }
                 }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- fighting style
+    Component {
+        id: styleStep
+        ColumnLayout {
+            id: stylePage
+            spacing: 10
+            readonly property var names: builder.styleChoices()
+            readonly property var rules: backend.catalog.styles || []
+            property int highlighted: Math.max(0, names.indexOf(String(maker.draft.style || "")))
+            function textOf(name) {
+                const s = rules.find(function (r) { return r.name === name }) || {}
+                return maker.draft.rules === "2024" && s.text2024 ? s.text2024 : (s.text || "")
+            }
+            function move(d) { highlighted = Math.max(0, Math.min(names.length - 1, highlighted + d)); styleList.positionViewAtIndex(highlighted, ListView.Contain) }
+            function choose() { if (names[highlighted]) builder.set("style", names[highlighted]) }
+            Label { text: qsTr("Fighting style"); font.pixelSize: 20; font.bold: true }
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: win.subtle
+                text: qsTr("A Fighter has one from level 1. It counts in the attacks and Armor Class, and can be changed later under Equipment.")
+            }
+            ListView {
+                id: styleList
+                objectName: "styleList"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                spacing: 2
+                model: stylePage.names
+                delegate: Choice {
+                    required property var modelData
+                    required property int index
+                    width: ListView.view.width
+                    title: modelData
+                    current: index === stylePage.highlighted
+                    chosen: maker.draft.style === modelData
+                    onPicked: { stylePage.highlighted = index; stylePage.choose() }
+                }
+            }
+            // What the highlighted one does.
+            Label {
+                objectName: "styleText"
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+                text: stylePage.textOf(stylePage.names[stylePage.highlighted] || "")
             }
         }
     }

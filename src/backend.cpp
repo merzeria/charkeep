@@ -817,20 +817,53 @@ void Backend::setListOpen(bool open) {
 
 void Backend::loadTraits() {
     const QString pdf = character().value("pdf").toString();
+    const QString id = character().value("id").toString();
     const QDateTime time = QFileInfo(pdf).lastModified();
     if (pdf.isEmpty() || !QFileInfo::exists(pdf) || (pdf == m_traitsPdf && time == m_traitsTime)
         || m_loading.contains("traits"))
         return;
     run(
         "traits", {"traits", pdf},
-        [this, pdf, time](const QJsonObject &reply) {
+        [this, pdf, time, id](const QJsonObject &reply) {
             m_traits = reply.value("sections").toArray().toVariantList();
             m_traitsPdf = pdf;
             m_traitsTime = time;
             emit traitsChanged();
+            rememberSheetStyles(id, pdf, reply.value("sections").toArray());
             // Asked for another character's while this one was being read.
             if (character().value("pdf").toString() != pdf)
                 loadTraits();
         },
         true);
+}
+
+// The fighting styles the sheet names, kept with the character so its
+// attacks and Armor Class count them, here and in the bar plugin.
+void Backend::rememberSheetStyles(const QString &id, const QString &pdf, const QJsonArray &sections) {
+    const QStringList found = Character::stylesOnSheet(sections);
+    // Most reads find what's already kept: no write, so the bar plugin and
+    // the sheet aren't stirred for nothing.
+    for (const QVariant &v : std::as_const(m_characters)) {
+        const QVariantMap c = v.toMap();
+        if (c.value("id").toString() == id
+            && c.value("build").toMap().value("sheetStyles").toStringList() == found)
+            return;
+    }
+    bool changed = false;
+    const bool saved = saveCharacter(id, [&](QJsonObject &o) {
+        if (o.value("pdf").toString() != pdf)
+            return;
+        QJsonObject build = o.value("build").toObject();
+        const QJsonArray now = QJsonArray::fromStringList(found);
+        if (build.value("sheetStyles").toArray() == now || (found.isEmpty() && !build.contains("sheetStyles")))
+            return;
+        if (found.isEmpty())
+            build.remove("sheetStyles");
+        else
+            build["sheetStyles"] = now;
+        o["build"] = build;
+        changed = true;
+    });
+    if (saved && changed)
+        load();
 }

@@ -188,7 +188,7 @@ QString fakeHelper(const QString &directory) {
                   "  write) echo '{\"ok\": true}' ;;\n"
                   "  spellbook) echo '{\"ok\": true, \"spells\": [{\"name\": \"Fire Bolt\", \"level\": 0}, {\"name\": \"Bless\", \"level\": 1, \"prepared\": \"P\", \"class\": \"Cleric\"}, {\"name\": \"Detect Magic [R]\", \"level\": 1, \"prepared\": \"O\"}, {\"name\": \"Aid\", \"level\": 2, \"prepared\": \"P\", \"class\": \"Cleric (Always Prepared)\"}], \"casting\": [{\"class\": \"Wizard\", \"ability\": \"INT\", \"dc\": \"13\", \"attack\": \"+5\"}], \"slots\": [4, 2, 0, 0, 0, 0, 0, 0, 0]}' ;;\n"
                   "  spell) if [ \"$2\" = Nowhere ]; then echo '{\"ok\": false, \"error\": \"no-such-page\"}'; else echo '{\"ok\": true, \"spell\": {\"kind\": \"1st-level abjuration\", \"time\": \"1 reaction\", \"range\": \"Self\", \"text\": \"An invisible barrier of magic appears.\"}}'; fi ;;\n"
-                  "  traits) echo '{\"ok\": true, \"sections\": [{\"title\": \"Fighter Features\", \"features\": [{\"name\": \"Second Wind\", \"source\": \"PHB 91\", \"uses\": [\"2 / Long Rest\"], \"text\": \"Regain hit points.\", \"options\": []}]}, {\"title\": \"Gunslinger\", \"features\": [{\"name\": \"Trick Shots\", \"source\": \"CR\", \"uses\": [], \"text\": \"\", \"options\": [{\"name\": \"Deadeye Shot\", \"uses\": [\"Special\"], \"text\": \"Spend grit for <b>advantage</b>.\"}]}, {\"name\": \"Gunsmith\", \"source\": \"CR\", \"uses\": [], \"text\": \"Craft ammunition.\", \"options\": []}]}]}' ;;\n"
+                  "  traits) case \"$2\" in *archer.pdf) echo '{\"ok\": true, \"sections\": [{\"title\": \"Fighter Features\", \"features\": [{\"name\": \"Fighting Style\", \"text\": \"You gain a Fighting Style feat.\"}]}, {\"title\": \"Feats\", \"features\": [{\"name\": \"Archery\", \"text\": \"+2 to ranged attacks.\"}]}]}' ;; *) echo '{\"ok\": true, \"sections\": [{\"title\": \"Fighter Features\", \"features\": [{\"name\": \"Second Wind\", \"source\": \"PHB 91\", \"uses\": [\"2 / Long Rest\"], \"text\": \"Regain hit points.\", \"options\": []}]}, {\"title\": \"Gunslinger\", \"features\": [{\"name\": \"Trick Shots\", \"source\": \"CR\", \"uses\": [], \"text\": \"\", \"options\": [{\"name\": \"Deadeye Shot\", \"uses\": [\"Special\"], \"text\": \"Spend grit for <b>advantage</b>.\"}]}, {\"name\": \"Gunsmith\", \"source\": \"CR\", \"uses\": [], \"text\": \"Craft ammunition.\", \"options\": []}]}]}' ;; esac ;;\n"
                   "  apply) echo '{\"ok\": true, \"written\": {\"AC\": \"19\"}, \"notes\": [], \"stats\": {\"ac\": 19, \"maxHp\": 36}}' ;;\n"
                   "  fill) echo '{\"ok\": true, \"path\": \"'\"$2\"'\", \"notes\": [], \"stats\": {\"ac\": 12, \"maxHp\": 8}}' ;;\n"
                   "esac\n");
@@ -516,6 +516,160 @@ private slots:
         QCOMPARE(d.value("attacks").toArray()[0].toObject().value("bonus").toString(), QString("+5"));
         QVERIFY(!d.value("attacks").toArray()[0].toObject().value("proficient").toBool());
         QVERIFY(d.value("warnings").toArray().contains("armor-untrained"));
+    }
+
+    void fightingStylesFollowClassAndRules() {
+        const auto options = [](const char *cls, const char *rules, int level, const char *sub = "") {
+            const QJsonObject c{{"className", cls}, {"rules", rules}, {"level", level}, {"sheetLevel", level},
+                                {"subclass", QJsonObject{{"name", sub}}}};
+            QStringList names;
+            for (const QJsonValue &v : Character::styleOptions(c))
+                names << v.toString();
+            return std::make_pair(names, Character::styleCount(c));
+        };
+        auto [fighter14, one] = options("Fighter", "2014", 1);
+        QCOMPARE(one, 1);
+        QVERIFY(fighter14.contains("Superior Technique") && fighter14.contains("Unarmed Fighting"));
+        QVERIFY(!fighter14.contains("Blessed Warrior"));
+        auto [fighter24, n24] = options("Fighter", "2024", 1);
+        QVERIFY(!fighter24.contains("Superior Technique"));
+        QCOMPARE(fighter24.size(), 10);
+        // Paladins and rangers from level 2, each with its own extra.
+        QCOMPARE(options("Paladin", "2024", 1).second, 0);
+        auto [paladin, p2] = options("Paladin", "2014", 2);
+        QCOMPARE(p2, 1);
+        QVERIFY(paladin.contains("Blessed Warrior") && !paladin.contains("Archery"));
+        QVERIFY(options("Ranger", "2024", 2).first.contains("Druidic Warrior"));
+        // The Champion's second: level 7 in 2024, 10 in 2014.
+        QCOMPARE(options("Fighter", "2024", 7, "Champion").second, 2);
+        QCOMPARE(options("Fighter", "2014", 7, "Champion").second, 1);
+        QCOMPARE(options("Fighter", "2014", 10, "Champion").second, 2);
+        QCOMPARE(options("Wizard", "2024", 5).second, 0);
+        QVERIFY(options("Wizard", "2024", 5).first.isEmpty());
+        Q_UNUSED(n24);
+    }
+
+    void fightingStylesOnASheet() {
+        const auto section = [](const char *title, const QStringList &names) {
+            QJsonArray features;
+            for (const QString &n : names)
+                features.append(QJsonObject{{"name", n}});
+            return QJsonObject{{"title", title}, {"features", features}};
+        };
+        const QJsonArray sections{
+            section("Fighter Features", {"Fighting Style", "Second Wind", "Fighting Style: Defense"}),
+            section("Monk Features", {"Unarmored Defense"}),
+            section("Feats", {"Archery", "Tough", "Fighting Style (great weapon fighting)"})};
+        QCOMPARE(Character::stylesOnSheet(sections), (QStringList{"Defense", "Archery", "Great Weapon Fighting"}));
+        QVERIFY(Character::stylesOnSheet(QJsonArray{section("Feats", {"Defensive Duelist"})}).isEmpty());
+    }
+
+    void fightingStylesCountInAttacks() {
+        QJsonObject c{{"className", "Fighter"}, {"rules", "2024"}, {"level", 3}, {"sheetLevel", 3}, {"pdf", "/x.pdf"},
+                      {"build", QJsonObject{{"abilities", QJsonObject{{"str", 16}, {"dex", 18}}},
+                                            {"sheetStyles", QJsonArray{"Archery"}}}},
+                      {"equipment", QJsonObject{{"weapons", QJsonArray{QJsonObject{{"name", "Pistol"}},
+                                                                       QJsonObject{{"name", "Greatsword"}},
+                                                                       QJsonObject{{"name", "Shortsword"}}}}}}};
+        QJsonObject d = Character::derive(c);
+        QJsonArray attacks = d.value("attacks").toArray();
+        // Gunnar's case: Dexterity 4, proficiency 2, Archery 2.
+        QCOMPARE(attacks[0].toObject().value("bonus").toString(), QString("+8"));
+        QCOMPARE(d.value("styles").toArray().at(0).toObject().value("sheet").toBool(), true);
+        QVERIFY(d.value("styles").toArray().at(0).toObject().value("text").toString().contains("ranged"));
+        QVERIFY(!d.value("warnings").toArray().contains("style-choose"));   // the sheet says
+
+        // Chosen in the app, alongside: both count, the sheet's listed once.
+        QJsonObject build = c.value("build").toObject();
+        build["styles"] = QJsonArray{"Archery", "Great Weapon Fighting", "Two-Weapon Fighting", "Nonsense"};
+        c["build"] = build;
+        d = Character::derive(c);
+        QCOMPARE(d.value("styles").toArray().size(), 3);
+        attacks = d.value("attacks").toArray();
+        QCOMPARE(attacks[0].toObject().value("bonus").toString(), QString("+8"));
+        QVERIFY(attacks[1].toObject().value("notes").toString().contains("Great Weapon Fighting"));
+        QVERIFY(attacks[2].toObject().value("notes").toString().contains("Two-Weapon Fighting"));
+        QVERIFY(!attacks[0].toObject().value("notes").toString().contains("Great Weapon"));
+        c["rules"] = "2014";
+        QVERIFY(Character::derive(c).value("styles").toArray()[1].toObject().value("text").toString().contains("reroll"));
+
+        // Unarmed Fighting: a d8 with empty hands, a d6 holding something.
+        c["rules"] = "2024";
+        c["build"] = QJsonObject{{"abilities", QJsonObject{{"str", 16}}}, {"styles", QJsonArray{"Unarmed Fighting"}}};
+        c["equipment"] = QJsonObject{};
+        QCOMPARE(Character::derive(c).value("attacks").toArray().last().toObject().value("damage").toString(),
+                 QString("1d8+3 bludgeoning"));
+        c["equipment"] = QJsonObject{{"weapons", QJsonArray{QJsonObject{{"name", "Dagger"}}}}};
+        const QJsonObject punch = Character::derive(c).value("attacks").toArray().last().toObject();
+        QCOMPARE(punch.value("damage").toString(), QString("1d6+3 bludgeoning"));
+        QVERIFY(punch.value("notes").toString().contains("1d8"));
+
+        // A fighter without a sheet still to choose one is told.
+        c.remove("pdf");
+        c["build"] = QJsonObject{{"abilities", QJsonObject{{"str", 16}}}};
+        QVERIFY(Character::derive(c).value("warnings").toArray().contains("style-choose"));
+    }
+
+    void sheetStylesAreKeptWhenTheSheetIsRead() {
+        Table table;
+        const QString pdf = table.dir.filePath("archer.pdf");
+        QVERIFY(write(pdf, "%PDF"));
+        QByteArray store = kStore;
+        store.replace("/sheets/hollis.pdf", pdf.toUtf8());
+        QVERIFY(write(table.store(), store));
+        Backend backend(table.store(), table.helper());
+        backend.selectId("hollis");
+        backend.loadTraits();
+        QTRY_COMPARE(table.character("hollis").value("build").toObject().value("sheetStyles").toArray(), QJsonArray{"Archery"});
+        QCOMPARE(table.character("hollis").value("custom").toString(), QString("keep"));
+        // The plugin's numbers have it too.
+        QCOMPARE(backend.character().value("build").toMap().value("sheetStyles").toStringList(), QStringList{"Archery"});
+        // A sheet without one, later: it goes.
+        const QString plain = table.dir.filePath("plain.pdf");
+        QVERIFY(write(plain, "%PDF"));
+        store = kStore;
+        store.replace("/sheets/hollis.pdf", plain.toUtf8());
+        QVERIFY(write(table.store() + ".new", store));
+        QVERIFY(QFile::remove(table.store()));
+        QVERIFY(QFile::rename(table.store() + ".new", table.store()));
+        QTRY_COMPARE(backend.character().value("pdf").toString(), plain);
+        backend.loadTraits();
+        QTRY_COMPARE(backend.traits().size(), 2);
+        QTest::qWait(100);
+        QVERIFY(!table.character("hollis").value("build").toObject().contains("sheetStyles"));
+    }
+
+    void builderAsksAFighterForAStyle() {
+        Table table;
+        Backend backend(table.store(), table.helper());
+        Builder builder(&backend);
+        builder.start();
+        builder.set("name", "Ysolde Marr");
+        builder.set("className", "Wizard");
+        QVERIFY(!builder.steps().contains("style"));
+        builder.set("className", "Fighter");
+        QVERIFY(builder.steps().contains("style"));
+        QCOMPARE(builder.styleChoices().size(), 10);
+        builder.set("species", "Human");
+        builder.set("background", "Soldier");
+        builder.changeBonus("str", 1);
+        builder.changeBonus("str", 1);
+        builder.changeBonus("con", 1);
+        builder.toggleSkill("perception");
+        builder.toggleSkill("survival");
+        builder.toggleSkill("acrobatics");
+        for (int i = 0; i < 10 && builder.stepName() != "style"; ++i)
+            builder.next();
+        QCOMPARE(builder.stepName(), QString("style"));
+        QVERIFY(!builder.canGoOn());
+        builder.set("style", "Blessed Warrior");   // a paladin's
+        QVERIFY(!builder.canGoOn());
+        builder.set("style", "Defense");
+        QVERIFY(builder.canGoOn());
+        const QString id = builder.create();
+        QCOMPARE(table.character(id).value("build").toObject().value("styles").toArray(), QJsonArray{"Defense"});
+        // Chain mail 16, and Defense 1.
+        QCOMPARE(backend.derived().value("ac").toInt(), 17);
     }
 
     void gunslingerFirearmsAttack() {

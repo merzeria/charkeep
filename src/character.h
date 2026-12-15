@@ -4,6 +4,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QString>
+#include <QStringList>
 
 // The rules that turn what a character is and carries into the numbers on
 // a sheet: ability modifiers, saves, skills, Armor Class, attacks, carried
@@ -72,6 +73,16 @@ int hpPerLevelOfFeat(const QString &feat, const QString &rules);
 QJsonObject kit(const QString &className, const QString &rules);
 // Weapons, armor and gear from a list of names, such as a background's.
 QJsonObject kitOf(const QJsonArray &names, const QString &rules);
+
+// Fighting styles: the names the character's class chooses from in its
+// rules, how many it has at its level, the ones it has (chosen, or read
+// from its sheet), what one does, and those a sheet's features name.
+QJsonArray styleOptions(const QJsonObject &c);
+int styleCount(const QJsonObject &c);
+QStringList stylesOf(const QJsonObject &c);
+QString knownStyle(const QString &name);
+QString styleText(const QString &name, const QString &rules);
+QStringList stylesOnSheet(const QJsonArray &sections);
 
 // "+3" or "-1".
 QString signedText(int n);

@@ -261,6 +261,7 @@ signals:
     void noticeChanged();
 
 private:
+    void rememberSheetStyles(const QString &id, const QString &pdf, const QJsonArray &sections);
     void load();
     void watch();
     bool saveCharacter(const QString &id, const std::function<void(QJsonObject &)> &change);

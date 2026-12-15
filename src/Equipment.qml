@@ -487,17 +487,62 @@ Item {
                         font.pixelSize: 12
                     }
 
-                    Label { Layout.topMargin: 6; text: qsTr("Fighting style"); font.bold: true }
-                    Flow {
+                    // Fighting styles: the class's choices in its rules, those
+                    // it has with what they do, and how many it gets.
+                    ColumnLayout {
+                        id: styleSection
+                        objectName: "styleSection"
+                        readonly property var chosen: page.derived.styles || []
+                        readonly property int count: page.derived.styleCount || 0
+                        readonly property var options: {
+                            const own = page.derived.styleOptions || []
+                            const out = []
+                            for (let i = 0; i < own.length; i++) out.push(String(own[i]))
+                            // Any the character has beyond its class's, such as
+                            // from a feat, stay listed to take back.
+                            for (const s of chosen) if (out.indexOf(s.name) < 0) out.push(s.name)
+                            return out
+                        }
+                        function has(name) { return chosen.some(function (s) { return s.name === name }) }
+                        function onSheet(name) { return chosen.some(function (s) { return s.name === name && s.sheet }) }
+                        visible: count > 0 || chosen.length > 0
                         Layout.fillWidth: true
+                        Layout.topMargin: 6
                         spacing: 6
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Label { text: qsTr("Fighting style"); font.bold: true }
+                            Label {
+                                visible: styleSection.count > 0
+                                text: qsTr("%1 of %2").arg(styleSection.chosen.length).arg(styleSection.count)
+                                color: styleSection.chosen.length < styleSection.count ? theme.colors.yellow : win.subtle
+                                font.pixelSize: 12
+                            }
+                        }
+                        Flow {
+                            Layout.fillWidth: true
+                            spacing: 6
+                            Repeater {
+                                model: styleSection.options
+                                delegate: Pill {
+                                    required property var modelData
+                                    text: modelData
+                                    on: styleSection.has(modelData)
+                                    // The sheet's own style is changed on the sheet.
+                                    onClicked: if (!styleSection.onSheet(modelData)) backend.toggleStyle(modelData)
+                                }
+                            }
+                        }
                         Repeater {
-                            model: backend.catalog.styles || []
-                            delegate: Pill {
+                            model: styleSection.chosen
+                            delegate: Label {
                                 required property var modelData
-                                text: page.styleName(modelData.name)
-                                on: ((backend.character.build || {}).styles || []).indexOf(modelData.name) >= 0
-                                onClicked: backend.toggleStyle(modelData.name)
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                                textFormat: Text.PlainText
+                                font.pixelSize: 12
+                                text: (modelData.sheet ? qsTr("%1 (from the sheet): %2") : qsTr("%1: %2")).arg(modelData.name).arg(modelData.text)
                             }
                         }
                     }
@@ -531,10 +576,6 @@ Item {
         }
     }
 
-    function styleName(name) {
-        return ({ "Archery": qsTr("Archery"), "Dueling": qsTr("Dueling"),
-                  "Thrown Weapon Fighting": qsTr("Thrown Weapon Fighting"), "Defense": qsTr("Defense") })[name] || name
-    }
     function warningText(w) {
         const s = String(w)
         if (s === "armor-untrained") return qsTr("Not trained with this armor: disadvantage on Strength and Dexterity rolls, and no spells.")
@@ -543,6 +584,7 @@ Item {
         if (s === "stealth-disadvantage") return qsTr("This armor gives disadvantage on Stealth checks.")
         if (s === "attunement-full") return qsTr("Only three items can be attuned at once.")
         if (s === "over-capacity") return qsTr("Carrying more than Strength allows.")
+        if (s === "style-choose") return qsTr("A fighting style is still to choose, below.")
         return s
     }
 

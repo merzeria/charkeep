@@ -62,7 +62,8 @@ QStringList featNames(const QJsonObject &c) {
     };
     add(arrayOf(c, "feats"));
     add(arrayOf(objectOf(c, "build"), "feats"));
-    add(arrayOf(objectOf(c, "build"), "styles"));
+    for (const QString &style : stylesOf(c))
+        out << style.toLower();
     return out;
 }
 
@@ -548,6 +549,11 @@ QJsonObject derive(const QJsonObject &c) {
             notes << capitalized(p);
         if (thrown && hasFeat(feats, "thrown weapon"))
             notes << QStringLiteral("+2 damage thrown");
+        if (!ranged && (hasProperty(props, "two-handed") || hasProperty(props, "versatile"))
+            && hasFeat(feats, "great weapon fighting"))
+            notes << QStringLiteral("Great Weapon Fighting");
+        if (!ranged && hasProperty(props, "light") && hasFeat(feats, "two-weapon fighting"))
+            notes << QStringLiteral("Two-Weapon Fighting");
         if (rulesName == "2024" && !data.value("mastery").toString().isEmpty())
             notes << QStringLiteral("Mastery: ") + data.value("mastery").toString();
         const QString type = data.value("type").toString();
@@ -568,10 +574,20 @@ QJsonObject derive(const QJsonObject &c) {
             dice = (rulesName == "2024" ? QStringList{"1d6", "1d8", "1d10", "1d12"}
                                         : QStringList{"1d4", "1d6", "1d8", "1d10"})[step];
         }
+        // Unarmed Fighting: a d6, or a d8 with nothing in hand.
+        QString unarmedNote;
+        if (hasFeat(feats, "unarmed fighting")) {
+            const bool empty = weapons.isEmpty() && !shield;
+            const QString styled = empty ? QStringLiteral("1d8") : QStringLiteral("1d6");
+            if (dice == "1" || dice.mid(2).toInt() < styled.mid(2).toInt())
+                dice = styled;
+            if (!empty)
+                unarmedNote = QStringLiteral("1d8 with no weapon or shield in hand");
+        }
         attacks.append(QJsonObject{{"index", -1}, {"name", QStringLiteral("Unarmed Strike")},
                                    {"bonus", signedText(mod[ability] + prof + bonusOf(c, "attack"))},
                                    {"damage", damageText(dice, mod[ability] + bonusOf(c, "damage")) + " bludgeoning"},
-                                   {"notes", QString()}, {"ability", ability}, {"proficient", true},
+                                   {"notes", unarmedNote}, {"ability", ability}, {"proficient", true},
                                    {"ranged", false}});
     }
 
@@ -730,6 +746,22 @@ QJsonObject derive(const QJsonObject &c) {
     const int hitDie = cls.value("hitDie").toInt();
     QString race = build.value("species").toString();
     const bool milestone = c.value("milestone").toBool();
+    // Fighting styles, with what they do; one still to choose is a warning
+    // for a character without a sheet, whose sheet would say.
+    QJsonArray styleList;
+    const QStringList styles = stylesOf(c);
+    const QStringList sheetStyleNames = [&] {
+        QStringList out;
+        for (const QJsonValue &v : build.value("sheetStyles").toArray())
+            out << knownStyle(v.toString());
+        return out;
+    }();
+    for (const QString &name : styles)
+        styleList.append(QJsonObject{{"name", name}, {"text", styleText(name, rulesName)},
+                                     {"sheet", sheetStyleNames.contains(name)}});
+    if (c.value("pdf").toString().isEmpty() && styles.size() < styleCount(c))
+        warnings.append(QStringLiteral("style-choose"));
+
     return QJsonObject{
         {"name", c.value("name")},
         {"className", className},
@@ -774,6 +806,9 @@ QJsonObject derive(const QJsonObject &c) {
         {"spellSlots", spellSlots(c)},
         {"spells", build.value("spells")},
         {"warnings", warnings},
+        {"styles", styleList},
+        {"styleOptions", styleOptions(c)},
+        {"styleCount", styleCount(c)},
     };
 }
 
