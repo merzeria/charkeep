@@ -13,7 +13,6 @@
 #include <QJsonDocument>
 #include <QRegularExpression>
 #include <QSaveFile>
-#include <QStandardPaths>
 #include <QUrl>
 
 namespace {
@@ -404,8 +403,9 @@ void Backend::makeSheet() {
     if (c.isEmpty())
         return;
     QString folder = m_sheetFolder;
+    // Beside the character list, so the folder holds everything.
     if (folder.isEmpty())
-        folder = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + "/Omasheet";
+        folder = QFileInfo(m_storePath).absolutePath();
     if (!QDir().mkpath(folder)) {
         fail("no-folder");
         return;

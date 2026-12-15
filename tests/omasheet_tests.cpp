@@ -570,7 +570,9 @@ private slots:
         const QString made = table.dir.filePath("Sheets/Mira 2.pdf");
         QCOMPARE(backend.notice().value("path").toString(), made);
         QVERIFY(backend.notice().value("linked").toBool());
-        QCOMPARE(table.character("mira").value("pdf").toString(), made);
+        // Saved by its place in the list's folder, so the folder can move.
+        QCOMPARE(table.character("mira").value("pdf").toString(), QString("Sheets/Mira 2.pdf"));
+        QCOMPARE(backend.character().value("pdf").toString(), made);
         QVERIFY(!table.calls().contains("--from"));
     }
 
@@ -764,6 +766,38 @@ private slots:
         QCOMPARE(table.character("hollis").value("hp").toObject().value("max").toInt(), 36);
         QCOMPARE(table.character("hollis").value("custom").toString(), QString("keep"));
         QTRY_VERIFY(backend.loading().isEmpty());
+    }
+    void theFolderCanMoveToAnotherComputer() {
+        Table table;
+        // A sheet in the list's folder, saved as the other computer left it.
+        QVERIFY(write(table.store(), QByteArray(kStore).replace("/sheets/hollis.pdf", "Hollis.pdf")));
+        Backend backend(table.store(), table.helper());
+        backend.selectId("hollis");
+        QCOMPARE(backend.character().value("pdf").toString(), table.dir.filePath("Hollis.pdf"));
+        backend.changeBonus("initiative", 1);
+        QCOMPARE(table.character("hollis").value("pdf").toString(), QString("Hollis.pdf"));
+        // A sheet elsewhere keeps its whole path; one that climbs out is refused.
+        QVERIFY(write(table.store(), QByteArray(kStore).replace("/sheets/hollis.pdf", "../escape.pdf")));
+        Backend again(table.store(), table.helper());
+        again.selectId("hollis");
+        QCOMPARE(again.character().value("pdf").toString(), QString());
+    }
+    void theOldHiddenListMovesOnce() {
+        QTemporaryDir dir;
+        const QString from = dir.filePath("share/omasheet/characters.json");
+        const QString to = dir.filePath("Documents/Omasheet/characters.json");
+        QDir().mkpath(dir.filePath("share/omasheet"));
+        QVERIFY(write(from, kStore));
+        Backend::moveOldStore(from, to);
+        QVERIFY(QFileInfo::exists(to));
+        QVERIFY(!QFileInfo::exists(from));
+        QVERIFY(QFileInfo::exists(from + ".old"));
+        // Never over a list that is already there.
+        QVERIFY(write(from, "{}"));
+        Backend::moveOldStore(from, to);
+        QFile file(to);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QVERIFY(file.readAll().contains("Hollis"));
     }
     void builderLooksUpTheWiki() {
         Table table;

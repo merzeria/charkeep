@@ -84,7 +84,36 @@ QString Backend::defaultStorePath() {
     const QString other = qEnvironmentVariable("OMASHEET_STORE");
     if (!other.isEmpty())
         return other;
-    return QDir::homePath() + "/.local/share/omasheet/characters.json";
+    // In the Documents folder, beside the sheets the app makes, where it is
+    // easy to find, back up, or copy to another computer as one folder.
+    const QString path = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + "/Omasheet/characters.json";
+    moveOldStore(QDir::homePath() + "/.local/share/omasheet/characters.json", path);
+    return path;
+}
+
+void Backend::moveOldStore(const QString &from, const QString &to) {
+    // The list used to be hidden in ~/.local/share. It is copied over once,
+    // and the old file renamed so nothing goes on reading a stale copy.
+    if (QFileInfo::exists(to) || !QFileInfo::exists(from))
+        return;
+    QDir().mkpath(QFileInfo(to).absolutePath());
+    if (QFile::copy(from, to))
+        QFile::rename(from, from + ".old");
+}
+
+QString Backend::absolutePdf(const QString &pdf) const {
+    // A sheet in the list's own folder is kept by its path from there, so
+    // the folder can move between computers and still find it.
+    if (pdf.isEmpty() || pdf.startsWith('/'))
+        return pdf;
+    if (pdf.split('/').contains(".."))
+        return {};
+    return QFileInfo(m_storePath).absolutePath() + "/" + pdf;
+}
+
+QString Backend::portablePdf(const QString &pdf) const {
+    const QString folder = QFileInfo(m_storePath).absolutePath() + "/";
+    return pdf.startsWith(folder) ? pdf.mid(folder.size()) : pdf;
 }
 
 int Backend::levelForXp(int xp) {
@@ -128,6 +157,7 @@ void Backend::load() {
         const QJsonArray array = QJsonDocument::fromJson(file.readAll()).object().value("characters").toArray();
         for (const QJsonValue &value : array) {
             QVariantMap c = value.toObject().toVariantMap();
+            c["pdf"] = absolutePdf(c.value("pdf").toString());
             if (!validId.match(c.value("id").toString()).hasMatch() || c.value("name").toString().trimmed().isEmpty())
                 continue;
             c["levelNow"] = levelOf(c);
@@ -164,7 +194,9 @@ bool Backend::saveCharacter(const QString &id, const std::function<void(QJsonObj
     for (int i = 0; i < list.size() && !found; ++i) {
         QJsonObject c = list[i].toObject();
         if (c.value("id").toString() == id) {
+            c["pdf"] = absolutePdf(c.value("pdf").toString());
             change(c);
+            c["pdf"] = portablePdf(c.value("pdf").toString());
             list[i] = c;
             found = true;
         }
