@@ -33,7 +33,7 @@ ApplicationWindow {
     // Letter keys are off while a text field has the keyboard, or typing a
     // spell's name would roll hit points.
     readonly property bool typing: activeFocusItem instanceof TextInput
-    readonly property bool asking: help.opened || quitDialog.opened || (equipmentView.picking === true)
+    readonly property bool asking: help.opened || quitDialog.opened || (equipmentView.picking === true) || overviewPage.asking
     readonly property bool hasSheet: (character.pdf || "") !== ""
 
     function abilityName(key) {
@@ -169,6 +169,17 @@ ApplicationWindow {
     Shortcut { sequence: "H"; enabled: win.free && win.view === "overview" && backend.current >= 0; onActivated: overviewPage.focusHp() }
     Shortcut { sequence: "X"; enabled: win.free && win.view === "overview" && backend.current >= 0; onActivated: overviewPage.focusXp() }
     Shortcut { sequence: "L"; enabled: win.free && backend.current >= 0; onActivated: backend.longRest() }
+    Shortcut { sequence: "R"; enabled: win.free && win.view === "overview" && backend.current >= 0; onActivated: overviewPage.openShortRest() }
+    // 1 to 9 use one of the character's first nine resources.
+    Instantiator {
+        model: 9
+        delegate: Shortcut {
+            required property int index
+            sequence: String(index + 1)
+            enabled: win.free && win.view === "overview" && index < overviewPage.resourceList.length
+            onActivated: overviewPage.useResource(index)
+        }
+    }
     Shortcut { sequence: "G"; enabled: win.free && backend.guideUrl !== ""; onActivated: backend.openGuide() }
     Shortcut { sequence: "S"; enabled: win.free && backend.current >= 0 && backend.loading.indexOf("fill") < 0; onActivated: backend.makeSheet() }
     Shortcut { sequence: "W"; enabled: win.free && win.hasSheet && backend.loading.indexOf("apply") < 0; onActivated: backend.writeEquipment() }
@@ -521,7 +532,9 @@ ApplicationWindow {
                     { keys: "I", action: qsTr("Add a character from their PDF sheet") },
                     { keys: "H", action: qsTr("Hit points: damage, healing, temporary") },
                     { keys: "X", action: qsTr("Give XP, or set a milestone level") },
-                    { keys: "L", action: qsTr("Long rest: hit points back to full") },
+                    { keys: "L", action: qsTr("Long rest: hit points, hit dice and resources back") },
+                    { keys: "R", action: qsTr("Short rest: spend hit dice, and resources come back") },
+                    { keys: "1–9", action: qsTr("Use one of a resource, such as Second Wind") },
                     { keys: "E", action: qsTr("Equipment, and back") },
                     { keys: "B", action: qsTr("Bonuses, feats, proficiencies and traits") },
                     { keys: "A", action: qsTr("Add to the page: gear, or a feat, proficiency or trait") },

@@ -153,6 +153,19 @@ public:
     Q_INVOKABLE bool giveXp(const QString &text);
     Q_INVOKABLE bool changeHp(const QString &text);
     Q_INVOKABLE void longRest();
+    // A short rest: spends this many hit dice, rolled here, or totalling
+    // `rolled` when the player rolled them at the table; and brings back
+    // what a short rest does.
+    Q_INVOKABLE void shortRest(int dice, int rolled = -1);
+    // Uses one of a class resource, or with a negative count gives it back.
+    Q_INVOKABLE void useResource(const QString &name, int count = 1);
+    // A resource of the character's own; one the rules know (Grit) needs
+    // only its name. Returns "" or what was wrong.
+    Q_INVOKABLE QString addResource(const QString &name, int max, const QString &recharge);
+    Q_INVOKABLE void removeResource(const QString &name);
+    // What the rules say about a resource by name, for this character:
+    // {max, recharge}, or empty.
+    Q_INVOKABLE QVariantMap knownResource(const QString &name) const;
     // A character from their PDF sheet, picked in the desktop's file chooser.
     // The sheet is copied into the list's folder and the copy is the one
     // written to; the original is left as it was.

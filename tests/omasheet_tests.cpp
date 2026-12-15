@@ -884,6 +884,105 @@ private slots:
         QTRY_VERIFY(backend.loading().isEmpty());
         QVERIFY(!table.calls().contains("tove"));
     }
+    void resourcesFollowClassLevelAndRules() {
+        auto names = [](const QJsonObject &c) {
+            QStringList out;
+            for (const QJsonValue &v : Character::derive(c).value("resources").toArray())
+                out << QStringLiteral("%1 %2 %3").arg(v.toObject().value("name").toString())
+                           .arg(v.toObject().value("max").toInt()).arg(v.toObject().value("recharge").toString());
+            return out;
+        };
+        QJsonObject fighter{{"className", "Fighter"}, {"rules", "2024"}, {"sheetLevel", 10}};
+        QCOMPARE(names(fighter), QStringList({"Second Wind 4 shortOne", "Action Surge 1 short", "Indomitable 1 long"}));
+        fighter["rules"] = "2014";
+        fighter["sheetLevel"] = 1;
+        QCOMPARE(names(fighter), QStringList({"Second Wind 1 short"}));
+        // A bard's inspiration comes back on a short rest from level 5.
+        QJsonObject bard{{"className", "Bard"}, {"sheetLevel", 4},
+                         {"build", QJsonObject{{"abilities", QJsonObject{{"cha", 16}}}}}};
+        QCOMPARE(names(bard), QStringList({"Bardic Inspiration 3 long"}));
+        bard["sheetLevel"] = 5;
+        QCOMPARE(names(bard), QStringList({"Bardic Inspiration 3 short"}));
+        // A Gunslinger's Grit is their Wisdom modifier, at least 1.
+        QJsonObject gunslinger{{"className", "Fighter"}, {"sheetLevel", 3}, {"subclass", QJsonObject{{"name", "Gunslinger"}}},
+                               {"build", QJsonObject{{"abilities", QJsonObject{{"wis", 14}}}}}};
+        QVERIFY(names(gunslinger).contains("Grit 2 short"));
+        QCOMPARE(Character::derive(gunslinger).value("hitDiceLeft").toInt(), 3);
+        QCOMPARE(Character::derive(gunslinger).value("hitDie").toInt(), 10);
+    }
+    void restsBringBackWhatTheRulesSay() {
+        Table table;
+        Backend backend(table.store(), table.helper());
+        backend.selectId("hollis");  // a 2024 fighter at level 3, 30 of 36 hit points
+        auto resource = [&](const QString &name) {
+            for (const QVariant &v : backend.derived().value("resources").toList())
+                if (v.toMap().value("name") == name)
+                    return v.toMap();
+            return QVariantMap();
+        };
+        backend.useResource("Second Wind");
+        backend.useResource("Second Wind");
+        backend.useResource("Second Wind");  // only two
+        backend.useResource("Action Surge");
+        QCOMPARE(resource("Second Wind").value("left").toInt(), 0);
+        QCOMPARE(resource("Action Surge").value("left").toInt(), 0);
+        // Kept where the bar plugin passes it through.
+        QCOMPARE(table.character("hollis").value("extras").toObject().value("table").toObject()
+                     .value("used").toObject().value("Second Wind").toInt(), 2);
+
+        // A short rest with one die the player rolled a 4 on: Constitution
+        // is +0 with no scores, so 4 back. One Second Wind and the Action
+        // Surge return.
+        backend.shortRest(1, 4);
+        QCOMPARE(table.character("hollis").value("hp").toObject().value("current").toInt(), 34);
+        QCOMPARE(backend.derived().value("hitDiceLeft").toInt(), 2);
+        QCOMPARE(resource("Second Wind").value("left").toInt(), 1);
+        QCOMPARE(resource("Action Surge").value("left").toInt(), 1);
+        QCOMPARE(backend.notice().value("kind").toString(), QString("shortRest"));
+        QCOMPARE(backend.notice().value("healed").toInt(), 2 + 2);
+        // More dice than are left: only what's left, rolled here, healing no
+        // more than the maximum.
+        backend.shortRest(9);
+        QCOMPARE(backend.derived().value("hitDiceLeft").toInt(), 0);
+        QCOMPARE(backend.notice().value("dice").toInt(), 2);
+        QCOMPARE(backend.notice().value("rolls").toList().size(), 2);
+        QCOMPARE(table.character("hollis").value("hp").toObject().value("current").toInt(), 36);
+
+        // A long rest in the 2024 rules: everything back.
+        backend.useResource("Second Wind");
+        backend.longRest();
+        QCOMPARE(backend.derived().value("hitDiceLeft").toInt(), 3);
+        QCOMPARE(resource("Second Wind").value("left").toInt(), 2);
+        QCOMPARE(backend.notice().value("kind").toString(), QString("longRest"));
+
+        // In the 2014 rules a long rest brings back half the hit dice.
+        backend.selectId("tove");  // a 2014 rogue at level 3
+        backend.shortRest(3, 9);
+        QCOMPARE(backend.derived().value("hitDiceLeft").toInt(), 0);
+        backend.longRest();
+        QCOMPARE(backend.derived().value("hitDiceLeft").toInt(), 1);
+    }
+    void ownResourcesAreAddedAndRemoved() {
+        Table table;
+        Backend backend(table.store(), table.helper());
+        backend.selectId("hollis");
+        // Grit is known: its rule fills in the numbers.
+        QCOMPARE(backend.knownResource("grit").value("recharge").toString(), QString("short"));
+        QCOMPARE(backend.addResource("grit", 0, QString()), QString());
+        QCOMPARE(backend.addResource("Luck", 3, "long"), QString());
+        QCOMPARE(backend.addResource("luck", 2, "long"), QString("exists"));
+        QCOMPARE(backend.addResource("Second Wind", 2, "long"), QString("exists"));
+        QCOMPARE(backend.addResource("Whatever", 0, "long"), QString("max"));
+        QStringList names;
+        for (const QVariant &v : backend.derived().value("resources").toList())
+            names << v.toMap().value("name").toString() + " " + v.toMap().value("max").toString();
+        QCOMPARE(names, QStringList({"Second Wind 2", "Action Surge 1", "Grit 1", "Luck 3"}));
+        backend.useResource("Luck");
+        backend.removeResource("Luck");
+        QCOMPARE(backend.derived().value("resources").toList().size(), 3);
+        QVERIFY(!table.character("hollis").value("extras").toObject().value("table").toObject()
+                     .value("used").toObject().contains("Luck"));
+    }
     void aSheetIsCopiedInAndTheOriginalLeftAlone() {
         Table table;
         Backend backend(table.store(), table.helper());
@@ -1357,6 +1456,52 @@ private slots:
 
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         QCoreApplication::removeTranslator(&translator);
+    }
+
+    void windowRestsAndSpendsFromTheKeyboard() {
+        Window w;
+        QVERIFY(w.window && QTest::qWaitForWindowExposed(w.window));
+        w.window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(w.window));
+        w.backend.selectId("hollis");  // a 2024 fighter: Second Wind, Action Surge
+        auto left = [&](int i) { return w.backend.derived().value("resources").toList()[i].toMap().value("left").toInt(); };
+
+        // 1 and 2 use them.
+        QTest::keyClick(w.window, Qt::Key_1);
+        QTest::keyClick(w.window, Qt::Key_2);
+        QCOMPARE(left(0), 1);
+        QCOMPARE(left(1), 0);
+
+        // R, one die (the default), what was rolled, Enter.
+        auto *dialog = w.window->findChild<QObject *>("shortRestDialog");
+        QTest::keyClick(w.window, Qt::Key_R);
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        // The window's keys wait while it's open; ↑ ↓ set the dice, and
+        // what's typed is the roll.
+        QVERIFY(w.window->property("asking").toBool());
+        QTest::keyClick(w.window, Qt::Key_Up);
+        QTest::keyClick(w.window, Qt::Key_Down);
+        QCOMPARE(dialog->property("dice").toInt(), 1);
+        w.type("5");
+        QTest::keyClick(w.window, Qt::Key_Return);
+        QTRY_VERIFY(!dialog->property("visible").toBool());
+        QCOMPARE(w.table.character("hollis").value("hp").toObject().value("current").toInt(), 35);
+        QCOMPARE(w.backend.derived().value("hitDiceLeft").toInt(), 2);
+        QCOMPARE(left(0), 2);
+        QCOMPARE(left(1), 1);
+
+        // Grit, added by name: the rules fill in the rest.
+        auto *add = qobject_cast<QQuickItem *>(item(w.window->contentItem(), "addResourceButton"));
+        QVERIFY(add);
+        QMetaObject::invokeMethod(add, "clicked");
+        auto *resource = w.window->findChild<QObject *>("resourceDialog");
+        QTRY_VERIFY(resource->property("opened").toBool());
+        w.type("grit");
+        QTRY_VERIFY(resource->property("isKnown").toBool());
+        QTest::keyClick(w.window, Qt::Key_Return);
+        QTRY_VERIFY(!resource->property("visible").toBool());
+        QCOMPARE(w.backend.derived().value("resources").toList().size(), 3);
+        QVERIFY2(w.warnings.isEmpty(), qPrintable(w.warnings.join('\n')));
     }
 
     void windowFindsGunsByWhatTheyAre() {

@@ -1,5 +1,5 @@
 {
- "about": "Equipment, class proficiencies and kits, species, backgrounds and magic items from the System Reference Document 5.1 and 5.2 by Wizards of the Coast LLC, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Kits follow the 2024 Player's Handbook's first option. Firearms beyond the Pistol and Musket: the Dungeon Master's Guide's modern and futuristic ones, and the Gunslinger's (Matt Mercer's homebrew subclass), as dnd5e.wikidot.com lists them.",
+ "about": "Equipment, class proficiencies and kits, species, backgrounds and magic items from the System Reference Document 5.1 and 5.2 by Wizards of the Coast LLC, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Kits follow the 2024 Player's Handbook's first option. Firearms beyond the Pistol and Musket: the Dungeon Master's Guide's modern and futuristic ones, and the Gunslinger's (Matt Mercer's homebrew subclass), as dnd5e.wikidot.com lists them. Class resources follow the Player's Handbooks; Grit follows the Gunslinger.",
  "skills": {
   "acrobatics": "dex",
   "animalHandling": "wis",
@@ -2983,6 +2983,370 @@
   {
    "name": "Weapon Master",
    "rules": "2014"
+  }
+ ],
+ "resources": [
+  {
+   "name": "Second Wind",
+   "rules": "2014",
+   "recharge": "short",
+   "class": "fighter",
+   "uses": [
+    [
+     1,
+     1
+    ]
+   ]
+  },
+  {
+   "name": "Second Wind",
+   "rules": "2024",
+   "recharge": "shortOne",
+   "class": "fighter",
+   "uses": [
+    [
+     1,
+     2
+    ],
+    [
+     4,
+     3
+    ],
+    [
+     10,
+     4
+    ]
+   ]
+  },
+  {
+   "name": "Action Surge",
+   "rules": "both",
+   "recharge": "short",
+   "class": "fighter",
+   "uses": [
+    [
+     2,
+     1
+    ],
+    [
+     17,
+     2
+    ]
+   ]
+  },
+  {
+   "name": "Indomitable",
+   "rules": "both",
+   "recharge": "long",
+   "class": "fighter",
+   "uses": [
+    [
+     9,
+     1
+    ],
+    [
+     13,
+     2
+    ],
+    [
+     17,
+     3
+    ]
+   ]
+  },
+  {
+   "name": "Rage",
+   "rules": "2014",
+   "recharge": "long",
+   "class": "barbarian",
+   "uses": [
+    [
+     1,
+     2
+    ],
+    [
+     3,
+     3
+    ],
+    [
+     6,
+     4
+    ],
+    [
+     12,
+     5
+    ],
+    [
+     17,
+     6
+    ],
+    [
+     20,
+     0
+    ]
+   ]
+  },
+  {
+   "name": "Rage",
+   "rules": "2024",
+   "recharge": "shortOne",
+   "class": "barbarian",
+   "uses": [
+    [
+     1,
+     2
+    ],
+    [
+     3,
+     3
+    ],
+    [
+     6,
+     4
+    ],
+    [
+     12,
+     5
+    ],
+    [
+     17,
+     6
+    ]
+   ]
+  },
+  {
+   "name": "Bardic Inspiration",
+   "rules": "both",
+   "recharge": "long",
+   "class": "bard",
+   "ability": "cha",
+   "shortFrom": 5
+  },
+  {
+   "name": "Channel Divinity",
+   "rules": "2014",
+   "recharge": "short",
+   "class": "cleric",
+   "uses": [
+    [
+     2,
+     1
+    ],
+    [
+     6,
+     2
+    ],
+    [
+     18,
+     3
+    ]
+   ]
+  },
+  {
+   "name": "Channel Divinity",
+   "rules": "2024",
+   "recharge": "shortOne",
+   "class": "cleric",
+   "uses": [
+    [
+     2,
+     2
+    ],
+    [
+     6,
+     3
+    ],
+    [
+     18,
+     4
+    ]
+   ]
+  },
+  {
+   "name": "Wild Shape",
+   "rules": "2014",
+   "recharge": "short",
+   "class": "druid",
+   "uses": [
+    [
+     2,
+     2
+    ]
+   ]
+  },
+  {
+   "name": "Wild Shape",
+   "rules": "2024",
+   "recharge": "shortOne",
+   "class": "druid",
+   "uses": [
+    [
+     2,
+     2
+    ],
+    [
+     6,
+     3
+    ],
+    [
+     17,
+     4
+    ]
+   ]
+  },
+  {
+   "name": "Ki",
+   "rules": "2014",
+   "recharge": "short",
+   "class": "monk",
+   "times": 1,
+   "from": 2
+  },
+  {
+   "name": "Focus Points",
+   "rules": "2024",
+   "recharge": "short",
+   "class": "monk",
+   "times": 1,
+   "from": 2
+  },
+  {
+   "name": "Lay on Hands",
+   "rules": "both",
+   "recharge": "long",
+   "class": "paladin",
+   "times": 5
+  },
+  {
+   "name": "Divine Sense",
+   "rules": "2014",
+   "recharge": "long",
+   "class": "paladin",
+   "ability": "cha",
+   "plus": 1
+  },
+  {
+   "name": "Channel Divinity",
+   "rules": "2014",
+   "recharge": "short",
+   "class": "paladin",
+   "uses": [
+    [
+     3,
+     1
+    ]
+   ]
+  },
+  {
+   "name": "Channel Divinity",
+   "rules": "2024",
+   "recharge": "shortOne",
+   "class": "paladin",
+   "uses": [
+    [
+     3,
+     2
+    ],
+    [
+     11,
+     3
+    ]
+   ]
+  },
+  {
+   "name": "Favored Enemy",
+   "rules": "2024",
+   "recharge": "long",
+   "class": "ranger",
+   "uses": [
+    [
+     1,
+     2
+    ],
+    [
+     5,
+     3
+    ],
+    [
+     9,
+     4
+    ],
+    [
+     13,
+     5
+    ],
+    [
+     17,
+     6
+    ]
+   ]
+  },
+  {
+   "name": "Sorcery Points",
+   "rules": "both",
+   "recharge": "long",
+   "class": "sorcerer",
+   "times": 1,
+   "from": 2
+  },
+  {
+   "name": "Innate Sorcery",
+   "rules": "2024",
+   "recharge": "long",
+   "class": "sorcerer",
+   "uses": [
+    [
+     1,
+     2
+    ]
+   ]
+  },
+  {
+   "name": "Arcane Recovery",
+   "rules": "both",
+   "recharge": "long",
+   "class": "wizard",
+   "uses": [
+    [
+     1,
+     1
+    ]
+   ]
+  },
+  {
+   "name": "Flash of Genius",
+   "rules": "both",
+   "recharge": "long",
+   "class": "artificer",
+   "ability": "int",
+   "from": 7
+  },
+  {
+   "name": "Grit",
+   "rules": "both",
+   "recharge": "short",
+   "subclass": "Gunslinger",
+   "ability": "wis"
+  },
+  {
+   "name": "Superiority Dice",
+   "rules": "both",
+   "recharge": "short",
+   "subclass": "Battle Master",
+   "uses": [
+    [
+     3,
+     4
+    ],
+    [
+     7,
+     5
+    ],
+    [
+     15,
+     6
+    ]
+   ]
   }
  ]
 }

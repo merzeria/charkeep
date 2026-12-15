@@ -10,10 +10,30 @@ Item {
     readonly property var character: backend.character
     readonly property var result: backend.result
     readonly property var hp: character.hp || ({})
+    readonly property var derived: backend.derived
+    readonly property var resourceList: derived.resources || []
+    readonly property int hitDie: derived.hitDie || 0
+    readonly property int hitDiceLeft: derived.hitDiceLeft || 0
+    // A dialog is open, so the window's keys wait.
+    readonly property bool asking: shortRestDialog.opened || resourceDialog.opened
 
-    // The window's H and X.
+    // The window's H, X, R and 1-9.
     function focusHp() { hpField.forceActiveFocus() }
     function focusXp() { xpField.forceActiveFocus() }
+    function openShortRest() {
+        shortRestDialog.dice = Math.min(1, hitDiceLeft)
+        rolledField.text = ""
+        shortRestDialog.open()
+    }
+    function useResource(index) {
+        if (index < resourceList.length && resourceList[index].left > 0)
+            backend.useResource(resourceList[index].name, 1)
+    }
+    function rechargeText(r) {
+        if (r.recharge === "short") return qsTr("back on a short rest")
+        if (r.recharge === "shortOne") return qsTr("one back on a short rest, all on a long rest")
+        return qsTr("back on a long rest")
+    }
 
     Flickable {
         anchors.fill: parent
@@ -100,6 +120,8 @@ Item {
                             if (n.kind === "imported") return qsTr("%1 is added").arg(n.name || "")
                             if (n.kind === "applied") return qsTr("Equipment written to %1").arg(win.fileName(n.path))
                             if (n.kind === "sheet") return qsTr("A printable sheet is ready")
+                            if (n.kind === "shortRest") return qsTr("%1 took a short rest").arg(n.name || "")
+                            if (n.kind === "longRest") return qsTr("%1 took a long rest").arg(n.name || "")
                             return ""
                         }
                     }
@@ -116,6 +138,18 @@ Item {
                             if (n.kind === "applied") return qsTr("Attacks, Armor Class, gear, coins and attunement. The previous version is kept beside it as %1.").arg(win.fileName(n.path) + ".bak")
                             if (n.kind === "sheet") return (n.linked ? qsTr("Saved as %1, and it's now this character's sheet: level-ups and equipment are written to it.")
                                                                   : qsTr("Saved as %1. The character's own sheet stays as it was.")).arg(n.path)
+                            const back = (n.back || []).length > 0 ? qsTr("Back: %1.").arg(n.back.join(", ")) : ""
+                            if (n.kind === "shortRest") {
+                                const dice = n.dice > 0 ? qsTr("%Ln hit dice spent, %1 hit points regained.", "", n.dice).arg(n.healed)
+                                                        : qsTr("No hit dice spent.")
+                                const rolls = (n.rolls || []).length > 0 ? qsTr("Rolled %1, with %2 Constitution on each.")
+                                                                           .arg(n.rolls.join(", ")).arg(win.signed(n.con || 0)) : ""
+                                return [dice, rolls, back].filter(function (t) { return t }).join(" ")
+                            }
+                            if (n.kind === "longRest")
+                                return [overview.character.rules === "2024" ? qsTr("Hit points and hit dice are back.")
+                                                                            : qsTr("Hit points are back, and half the hit dice."), back]
+                                       .filter(function (t) { return t }).join(" ")
                             return ""
                         }
                     }
@@ -284,6 +318,13 @@ Item {
                         color: win.subtle
                         text: qsTr("No hit points yet. Type max and the maximum, such as max 12.")
                     }
+                    Label {
+                        objectName: "hitDice"
+                        visible: overview.hitDie > 0
+                        color: win.subtle
+                        text: qsTr("Hit dice: %1 of %2 left (d%3)").arg(overview.hitDiceLeft).arg(backend.derived.level || overview.character.sheetLevel || 1)
+                                                                  .arg(overview.hitDie)
+                    }
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 8
@@ -307,9 +348,15 @@ Item {
                             }
                         }
                         Button {
+                            text: qsTr("Short rest  (R)")
+                            flat: true
+                            Material.roundedScale: theme.radius
+                            focusPolicy: Qt.NoFocus
+                            onClicked: overview.openShortRest()
+                        }
+                        Button {
                             text: qsTr("Long rest  (L)")
                             flat: true
-                            enabled: (overview.hp.max || 0) > 0
                             Material.roundedScale: theme.radius
                             focusPolicy: Qt.NoFocus
                             onClicked: backend.longRest()
@@ -321,6 +368,131 @@ Item {
                         color: hpField.bad ? theme.colors.red : win.subtle
                         font.pixelSize: 12
                         text: qsTr("7 is damage, which temporary hit points take first. +5 heals, t5 gives temporary hit points, =30 sets them, max 40 sets the maximum.")
+                    }
+                }
+            }
+
+            // Class resources: what the character spends at the table and gets
+            // back by resting.
+            Rectangle {
+                objectName: "resourcesCard"
+                Layout.fillWidth: true
+                implicitHeight: resourceColumn.implicitHeight + 48
+                radius: theme.radius
+                color: win.surface
+
+                ColumnLayout {
+                    id: resourceColumn
+                    anchors.fill: parent
+                    anchors.margins: 24
+                    spacing: 8
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Label {
+                            text: qsTr("Resources")
+                            font.bold: true
+                            color: win.subtle
+                            Layout.fillWidth: true
+                        }
+                        Button {
+                            objectName: "addResourceButton"
+                            text: qsTr("Add your own")
+                            flat: true
+                            Material.roundedScale: theme.radius
+                            focusPolicy: Qt.NoFocus
+                            onClicked: {
+                                resourceName.text = ""
+                                resourceMax.text = ""
+                                resourceDialog.recharge = "long"
+                                resourceDialog.problem = ""
+                                resourceDialog.open()
+                            }
+                        }
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        visible: overview.resourceList.length === 0
+                        wrapMode: Text.Wrap
+                        color: win.subtle
+                        text: qsTr("None from the class at this level. Add your own, such as Grit or a magic item's charges.")
+                    }
+                    Repeater {
+                        model: overview.resourceList
+                        delegate: RowLayout {
+                            id: row
+                            required property var modelData
+                            required property int index
+                            Layout.fillWidth: true
+                            spacing: 12
+                            Label {
+                                text: row.index < 9 ? String(row.index + 1) : ""
+                                color: win.subtle
+                                font.bold: true
+                                Layout.preferredWidth: 14
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 2
+                                Label {
+                                    text: row.modelData.name
+                                    textFormat: Text.PlainText
+                                    font.bold: true
+                                }
+                                Label {
+                                    text: overview.rechargeText(row.modelData)
+                                    color: win.subtle
+                                    font.pixelSize: 12
+                                }
+                            }
+                            // A box for each use, filled while it's left; a
+                            // count for big pools like Lay on Hands.
+                            Row {
+                                visible: row.modelData.max <= 10
+                                spacing: 4
+                                Repeater {
+                                    model: row.modelData.max <= 10 ? row.modelData.max : 0
+                                    delegate: Rectangle {
+                                        required property int index
+                                        width: 14
+                                        height: 14
+                                        radius: Math.min(3, theme.radius)
+                                        color: index < row.modelData.left ? theme.accent : "transparent"
+                                        border.color: index < row.modelData.left ? theme.accent : theme.colors.selection
+                                    }
+                                }
+                            }
+                            Label {
+                                text: qsTr("%1 / %2").arg(row.modelData.left).arg(row.modelData.max)
+                                font.bold: true
+                                Layout.preferredWidth: 56
+                                horizontalAlignment: Text.AlignRight
+                            }
+                            Button {
+                                text: qsTr("Use")
+                                flat: true
+                                enabled: row.modelData.left > 0
+                                Material.roundedScale: theme.radius
+                                focusPolicy: Qt.NoFocus
+                                onClicked: backend.useResource(row.modelData.name, 1)
+                            }
+                            Button {
+                                text: qsTr("Give back")
+                                flat: true
+                                enabled: row.modelData.used > 0
+                                Material.roundedScale: theme.radius
+                                focusPolicy: Qt.NoFocus
+                                onClicked: backend.useResource(row.modelData.name, -1)
+                            }
+                            Button {
+                                text: qsTr("Remove")
+                                flat: true
+                                visible: row.modelData.custom
+                                Material.roundedScale: theme.radius
+                                focusPolicy: Qt.NoFocus
+                                onClicked: backend.removeResource(row.modelData.name)
+                            }
+                        }
                     }
                 }
             }
@@ -427,6 +599,175 @@ Item {
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                 }
+            }
+        }
+    }
+
+    // A short rest: how many hit dice to spend, and the roll if the player
+    // rolled at the table.
+    Dialog {
+        id: shortRestDialog
+        objectName: "shortRestDialog"
+        property int dice: 0
+        anchors.centerIn: Overlay.overlay
+        modal: true
+        focus: true
+        title: qsTr("Short rest")
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        Material.roundedScale: theme.radius
+        background: Rectangle {
+            color: theme.background
+            border.color: theme.colors.selection
+            radius: theme.radius
+        }
+        onAccepted: {
+            const rolled = rolledField.text.trim() === "" ? -1 : parseInt(rolledField.text, 10)
+            backend.shortRest(dice, isNaN(rolled) ? -1 : rolled)
+        }
+        Component.onCompleted: standardButton(Dialog.Ok).text = qsTr("Rest")
+
+        // The roll's field has the keys: digits for the roll, ↑ ↓ for the
+        // number of dice, Enter to rest.
+        onOpened: rolledField.forceActiveFocus()
+
+        ColumnLayout {
+            implicitWidth: 380
+            spacing: 12
+            LayoutMirroring.enabled: win.rightToLeft
+            LayoutMirroring.childrenInherit: true
+
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: overview.hitDie > 0 ? qsTr("Hit dice to spend (d%1, %2 left). ↑ ↓ change it.").arg(overview.hitDie).arg(overview.hitDiceLeft)
+                                          : qsTr("This class has no hit dice the app knows.")
+            }
+            RowLayout {
+                spacing: 12
+                Button {
+                    text: "−"
+                    font.pixelSize: 22
+                    flat: true
+                    enabled: shortRestDialog.dice > 0
+                    focusPolicy: Qt.NoFocus
+                    Material.roundedScale: theme.radius
+                    onClicked: shortRestDialog.dice -= 1
+                }
+                Label {
+                    objectName: "shortRestDice"
+                    text: String(shortRestDialog.dice)
+                    font.pixelSize: 24
+                    font.bold: true
+                }
+                Button {
+                    text: "+"
+                    font.pixelSize: 22
+                    flat: true
+                    enabled: shortRestDialog.dice < overview.hitDiceLeft
+                    focusPolicy: Qt.NoFocus
+                    Material.roundedScale: theme.radius
+                    onClicked: shortRestDialog.dice += 1
+                }
+            }
+            TextField {
+                id: rolledField
+                objectName: "rolledField"
+                Layout.fillWidth: true
+                placeholderText: qsTr("Rolled at the table? The dice's total")
+                Keys.onUpPressed: shortRestDialog.dice = Math.min(overview.hitDiceLeft, shortRestDialog.dice + 1)
+                Keys.onDownPressed: shortRestDialog.dice = Math.max(0, shortRestDialog.dice - 1)
+                validator: IntValidator { bottom: 0; top: 999 }
+                Material.roundedScale: theme.radius
+                onAccepted: shortRestDialog.accept()
+            }
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: win.subtle
+                font.pixelSize: 12
+                text: qsTr("Left empty, the app rolls. Constitution is added to each die. Resources that come back on a short rest come back either way.")
+            }
+        }
+    }
+
+    // A resource of the character's own. One the rules know, such as Grit,
+    // needs only its name.
+    Dialog {
+        id: resourceDialog
+        objectName: "resourceDialog"
+        property string recharge: "long"
+        property string problem: ""
+        readonly property var known: backend.knownResource(resourceName.text)
+        readonly property bool isKnown: known.name !== undefined
+        anchors.centerIn: Overlay.overlay
+        modal: true
+        focus: true
+        title: qsTr("Add a resource")
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        Material.roundedScale: theme.radius
+        background: Rectangle {
+            color: theme.background
+            border.color: theme.colors.selection
+            radius: theme.radius
+        }
+        onOpened: resourceName.forceActiveFocus()
+        // Stays open, saying why, until something can be added.
+        onAccepted: {
+            problem = backend.addResource(resourceName.text, parseInt(resourceMax.text, 10) || 0, recharge)
+            if (problem !== "") open()
+        }
+        Component.onCompleted: standardButton(Dialog.Ok).text = qsTr("Add")
+
+        ColumnLayout {
+            implicitWidth: 380
+            spacing: 10
+            LayoutMirroring.enabled: win.rightToLeft
+            LayoutMirroring.childrenInherit: true
+            TextField {
+                id: resourceName
+                objectName: "resourceName"
+                Layout.fillWidth: true
+                placeholderText: qsTr("Name, such as Grit")
+                maximumLength: 40
+                Material.roundedScale: theme.radius
+                onTextEdited: resourceDialog.problem = ""
+                onAccepted: resourceDialog.accept()
+            }
+            Label {
+                Layout.fillWidth: true
+                visible: resourceDialog.isKnown
+                wrapMode: Text.Wrap
+                text: resourceDialog.isKnown ? qsTr("%1: %2, %3. The app keeps the number right as the character levels.")
+                                               .arg(resourceDialog.known.name).arg(resourceDialog.known.max)
+                                               .arg(overview.rechargeText(resourceDialog.known)) : ""
+            }
+            TextField {
+                id: resourceMax
+                objectName: "resourceMax"
+                Layout.fillWidth: true
+                visible: !resourceDialog.isKnown
+                placeholderText: qsTr("How many uses")
+                validator: IntValidator { bottom: 1; top: 99 }
+                Material.roundedScale: theme.radius
+                onTextEdited: resourceDialog.problem = ""
+                onAccepted: resourceDialog.accept()
+            }
+            Flow {
+                Layout.fillWidth: true
+                visible: !resourceDialog.isKnown
+                spacing: 8
+                Pill { text: qsTr("Back on a short rest"); on: resourceDialog.recharge === "short"; onClicked: resourceDialog.recharge = "short" }
+                Pill { text: qsTr("Back on a long rest"); on: resourceDialog.recharge === "long"; onClicked: resourceDialog.recharge = "long" }
+            }
+            Label {
+                Layout.fillWidth: true
+                visible: resourceDialog.problem !== ""
+                wrapMode: Text.Wrap
+                color: theme.colors.red
+                text: resourceDialog.problem === "exists" ? qsTr("The character already has one by that name.")
+                    : resourceDialog.problem === "max" ? qsTr("Give it between 1 and 99 uses.")
+                    : resourceDialog.problem === "name" ? qsTr("Give it a name.")
+                    : qsTr("It couldn't be saved.")
             }
         }
     }

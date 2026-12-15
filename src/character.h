@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QString>
@@ -41,6 +42,14 @@ bool proficientWith(const QJsonObject &c, const QJsonObject &weapon);
 
 // Everything the sheet shows that follows from the character's data.
 QJsonObject derive(const QJsonObject &c);
+
+// Class resources at the character's level, each with its uses and what
+// brings them back ("short", "shortOne": one on a short rest, or "long").
+QJsonArray resources(const QJsonObject &c, const QHash<QString, int> &mod);
+// The rule for a resource by name (Grit, Rage), or an empty object.
+QJsonObject knownResource(const QString &name, const QString &rules);
+int resourceMax(const QJsonObject &resource, int level, const QHash<QString, int> &mod);
+int hitDiceUsed(const QJsonObject &c);
 
 // Hit points every level adds beyond the die and Constitution: Dwarven
 // Toughness, Tough. And what one feat adds a level, for when it's taken.

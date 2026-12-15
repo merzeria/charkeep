@@ -3,6 +3,10 @@
 // rules match the plugin's Characters.js; both work on the same list.
 
 #include "backend.h"
+#include "character.h"
+
+#include <QJsonArray>
+#include <QRandomGenerator>
 
 #include <QRegularExpression>
 
@@ -113,16 +117,223 @@ bool Backend::changeHp(const QString &text) {
     return true;
 }
 
+namespace {
+
+// What's used is kept in extras.table, which the bar plugin passes through.
+QJsonObject tableOf(const QJsonObject &o) {
+    return o.value("extras").toObject().value("table").toObject();
+}
+
+void setTable(QJsonObject &o, const QJsonObject &table) {
+    QJsonObject extras = o.value("extras").toObject();
+    extras["table"] = table;
+    o["extras"] = extras;
+}
+
+QHash<QString, int> modsOf(const QJsonObject &derived) {
+    QHash<QString, int> mods;
+    const QJsonObject abilities = derived.value("abilities").toObject();
+    for (auto it = abilities.begin(); it != abilities.end(); ++it)
+        mods.insert(it.key(), it.value().toObject().value("mod").toInt());
+    return mods;
+}
+
+// Brings back what a rest does: on a short rest, all of a "short" resource
+// and one of a "shortOne"; on a long rest, everything.
+QStringList recover(QJsonObject &o, bool longRest) {
+    const QJsonObject derived = Character::derive(o);
+    QJsonObject table = tableOf(o);
+    QJsonObject used = table.value("used").toObject();
+    QStringList back;
+    for (const QJsonValue &v : derived.value("resources").toArray()) {
+        const QJsonObject r = v.toObject();
+        const QString name = r.value("name").toString();
+        const int spent = r.value("used").toInt();
+        if (spent <= 0)
+            continue;
+        const QString recharge = r.value("recharge").toString();
+        int now = spent;
+        if (longRest || recharge == "short")
+            now = 0;
+        else if (recharge == "shortOne")
+            now = spent - 1;
+        if (now == spent)
+            continue;
+        back << name;
+        if (now > 0)
+            used[name] = now;
+        else
+            used.remove(name);
+    }
+    table["used"] = used;
+    setTable(o, table);
+    return back;
+}
+
+} // namespace
+
 void Backend::longRest() {
     const QVariantMap c = character();
-    const int max = c.value("hp").toMap().value("max").toInt();
-    if (c.isEmpty() || m_leveling || max <= 0)
+    if (c.isEmpty() || m_leveling)
         return;
     const QString id = c.value("id").toString();
-    if (saveCharacter(id, [&](QJsonObject &o) { o["hp"] = QJsonObject{{"max", max}, {"current", max}, {"temp", 0}}; })) {
-        load();
+    const int max = c.value("hp").toMap().value("max").toInt();
+    QStringList back;
+    if (!saveCharacter(id, [&](QJsonObject &o) {
+            if (max > 0)
+                o["hp"] = QJsonObject{{"max", max}, {"current", max}, {"temp", 0}};
+            back = recover(o, true);
+            // Hit dice: all of them in the 2024 rules, half (at least one)
+            // in the 2014 ones.
+            QJsonObject table = tableOf(o);
+            const int level = Character::levelOf(o);
+            const int regained = Character::rulesOf(o) == "2024" ? level : std::max(1, level / 2);
+            const int used = std::max(0, Character::hitDiceUsed(o) - regained);
+            if (used > 0)
+                table["hitDiceUsed"] = used;
+            else
+                table.remove("hitDiceUsed");
+            setTable(o, table);
+        }))
+        return;
+    load();
+    if (max > 0)
         queueSheetWrite(id, true);
+    setNotice({{"kind", "longRest"}, {"name", c.value("name")}, {"back", back}});
+}
+
+void Backend::shortRest(int dice, int rolled) {
+    const QVariantMap c = character();
+    if (c.isEmpty() || m_leveling)
+        return;
+    const QString id = c.value("id").toString();
+    QVariantList rolls;
+    int healed = 0;
+    int spent = 0;
+    int con = 0;
+    QStringList back;
+    if (!saveCharacter(id, [&](QJsonObject &o) {
+            const QJsonObject derived = Character::derive(o);
+            const int die = derived.value("hitDie").toInt();
+            con = modsOf(derived).value("con");
+            spent = die > 0 ? std::clamp(dice, 0, derived.value("hitDiceLeft").toInt()) : 0;
+            // Each die heals its roll plus Constitution, at least 1.
+            if (spent > 0 && rolled >= 0) {
+                healed = std::max(spent, rolled + spent * con);
+            } else {
+                for (int i = 0; i < spent; ++i) {
+                    const int roll = int(QRandomGenerator::global()->bounded(1, die + 1));
+                    rolls << roll;
+                    healed += std::max(1, roll + con);
+                }
+            }
+            QJsonObject hp = o.value("hp").toObject();
+            const int max = hp.value("max").toInt();
+            const int before = hp.value("current").toInt();
+            if (spent > 0 && max > 0) {
+                hp["current"] = std::min(max, before + healed);
+                healed = hp.value("current").toInt() - before;
+                o["hp"] = hp;
+            }
+            QJsonObject table = tableOf(o);
+            if (spent > 0)
+                table["hitDiceUsed"] = Character::hitDiceUsed(o) + spent;
+            setTable(o, table);
+            back = recover(o, false);
+        }))
+        return;
+    load();
+    if (spent > 0)
+        queueSheetWrite(id, true);
+    setNotice({{"kind", "shortRest"}, {"name", c.value("name")}, {"dice", spent}, {"healed", healed},
+               {"rolls", rolls}, {"con", con}, {"back", back}});
+}
+
+void Backend::useResource(const QString &name, int count) {
+    const QVariantMap c = character();
+    if (c.isEmpty() || m_leveling || count == 0)
+        return;
+    if (saveCharacter(c.value("id").toString(), [&](QJsonObject &o) {
+            for (const QJsonValue &v : Character::derive(o).value("resources").toArray()) {
+                const QJsonObject r = v.toObject();
+                if (r.value("name").toString() != name)
+                    continue;
+                QJsonObject table = tableOf(o);
+                QJsonObject used = table.value("used").toObject();
+                const int now = std::clamp(r.value("used").toInt() + count, 0, r.value("max").toInt());
+                if (now > 0)
+                    used[name] = now;
+                else
+                    used.remove(name);
+                table["used"] = used;
+                setTable(o, table);
+            }
+        }))
+        load();
+}
+
+QVariantMap Backend::knownResource(const QString &name) const {
+    const QVariantMap c = character();
+    const QJsonObject o = QJsonObject::fromVariantMap(c);
+    const QJsonObject known = Character::knownResource(name.trimmed(), Character::rulesOf(o));
+    if (known.isEmpty())
+        return {};
+    QJsonObject r = known;
+    r.remove("from");
+    const QHash<QString, int> mods = modsOf(Character::derive(o));
+    return {{"name", known.value("name").toString()},
+            {"max", Character::resourceMax(r, Character::levelOf(o), mods)},
+            {"recharge", known.value("recharge").toString()}};
+}
+
+QString Backend::addResource(const QString &rawName, int max, const QString &recharge) {
+    const QVariantMap c = character();
+    const QString name = rawName.simplified().left(40);
+    if (c.isEmpty() || name.isEmpty())
+        return QStringLiteral("name");
+    const QJsonObject o = QJsonObject::fromVariantMap(c);
+    for (const QJsonValue &v : Character::derive(o).value("resources").toArray())
+        if (v.toObject().value("name").toString().compare(name, Qt::CaseInsensitive) == 0)
+            return QStringLiteral("exists");
+    const QJsonObject known = Character::knownResource(name, Character::rulesOf(o));
+    if (known.isEmpty() && (max < 1 || max > 99))
+        return QStringLiteral("max");
+    QJsonObject entry{{"name", known.isEmpty() ? name : known.value("name").toString()}};
+    if (known.isEmpty()) {
+        entry["max"] = max;
+        entry["recharge"] = recharge == "short" || recharge == "shortOne" ? recharge : QStringLiteral("long");
     }
+    if (!saveCharacter(c.value("id").toString(), [&](QJsonObject &o) {
+            QJsonObject table = tableOf(o);
+            QJsonArray custom = table.value("custom").toArray();
+            if (custom.size() >= 20)
+                return;
+            custom.append(entry);
+            table["custom"] = custom;
+            setTable(o, table);
+        }))
+        return QStringLiteral("store");
+    load();
+    return {};
+}
+
+void Backend::removeResource(const QString &name) {
+    const QVariantMap c = character();
+    if (c.isEmpty())
+        return;
+    if (saveCharacter(c.value("id").toString(), [&](QJsonObject &o) {
+            QJsonObject table = tableOf(o);
+            QJsonArray custom;
+            for (const QJsonValue &v : table.value("custom").toArray())
+                if (v.toObject().value("name").toString().compare(name, Qt::CaseInsensitive) != 0)
+                    custom.append(v);
+            table["custom"] = custom;
+            QJsonObject used = table.value("used").toObject();
+            used.remove(name);
+            table["used"] = used;
+            setTable(o, table);
+        }))
+        load();
 }
 
 void Backend::queueSheetWrite(const QString &id, bool soon) {

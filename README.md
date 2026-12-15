@@ -45,7 +45,9 @@ For a character with a sheet, the sheet's own hit points, saves, skills and spee
 ## At the table
 
 - **Add from PDF** (I) takes a character from their sheet: the official fillable 5e sheet or a D&D Beyond export. The sheet is copied into `Documents/Omasheet`, and the copy is the one Omasheet writes to; the original stays as it was.
-- **Hit points** (H): `7` is damage, which temporary hit points soak first, `+5` heals, `t5` gives temporary hit points, `=30` sets them and `max 40` the maximum. L is a long rest. They're written to the sheet a moment after the last change.
+- **Hit points** (H): `7` is damage, which temporary hit points soak first, `+5` heals, `t5` gives temporary hit points, `=30` sets them and `max 40` the maximum. They're written to the sheet a moment after the last change.
+- **Resources**: what the class spends and gets back by resting, such as Second Wind, Action Surge, Rage, Channel Divinity, Ki and Bardic Inspiration, with as many uses as the character's level and rules give. 1 to 9 use one. *Add your own* adds anything else: one the app knows, such as a Gunslinger's Grit, needs only its name, and any other takes a number of uses.
+- **Rests**: R is a short rest. Spend hit dice, typing what you rolled at the table or letting the app roll, and Constitution is added to each. L is a long rest: hit points, resources, and all the hit dice back in the 2024 rules, or half of them in the 2014 ones.
 - **XP** (X): `300` adds, `-50` takes away and `=6500` sets; for milestone levelling, `4` or `+1` sets the level. Once a level is reached, the level-up waits on the character's page.
 
 ## A printable sheet
@@ -84,7 +86,9 @@ It works with the official fillable 5e sheet and with D&D Beyond's PDF exports. 
 | I | Add a character from their PDF sheet |
 | H | Hit points: `7` damage, `+5` heal, `t5` temporary, `=30` set, `max 40` |
 | X | Give XP (`300`, `-50`, `=6500`), or set a milestone level (`4`, `+1`) |
-| L | Long rest: hit points back to full |
+| L | Long rest: hit points, hit dice and resources back |
+| R | Short rest: spend hit dice (↑ ↓), type your roll or let the app roll, and resources come back |
+| 1–9 | Use one of a resource, such as Second Wind |
 | E | Equipment, and back |
 | B | Bonuses, feats, proficiencies and traits |
 | Del | Remove the highlighted item |
