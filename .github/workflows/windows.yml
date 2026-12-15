@@ -48,7 +48,10 @@ jobs:
           Copy-Item build/omasheet.exe dist/Omasheet/Omasheet.exe
           windeployqt --release --qmldir src --no-translations --no-opengl-sw --no-system-d3d-compiler dist/Omasheet/Omasheet.exe
           # The Visual C++ runtime, so no installer is needed.
-          Copy-Item "$env:VCToolsRedistDir\x64\Microsoft.VC143.CRT\*.dll" dist/Omasheet/
+          # Its folder is named after the Visual Studio version (VC143, VC145, ...).
+          $crt = Get-ChildItem "$env:VCToolsRedistDir\x64" -Directory -Filter "Microsoft.VC*.CRT" | Select-Object -First 1
+          if (-not $crt) { throw "No Visual C++ runtime in $env:VCToolsRedistDir" }
+          Copy-Item "$($crt.FullName)\*.dll" dist/Omasheet/
           Copy-Item LICENSE dist/Omasheet/LICENSE.txt
 
       - name: Add Python and pypdf
