@@ -44,6 +44,7 @@ For a character with a sheet, the sheet's own hit points, saves, skills and spee
 
 ## At the table
 
+- **With the bar plugin**: the app and the [Omasheet bar plugin](https://github.com/merzeria/omasheet-plugin) share one character list, and each follows the other's changes as they're saved. Middle clicking the plugin's d20 opens the app on the character it shows; with the app already open, its window switches to that character and comes forward rather than opening a second one.
 - **Add from PDF** (I) takes a character from their sheet: the official fillable 5e sheet or a D&D Beyond export. The sheet is copied into `Documents/Omasheet`, and the copy is the one Omasheet writes to; the original stays as it was.
 - **Hit points** (H): `7` is damage, which temporary hit points soak first, `+5` heals, `t5` gives temporary hit points, `=30` sets them and `max 40` the maximum. They're written to the sheet a moment after the last change.
 - **Resources**: what the class spends and gets back by resting, such as Second Wind, Action Surge, Rage, Channel Divinity, Ki and Bardic Inspiration, with as many uses as the character's level and rules give. 1 to 9 use one. *Add your own* adds anything else: one the app knows, such as a Gunslinger's Grit, needs only its name, and any other takes a number of uses.

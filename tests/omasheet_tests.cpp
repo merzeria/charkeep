@@ -18,6 +18,7 @@
 #include "builder.h"
 #include "character.h"
 #include "theme.h"
+#include "singleinstance.h"
 #include "translator.h"
 
 namespace {
@@ -1456,6 +1457,25 @@ private slots:
 
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         QCoreApplication::removeTranslator(&translator);
+    }
+
+    void aSecondStartHandsItsCharacterOver() {
+        QTemporaryDir dir;
+        SingleInstance first(dir.filePath("characters.json"));
+        SingleInstance other(dir.filePath("other/characters.json"));
+        QVERIFY(first.name() != other.name());
+        // Nothing open yet: the start opens its own window.
+        QVERIFY(!SingleInstance(dir.filePath("characters.json")).handOff("hollis"));
+        QVERIFY(first.listen());
+        QSignalSpy got(&first, &SingleInstance::messageReceived);
+        // handOff waits for the window's side, so it runs beside the loop.
+        bool handed = false;
+        QTimer::singleShot(0, [&] { handed = SingleInstance(dir.filePath("characters.json")).handOff("hollis"); });
+        QTRY_COMPARE(got.count(), 1);
+        QVERIFY(handed);
+        QCOMPARE(got.at(0).at(0).toString(), QString("hollis"));
+        // Another list's app is never handed to.
+        QVERIFY(!other.handOff("mira"));
     }
 
     void windowFitsANarrowWindow() {

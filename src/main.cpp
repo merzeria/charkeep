@@ -8,6 +8,7 @@
 #include <QKeySequence>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QWindow>
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QTimer>
@@ -16,6 +17,7 @@
 #include "backend.h"
 #include "builder.h"
 #include "theme.h"
+#include "singleinstance.h"
 #include "translator.h"
 
 #ifdef Q_OS_WIN
@@ -67,13 +69,32 @@ int main(int argc, char *argv[]) {
     engine.rootContext()->setContextProperty("theme", &theme);
     engine.rootContext()->setContextProperty("backend", &backend);
     engine.rootContext()->setContextProperty("builder", &builder);
-    // The bar plugin opens the app on the character it's showing.
-    if (const QStringList args = app.arguments(); args.size() > 1)
-        backend.selectId(args.at(1));
+    // The bar plugin opens the app on the character it's showing; a window
+    // that's already open takes the character instead of a second window.
+    const QString startId = app.arguments().value(1);
+    const bool looking = qEnvironmentVariableIsSet("OMARCHY_LOOK_SCREENSHOT");
+    SingleInstance instance(backend.storePath());
+    if (!looking) {
+        if (instance.handOff(startId))
+            return 0;
+        instance.listen();
+    }
+    if (!startId.isEmpty())
+        backend.selectId(startId);
 
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;
+    QObject::connect(&instance, &SingleInstance::messageReceived, &app, [&](const QString &id) {
+        // Not while a character is being built: that would leave it.
+        if (!id.isEmpty() && !builder.active())
+            backend.selectId(id);
+        if (auto *window = qobject_cast<QWindow *>(engine.rootObjects().constFirst())) {
+            window->show();
+            window->raise();
+            window->requestActivate();
+        }
+    });
     // The Material style chooses its own font unless the window has one.
     if (!font.families().isEmpty())
         engine.rootObjects().constFirst()->setProperty("font", font);

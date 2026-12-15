@@ -179,6 +179,7 @@ public:
     static QVariantMap applyHpInput(const QString &text, const QVariantMap &hp);
 
     bool listOpen() const { return m_listOpen; }
+    QString storePath() const { return m_storePath; }
     void setListOpen(bool open);
 
 signals:
