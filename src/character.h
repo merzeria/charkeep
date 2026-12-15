@@ -55,6 +55,12 @@ QJsonObject knownResource(const QString &name, const QString &rules);
 int resourceMax(const QJsonObject &resource, int level, const QHash<QString, int> &mod);
 int hitDiceUsed(const QJsonObject &c);
 
+// Spell slots at the character's level: {slots: [{level, max, used, left}],
+// pact: {level, max, used, left} for a warlock or null, prepares: whether
+// the class prepares its spells each day from a longer list}.
+QJsonObject spellSlots(const QJsonObject &c);
+bool preparesSpells(const QJsonObject &c);
+
 // Hit points every level adds beyond the die and Constitution: Dwarven
 // Toughness, Tough. And what one feat adds a level, for when it's taken.
 int hpPerLevel(const QJsonObject &c);

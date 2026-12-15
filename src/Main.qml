@@ -30,11 +30,12 @@ ApplicationWindow {
     readonly property var page: view === "builder" ? builderView.loader.item
                               : view === "wizard" ? wizardLoader.item
                               : view === "equipment" ? equipmentView
-                              : view === "features" ? featuresView : null
+                              : view === "features" ? featuresView
+                              : view === "spells" ? spellsView : null
     // Letter keys are off while a text field has the keyboard, or typing a
     // spell's name would roll hit points.
     readonly property bool typing: activeFocusItem instanceof TextInput
-    readonly property bool asking: help.opened || quitDialog.opened || (equipmentView.picking === true) || overviewPage.asking || featuresView.asking
+    readonly property bool asking: help.opened || quitDialog.opened || (equipmentView.picking === true) || overviewPage.asking || featuresView.asking || spellsView.asking
     readonly property bool hasSheet: (character.pdf || "") !== ""
 
     function abilityName(key) {
@@ -114,7 +115,7 @@ ApplicationWindow {
     function back() {
         if (builder.active) builder.back()
         else if (backend.leveling) backend.back()
-        else if (view === "equipment" || view === "features") mode = "overview"
+        else if (view === "equipment" || view === "features" || view === "spells") mode = "overview"
         else backend.dismissNotice()
     }
     function newCharacter() {
@@ -178,6 +179,12 @@ ApplicationWindow {
         enabled: win.free && backend.current >= 0 && !backend.leveling && !builder.active
         onActivated: win.mode = win.mode === "features" ? "overview" : "features"
     }
+    Shortcut { sequence: "M"; enabled: win.free && backend.current >= 0; onActivated: win.mode = win.mode === "spells" ? "overview" : "spells" }
+    Shortcut { sequence: "A"; enabled: win.free && win.view === "spells"; onActivated: spellsView.add() }
+    Shortcut { sequence: "P"; enabled: win.free && win.view === "spells"; onActivated: spellsView.togglePrepared() }
+    Shortcut { sequence: "V"; enabled: win.free && win.view === "spells"; onActivated: spellsView.toggleOnlyPrepared() }
+    Shortcut { sequence: "Delete"; enabled: win.free && win.view === "spells"; onActivated: spellsView.remove() }
+    Shortcut { sequence: "Backspace"; enabled: win.free && win.view === "spells"; onActivated: spellsView.remove() }
     Shortcut { sequence: "N"; enabled: win.free; onActivated: win.newCharacter() }
     Shortcut { sequence: "I"; enabled: win.free; onActivated: backend.addFromPdf() }
     Shortcut { sequence: "H"; enabled: win.free && win.view === "overview" && backend.current >= 0; onActivated: overviewPage.focusHp() }
@@ -207,7 +214,7 @@ ApplicationWindow {
         enabled: !win.typing && backend.stepName === "asi"
         onActivated: backend.setAsiMode(backend.choices.asiMode === "feat" ? "scores" : "feat")
     }
-    Shortcut { sequence: "/"; enabled: !win.typing && (backend.leveling || builder.active || win.view === "features"); onActivated: win.call("focusSearch") }
+    Shortcut { sequence: "/"; enabled: !win.typing && (backend.leveling || builder.active || win.view === "features" || win.view === "spells"); onActivated: win.call("focusSearch") }
     Shortcut { sequence: "O"; enabled: win.free && win.hasSheet; onActivated: backend.openSheet() }
 
     // Right-to-left languages mirror the window; the Translator sets the
@@ -449,7 +456,7 @@ ApplicationWindow {
                                 onClicked: win.mode = win.mode === "equipment" ? "extras" : "equipment"
                             }
                             Button {
-                                visible: !backend.leveling && (win.view === "equipment" || win.view === "features")
+                                visible: !backend.leveling && (win.view === "equipment" || win.view === "features" || win.view === "spells")
                                 text: qsTr("Character  (Esc)")
                                 flat: true
                                 Material.roundedScale: theme.radius
@@ -470,7 +477,7 @@ ApplicationWindow {
                     StackLayout {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        currentIndex: ({ empty: 0, overview: 1, wizard: 2, equipment: 3, builder: 4, features: 5 })[win.view]
+                        currentIndex: ({ empty: 0, overview: 1, wizard: 2, equipment: 3, builder: 4, features: 5, spells: 6 })[win.view]
 
                         // No characters: say where they come from.
                         Item {
@@ -515,6 +522,11 @@ ApplicationWindow {
                         Features {
                             id: featuresView
                             objectName: "featuresView"
+                        }
+
+                        Spells {
+                            id: spellsView
+                            objectName: "spellsView"
                         }
                     }
 
@@ -596,6 +608,8 @@ ApplicationWindow {
                     { keys: "C", action: qsTr("Hide or show the character list") },
                     { keys: "F", action: qsTr("The character's features, and what they do") },
                     { keys: "V", action: qsTr("On the features: show or leave out the hidden ones") },
+                    { keys: "M", action: qsTr("The character's spells, with their slots") },
+                    { keys: "Enter  P", action: qsTr("On the spells: cast the highlighted one, or prepare it") },
                     { keys: "Q", action: qsTr("Quit") },
                     { keys: "N", action: qsTr("Make a new character") },
                     { keys: "I", action: qsTr("Add a character from their PDF sheet") },

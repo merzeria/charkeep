@@ -52,6 +52,17 @@ class Backend : public QObject {
     // that's its sheet).
     Q_PROPERTY(QVariantList traits READ traits NOTIFY traitsChanged)
     Q_PROPERTY(QString traitsPdf READ traitsPdf NOTIFY traitsChanged)
+    // The spells on the current character's sheet, by level, with how they
+    // cast and the slots the sheet gives ({spells, casting, slots}), and the
+    // sheet they were read from.
+    Q_PROPERTY(QVariantMap spellbook READ spellbook NOTIFY spellbookChanged)
+    Q_PROPERTY(QString spellbookPdf READ spellbookPdf NOTIFY spellbookChanged)
+    // The class's spell list on the wiki, for adding one, and for the level
+    // of a spell known only by name.
+    Q_PROPERTY(QVariantList classSpells READ classSpells NOTIFY spellbookChanged)
+    // What spells do, by name, as they're looked up: {kind, time, range,
+    // components, duration, text, url}, or {missing: true}.
+    Q_PROPERTY(QVariantMap spellTexts READ spellTexts NOTIFY spellTextsChanged)
     // The D&D 5e Wiki's magic items, once asked for.
     Q_PROPERTY(QVariantList wikiItems READ wikiItems NOTIFY wikiItemsChanged)
 
@@ -198,11 +209,36 @@ public:
     // Reads them for the current character, unless they're read already and
     // the sheet hasn't changed since.
     Q_INVOKABLE void loadTraits();
+
+    QVariantMap spellbook() const { return m_spellbook; }
+    QString spellbookPdf() const { return m_spellbookPdf; }
+    QVariantList classSpells() const { return m_classSpells; }
+    QVariantMap spellTexts() const { return m_spellTexts; }
+    // The sheet's spells and the class's list, for the current character.
+    Q_INVOKABLE void loadSpellbook();
+    // What a spell does, from the wiki; kept once found.
+    Q_INVOKABLE void loadSpell(const QString &name);
+    // Casts a spell of this level with a slot of slotLevel (0: a cantrip or
+    // a ritual, no slot; -1: the warlock's pact slot). "" when cast,
+    // "no-slot" when there's none of that level left.
+    Q_INVOKABLE QString castSpell(int spellLevel, int slotLevel);
+    // Uses slots of a level by hand, or gives them back with a negative
+    // count; level -1 is the pact slots.
+    Q_INVOKABLE void useSlot(int level, int count = 1);
+    // The spells prepared today, by name, as the page lists them.
+    Q_INVOKABLE void setPrepared(const QStringList &names);
+    // A spell of the character's own, from the class list or by hand:
+    // {name, level, school, time, range, duration, components}. "" when
+    // added; otherwise "name", "exists" or "full".
+    Q_INVOKABLE QString addSpell(const QVariantMap &spell);
+    Q_INVOKABLE void removeSpell(int index);
     void setListOpen(bool open);
 
 signals:
     void listOpenChanged();
     void traitsChanged();
+    void spellbookChanged();
+    void spellTextsChanged();
     void charactersChanged();
     void currentChanged();
     void wizardChanged();
@@ -249,6 +285,13 @@ private:
     QVariantList m_traits;
     QString m_traitsPdf;
     QDateTime m_traitsTime;
+    QVariantMap m_spellbook;
+    QString m_spellbookPdf;
+    QDateTime m_spellbookTime;
+    QVariantList m_classSpells;
+    QString m_classSpellsFor;
+    QVariantMap m_spellTexts;
+    QStringList m_spellLookups;
     QStringList m_helper;
     QFileSystemWatcher m_watcher;
     QTimer m_reload;

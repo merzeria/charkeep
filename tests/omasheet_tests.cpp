@@ -186,6 +186,8 @@ QString fakeHelper(const QString &directory) {
                   "  item) echo '{\"ok\": true, \"item\": {\"name\": \"Bracers of the Table\", \"attunement\": true, \"effect\": {\"ac\": 9, \"score\": {\"str\": 19}}, \"url\": \"https://dnd-5e.fandom.com/wiki/Bracers_of_the_Table\", \"rarity\": \"Rare\"}}' ;;\n"
                   "  read) echo '{\"ok\": true, \"name\": \"Wren Ashby\", \"className\": \"Wizard\", \"xp\": 900, \"level\": 3, \"milestone\": false, \"rules\": \"2014\"}' ;;\n"
                   "  write) echo '{\"ok\": true}' ;;\n"
+                  "  spellbook) echo '{\"ok\": true, \"spells\": [{\"name\": \"Fire Bolt\", \"level\": 0}, {\"name\": \"Bless\", \"level\": 1, \"prepared\": \"P\", \"class\": \"Cleric\"}, {\"name\": \"Detect Magic [R]\", \"level\": 1, \"prepared\": \"O\"}, {\"name\": \"Aid\", \"level\": 2, \"prepared\": \"P\", \"class\": \"Cleric (Always Prepared)\"}], \"casting\": [{\"class\": \"Wizard\", \"ability\": \"INT\", \"dc\": \"13\", \"attack\": \"+5\"}], \"slots\": [4, 2, 0, 0, 0, 0, 0, 0, 0]}' ;;\n"
+                  "  spell) if [ \"$2\" = Nowhere ]; then echo '{\"ok\": false, \"error\": \"no-such-page\"}'; else echo '{\"ok\": true, \"spell\": {\"kind\": \"1st-level abjuration\", \"time\": \"1 reaction\", \"range\": \"Self\", \"text\": \"An invisible barrier of magic appears.\"}}'; fi ;;\n"
                   "  traits) echo '{\"ok\": true, \"sections\": [{\"title\": \"Fighter Features\", \"features\": [{\"name\": \"Second Wind\", \"source\": \"PHB 91\", \"uses\": [\"2 / Long Rest\"], \"text\": \"Regain hit points.\", \"options\": []}]}, {\"title\": \"Gunslinger\", \"features\": [{\"name\": \"Trick Shots\", \"source\": \"CR\", \"uses\": [], \"text\": \"\", \"options\": [{\"name\": \"Deadeye Shot\", \"uses\": [\"Special\"], \"text\": \"Spend grit for <b>advantage</b>.\"}]}, {\"name\": \"Gunsmith\", \"source\": \"CR\", \"uses\": [], \"text\": \"Craft ammunition.\", \"options\": []}]}]}' ;;\n"
                   "  apply) echo '{\"ok\": true, \"written\": {\"AC\": \"19\"}, \"notes\": [], \"stats\": {\"ac\": 19, \"maxHp\": 36}}' ;;\n"
                   "  fill) echo '{\"ok\": true, \"path\": \"'\"$2\"'\", \"notes\": [], \"stats\": {\"ac\": 12, \"maxHp\": 8}}' ;;\n"
@@ -1570,6 +1572,217 @@ private slots:
         QTRY_COMPARE(page->property("rows").toList().size(), 5);
         QTest::keyClick(w.window, Qt::Key_Escape);   // back to the character
         QTRY_COMPARE(w.window->property("view").toString(), QString("overview"));
+        QVERIFY2(w.warnings.isEmpty(), qPrintable(w.warnings.join('\n')));
+    }
+
+    void spellSlotsFollowClassAndLevel() {
+        const auto slotsOf = [](const char *cls, int level, const char *rules = "2014", const char *sub = "") {
+            QJsonObject c{{"className", cls}, {"milestone", true}, {"level", level}, {"rules", rules}};
+            if (*sub)
+                c["subclass"] = QJsonObject{{"name", sub}};
+            QList<int> out;
+            for (const QJsonValue &v : Character::spellSlots(c).value("slots").toArray())
+                out << v.toObject().value("max").toInt();
+            return out;
+        };
+        QCOMPARE(slotsOf("Wizard", 5), (QList<int>{4, 3, 2}));
+        QCOMPARE(slotsOf("Cleric", 20), (QList<int>{4, 3, 3, 3, 3, 2, 2, 1, 1}));
+        // A paladin casts from 2nd level in the 2014 rules, from 1st in 2024.
+        QCOMPARE(slotsOf("Paladin", 1), QList<int>{});
+        QCOMPARE(slotsOf("Paladin", 1, "2024"), QList<int>{2});
+        QCOMPARE(slotsOf("Paladin", 5), (QList<int>{4, 2}));
+        QCOMPARE(slotsOf("Artificer", 3), QList<int>{3});
+        // Eldritch Knights from 3rd level, a third of a caster.
+        QCOMPARE(slotsOf("Fighter", 3, "2014", "Eldritch Knight"), QList<int>{2});
+        QCOMPARE(slotsOf("Fighter", 7, "2014", "Eldritch Knight"), (QList<int>{4, 2}));
+        QCOMPARE(slotsOf("Fighter", 7), QList<int>{});
+        // A warlock's are pact slots, all of one level.
+        const QJsonObject warlock = Character::spellSlots(
+            QJsonObject{{"className", "Warlock"}, {"milestone", true}, {"level", 11}});
+        QVERIFY(warlock.value("slots").toArray().isEmpty());
+        QCOMPARE(warlock.value("pact").toObject().value("max").toInt(), 3);
+        QCOMPARE(warlock.value("pact").toObject().value("level").toInt(), 5);
+        QVERIFY(Character::spellSlots(QJsonObject{{"className", "Wizard"}}).value("prepares").toBool());
+        QVERIFY(!Character::spellSlots(QJsonObject{{"className", "Sorcerer"}}).value("prepares").toBool());
+    }
+
+    void castingSpendsSlotsAndRestsBringThemBack() {
+        Table table;
+        // Tove casts as a warlock here: level 3, two pact slots of 2nd level.
+        QVERIFY(write(table.store(), QByteArray(kStore).replace("\"Rogue\"", "\"Warlock\"")
+                                         .replace("\"Wizard\", \"xp\": 1000, \"milestone\": false, \"sheetLevel\": 2",
+                                                  "\"Wizard\", \"xp\": 1000, \"milestone\": false, \"sheetLevel\": 3")));
+        Backend backend(table.store(), table.helper());
+        backend.selectId("mira");   // a wizard of 3rd level: 4 and 2
+        const auto used = [&](const char *id) {
+            return table.character(id).value("extras").toObject().value("table").toObject();
+        };
+        QCOMPARE(backend.castSpell(1, 1), QString());
+        QCOMPARE(used("mira").value("slotsUsed").toObject(), (QJsonObject{{"1", 1}}));
+        // Not with a slot below the spell's level, nor one there isn't.
+        QCOMPARE(backend.castSpell(2, 1), QString("no-slot"));
+        QCOMPARE(backend.castSpell(3, 3), QString("no-slot"));
+        QCOMPARE(backend.castSpell(1, 2), QString());
+        QCOMPARE(backend.castSpell(2, 2), QString());
+        QCOMPARE(backend.castSpell(2, 2), QString("no-slot"));
+        // A cantrip or a ritual takes none.
+        QCOMPARE(backend.castSpell(0, 0), QString());
+        QCOMPARE(backend.derived().value("spellSlots").toMap().value("slots").toList().at(1).toMap().value("left").toInt(), 0);
+        // By hand: one back, one more used; never past the ends.
+        backend.useSlot(2, -1);
+        backend.useSlot(1, 9);
+        QCOMPARE(used("mira").value("slotsUsed").toObject(), (QJsonObject{{"1", 4}, {"2", 1}}));
+        backend.shortRest(0);
+        QCOMPARE(used("mira").value("slotsUsed").toObject().value("1").toInt(), 4);
+        backend.longRest();
+        QVERIFY(!used("mira").contains("slotsUsed"));
+        QVERIFY(backend.notice().value("back").toStringList().contains("@slots"));
+
+        backend.selectId("tove");
+        QCOMPARE(backend.castSpell(1, -1), QString());
+        QCOMPARE(backend.castSpell(3, -1), QString("no-slot"));
+        QCOMPARE(used("tove").value("pactUsed").toInt(), 1);
+        backend.shortRest(0);
+        QVERIFY(!used("tove").contains("pactUsed"));
+    }
+
+    void spellbookKeepsPreparedAndOwnSpells() {
+        Table table;
+        Backend backend(table.store(), table.helper());
+        backend.selectId("mira");
+        const auto book = [&] {
+            return table.character("mira").value("extras").toObject().value("spellbook").toObject();
+        };
+        QCOMPARE(backend.addSpell({{"name", " Shield "}, {"level", 1}, {"school", "Abjuration"}, {"junk", "x"}}), QString());
+        QCOMPARE(backend.addSpell({{"name", "shield"}, {"level", 1}}), QString("exists"));
+        QCOMPARE(backend.addSpell({{"name", "  "}}), QString("name"));
+        QCOMPARE(backend.addSpell({{"name", "Wish"}, {"level", 40}}), QString());
+        const QJsonArray own = book().value("own").toArray();
+        QCOMPARE(own.size(), 2);
+        QCOMPARE(own.at(0).toObject(), (QJsonObject{{"name", "Shield"}, {"level", 1}, {"school", "Abjuration"}}));
+        QCOMPARE(own.at(1).toObject().value("level").toInt(), 9);
+
+        backend.setPrepared({"Shield", "Wish", "shield", ""});
+        QCOMPARE(book().value("prepared").toArray(), (QJsonArray{"Shield", "Wish"}));
+        // Removed from the book, it isn't prepared either.
+        backend.removeSpell(0);
+        QCOMPARE(book().value("own").toArray().size(), 1);
+        QCOMPARE(book().value("prepared").toArray(), QJsonArray{"Wish"});
+        backend.removeSpell(7);
+        QCOMPARE(book().value("own").toArray().size(), 1);
+
+        // What a spell does, once; a missing page is remembered as missing.
+        backend.loadSpell("Shield");
+        QTRY_COMPARE(backend.spellTexts().value("shield").toMap().value("time").toString(), QString("1 reaction"));
+        backend.loadSpell("Nowhere");
+        QTRY_VERIFY(backend.spellTexts().value("nowhere").toMap().value("missing").toBool());
+        backend.loadSpell("Shield");
+        QCOMPARE(table.calls().count("spell Shield"), 1);
+    }
+
+    void windowCastsAndPreparesSpells() {
+        Window w;
+        QVERIFY(w.window && QTest::qWaitForWindowExposed(w.window));
+        w.window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(w.window));
+        // Mira, a wizard of 3rd level without a sheet, has a spell of her own.
+        QVERIFY(write(w.table.store() + ".new", QByteArray(kStore).replace("\"sheetLevel\": 2", "\"sheetLevel\": 3")));
+        QVERIFY(QFile::remove(w.table.store()));
+        QVERIFY(QFile::rename(w.table.store() + ".new", w.table.store()));
+        w.backend.selectId("mira");
+        QTRY_COMPARE(w.backend.derived().value("spellSlots").toMap().value("slots").toList().size(), 2);
+        QCOMPARE(w.backend.addSpell({{"name", "Shield"}, {"level", 1}}), QString());
+        QTest::keyClick(w.window, Qt::Key_M);
+        auto *page = w.window->findChild<QObject *>("spellsView");
+        QTRY_VERIFY(page->property("visible").toBool());
+        QTRY_COMPARE(page->property("rows").toList().size(), 2);   // "Level 1", Shield
+        QCOMPARE(page->property("row").toMap().value("spell").toMap().value("name").toString(), QString("Shield"));
+        // What it does comes from the wiki.
+        QTRY_COMPARE(w.backend.spellTexts().value("shield").toMap().value("text").toString(),
+                     QString("An invisible barrier of magic appears."));
+
+        // A level 1 or a level 2 slot: the dialog asks, and 2 picks the second.
+        QTest::keyClick(w.window, Qt::Key_Return);
+        auto *dialog = w.window->findChild<QObject *>("castDialog");
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        QTest::keyClick(w.window, Qt::Key_2);
+        QTRY_VERIFY(!dialog->property("visible").toBool());
+        QCOMPARE(w.table.character("mira").value("extras").toObject().value("table").toObject().value("slotsUsed").toObject(),
+                 (QJsonObject{{"2", 1}}));
+        // The last level 2 slot, then only level 1 is left: cast at once.
+        w.backend.useSlot(2, 1);
+        QTest::keyClick(w.window, Qt::Key_Return);
+        QTRY_COMPARE(w.table.character("mira").value("extras").toObject().value("table").toObject().value("slotsUsed").toObject(),
+                     (QJsonObject{{"1", 1}, {"2", 2}}));
+        QVERIFY(!dialog->property("opened").toBool());
+
+        // P prepares it, and V then lists only what's prepared.
+        QTest::keyClick(w.window, Qt::Key_P);
+        QTRY_COMPARE(w.table.character("mira").value("extras").toObject().value("spellbook").toObject().value("prepared").toArray(),
+                     QJsonArray{"Shield"});
+        QTRY_COMPARE(page->property("preparedCount").toInt(), 1);
+        QTest::keyClick(w.window, Qt::Key_P);
+        QTRY_COMPARE(page->property("preparedCount").toInt(), 0);
+        QTest::keyClick(w.window, Qt::Key_V);
+        QTRY_COMPARE(page->property("rows").toList().size(), 0);
+        QTest::keyClick(w.window, Qt::Key_V);
+
+        // A adds one from the class's list: the search finds Fireball.
+        QTest::keyClick(w.window, Qt::Key_A);
+        auto *add = w.window->findChild<QObject *>("addSpellDialog");
+        QTRY_VERIFY(add->property("opened").toBool());
+        w.type("fire");
+        QTest::keyClick(w.window, Qt::Key_Return);
+        QTRY_VERIFY(!add->property("visible").toBool());
+        QTRY_COMPARE(page->property("rows").toList().size(), 4);   // Level 1, Shield, Level 3, Fireball
+        const QJsonArray own = w.table.character("mira").value("extras").toObject().value("spellbook").toObject().value("own").toArray();
+        QCOMPARE(own.at(1).toObject().value("level").toInt(), 3);
+
+        // Delete takes the highlighted one of the character's own away.
+        page->setProperty("selected", 3);
+        QTest::keyClick(w.window, Qt::Key_Delete);
+        QTRY_COMPARE(page->property("rows").toList().size(), 2);
+        QVERIFY2(w.warnings.isEmpty(), qPrintable(w.warnings.join('\n')));
+    }
+
+    void windowReadsTheSheetsSpells() {
+        Window w;
+        QVERIFY(w.window && QTest::qWaitForWindowExposed(w.window));
+        const QString pdf = w.table.dir.filePath("hollis.pdf");
+        QVERIFY(write(pdf, "%PDF"));
+        // Hollis as a cleric, with a sheet.
+        QByteArray store = QByteArray(kStore).replace("/sheets/hollis.pdf", pdf.toUtf8()).replace("\"Fighter\"", "\"Cleric\"");
+        QVERIFY(write(w.table.store() + ".new", store));
+        QVERIFY(QFile::remove(w.table.store()));
+        QVERIFY(QFile::rename(w.table.store() + ".new", w.table.store()));
+        QTRY_COMPARE(w.backend.character().value("className").toString(), QString("Cleric"));
+        w.window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(w.window));
+        QTest::keyClick(w.window, Qt::Key_M);
+        auto *page = w.window->findChild<QObject *>("spellsView");
+        // Cantrips, Fire Bolt, Level 1, Bless, Detect Magic, Level 2, Aid.
+        QTRY_COMPARE(page->property("rows").toList().size(), 7);
+        // The sheet's P marks Bless; Aid is always prepared and not counted.
+        QCOMPARE(page->property("preparedCount").toInt(), 1);
+        QCOMPARE(page->property("casting").toMap().value("dc").toString(), QString("13"));
+        // Only prepared: Bless and Aid, and the cantrip.
+        QTest::keyClick(w.window, Qt::Key_V);
+        QTRY_COMPARE(page->property("rows").toList().size(), 6);
+        QTest::keyClick(w.window, Qt::Key_V);
+        // Detect Magic is a ritual: a slot of 1 or 2, or none.
+        page->setProperty("selected", 4);
+        QTest::keyClick(w.window, Qt::Key_Return);
+        auto *dialog = w.window->findChild<QObject *>("castDialog");
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        QCOMPARE(dialog->property("ways").toList().size(), 3);
+        QTest::keyClick(w.window, Qt::Key_3);
+        QTRY_VERIFY(!dialog->property("visible").toBool());
+        QVERIFY(!w.table.character("hollis").value("extras").toObject().value("table").toObject().contains("slotsUsed"));
+        // Preparing Detect Magic keeps the sheet's Bless.
+        QTest::keyClick(w.window, Qt::Key_P);
+        QTRY_COMPARE(w.table.character("hollis").value("extras").toObject().value("spellbook").toObject().value("prepared").toArray(),
+                     (QJsonArray{"Bless", "Detect Magic [R]"}));
+        QVERIFY(!w.table.calls().contains("apply") && !w.table.calls().contains("fill"));
         QVERIFY2(w.warnings.isEmpty(), qPrintable(w.warnings.join('\n')));
     }
 

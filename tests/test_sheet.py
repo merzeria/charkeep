@@ -492,6 +492,80 @@ class Saving(unittest.TestCase):
 
 
 
+SPELL_PAGE = """<div id="page-content"><p>Source: Player's Handbook</p>
+<p><em>Level 3 Evocation (Sorcerer, Wizard)</em></p>
+<p><strong>Casting Time:</strong> Action<br />
+<strong>Range:</strong> 150 feet<br />
+<strong>Components:</strong> V, S, M (a ball of bat guano)<br />
+<strong>Duration:</strong> Instantaneous</p>
+<p>A bright streak flashes from you &amp; blossoms.</p>
+<table class="wiki-content-table"><tr><th>d10</th><th>Behavior</th></tr><tr><td>1</td><td>Moves.</td></tr></table>
+<p><strong>Spell Lists.</strong> Sorcerer, Wizard</p>
+</div><script>ads()</script>"""
+
+
+def ddb_spell_fields():
+    """D&D Beyond's spell page: headings in fields of their own, level with
+    the first spell under them, and the slots beside each."""
+    F = sheet.Field
+    rows = [("spellHeader0", "=== CANTRIPS ===", 629), ("spellSlotHeader0", "(At Will)", 629),
+            ("spellName0", "Sacred Flame", 628), ("spellPrepared0", "O", 628),
+            ("spellHeader1", "=== 1st LEVEL ===", 581), ("spellSlotHeader1", "4 Slots OOOO", 581),
+            ("spellName1", "Faerie Fire", 570), ("spellPrepared1", "P", 570),
+            ("spellSource1", "Cleric (Always Prepared)", 570), ("spellSaveHit1", "DEX 14", 570),
+            ("spellName2", "Bless", 558), ("spellPrepared2", "O", 558), ("spellNotes2", "1/LR, D: 1m, V/S/M", 558),
+            ("spellCastingTime2", "1A", 558), ("spellSaveHit2", "--", 558),
+            ("spellHeader2", "=== 2nd LEVEL ===", 346), ("spellSlotHeader2", "2 Slots OO", 346),
+            ("spellName3", "Aid", 335), ("spellName4", "", 323),
+            ("spellCastingClass0", "Cleric", 700), ("spellCastingAbility0", "WIS", 700),
+            ("spellSaveDC0", "14", 700), ("spellAtkBonus0", "+6", 700)]
+    fields = {}
+    for name, value, y in rows:
+        x = 149 if "SlotHeader" in name else 300 if name.startswith(("spellCasting", "spellSave", "spellAtk")) else 42
+        if name.startswith(("spellPrepared", "spellSource", "spellNotes", "spellCastingTime", "spellSaveHit")):
+            x = 200
+        fields[name] = F(name, value, 4, [x, y, x + 100, y + 10], "/Tx")
+    # The list goes on in the next column, under no heading of its own.
+    fields["spellName5"] = F("spellName5", "Hold Person", 4, [320, 620, 420, 630], "/Tx")
+    return fields
+
+
+class Spellbook(unittest.TestCase):
+    def test_d_and_d_beyond_spells_by_level(self):
+        book = sheet.sheet_spells(ddb_spell_fields())
+        self.assertEqual([(s["name"], s["level"]) for s in book["spells"]],
+                         [("Sacred Flame", 0), ("Faerie Fire", 1), ("Bless", 1), ("Aid", 2), ("Hold Person", 2)])
+        bless = book["spells"][2]
+        self.assertEqual((bless["prepared"], bless["notes"], bless["time"], bless["saveHit"]), ("O", "1/LR, D: 1m, V/S/M", "1A", ""))
+        self.assertEqual(book["spells"][1]["class"], "Cleric (Always Prepared)")
+        self.assertEqual(book["slots"], [4, 2, 0, 0, 0, 0, 0, 0, 0])
+        self.assertEqual(book["casting"], [{"class": "Cleric", "ability": "WIS", "dc": "14", "attack": "+6"}])
+
+    def test_older_exports_head_the_rows_themselves(self):
+        f = fields(SpellName0="=== CANTRIPS ===", SpellName1="Light", SpellName2="=== 1st LEVEL ===",
+                   SpellName3="Shield", Prepared3="P", Source3="PHB 275")
+        book = sheet.sheet_spells(f)
+        self.assertEqual([(s["name"], s["level"], s["prepared"], s["source"]) for s in book["spells"]],
+                         [("Light", 0, "", ""), ("Shield", 1, "P", "PHB 275")])
+        self.assertIsNone(book["slots"])
+        self.assertEqual(sheet.sheet_spells(fields(Name="Hollis"))["spells"], [])
+
+    def test_a_spells_page(self):
+        spell = sheet.parse_spell(SPELL_PAGE)
+        self.assertEqual((spell["source"], spell["kind"], spell["time"], spell["range"], spell["duration"]),
+                         ("Player's Handbook", "Level 3 Evocation (Sorcerer, Wizard)", "Action", "150 feet", "Instantaneous"))
+        self.assertEqual(spell["components"], "V, S, M (a ball of bat guano)")
+        self.assertEqual(spell["text"], "A bright streak flashes from you & blossoms.\n\nd10 | Behavior\n\n1 | Moves.")
+        self.assertIsNone(sheet.parse_spell("<html>no content</html>"))
+
+    def test_page_names(self):
+        self.assertEqual(sheet.spell_slugs("Tasha's Hideous Laughter"),
+                         ["tashas-hideous-laughter", "tasha-s-hideous-laughter"])
+        self.assertEqual(sheet.spell_slugs("Detect Magic [R]"), ["detect-magic"])
+        self.assertEqual(sheet.spell_slugs("Blindness/Deafness"), ["blindness-deafness"])
+        self.assertEqual(sheet.spell_slugs(""), [])
+
+
 class Traits(unittest.TestCase):
     # In D&D Beyond's layout, made up.
     TEXT = """=== ROGUE FEATURES ===

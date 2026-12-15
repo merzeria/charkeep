@@ -12,6 +12,8 @@
   sheet.py features   <link or name> --class NAME --rules 2014|2024
   sheet.py feats      - --rules 2014|2024
   sheet.py spells     <spell list> --rules 2014|2024
+  sheet.py spell      <spell name> --rules 2014|2024
+  sheet.py spellbook <pdf>
   sheet.py apply   <pdf> --values JSON
   sheet.py fill    <new pdf> --values JSON [--from <pdf>]
 
@@ -1771,6 +1773,186 @@ def cmd_traits(path):
     return out({"ok": True, "sections": parse_traits(trait_text(fields))})
 
 
+SPELL_PAGES = {"2014": "https://dnd5e.wikidot.com/spell:%s", "2024": "https://dnd2024.wikidot.com/spell:%s"}
+MAX_SPELL_TEXT = 6000
+
+
+def spell_level_of(heading):
+    """0 for "=== CANTRIPS ===", 3 for "=== 3rd LEVEL ===", None for a spell."""
+    m = re.match(r"^=+\s*(.+?)\s*=+$", heading or "")
+    if not m:
+        return None
+    if "cantrip" in m.group(1).lower():
+        return 0
+    d = re.match(r"^(\d)", m.group(1))
+    return int(d.group(1)) if d else None
+
+
+# D&D Beyond's spell table has had two sets of names; the first is today's.
+SPELL_COLUMNS_DDB = {"prepared": ("spellprepared", "prepared"), "source": ("spellpage", "source"),
+                     "saveHit": ("spellsavehit", "savehit"), "time": ("spellcastingtime", "castingtime"),
+                     "range": ("spellrange", "range"), "duration": ("spellduration", "duration"),
+                     "components": ("spellcomponents", "components"), "notes": ("spellnotes", "notes"),
+                     "class": ("spellsource",)}
+
+
+def sheet_spells(fields):
+    """The spells on a sheet, by level: D&D Beyond's table, with what each
+    column says, or the official sheet's lines under each level. Then how the
+    character casts, and the slots the sheet gives each level.
+
+    D&D Beyond puts each level's heading ("=== 1st LEVEL ===", and beside it
+    "4 Slots OOOO") in fields of their own, level with the first spell under
+    it; older exports wrote the heading as a row of the table. A spell is of
+    the nearest heading above it in its column, or else of the one before."""
+    by_norm = {norm(name): f for name, f in fields.items()}
+
+    def text(f):
+        v = getattr(f, "value", f) if f is not None else ""
+        return v if isinstance(v, str) else ""
+
+    def value(key):
+        return text(by_norm.get(key))
+
+    headings = []
+    slots = [0] * 9
+    for key, f in by_norm.items():
+        m = re.match(r"^spellheader(\d+)$", key)
+        level = spell_level_of(text(f)) if m else None
+        if level is None:
+            continue
+        headings.append((f, level))
+        n = re.match(r"^\s*(\d{1,2})\s*slot", value("spellslotheader" + m.group(1)), re.I)
+        if level > 0 and n:
+            slots[level - 1] = int(n.group(1))
+
+    def heading_above(f):
+        best = None
+        for h, level in headings:
+            if h.page == f.page and abs(h.rect[0] - f.rect[0]) < 60 and h.rect[1] >= f.rect[1] - 3:
+                if best is None or h.rect[1] < best[0].rect[1]:
+                    best = (h, level)
+        return best[1] if best else None
+
+    spells = []
+    level = None
+    i = 0
+    while "spellname%d" % i in by_norm and len(spells) < 300:
+        f = by_norm["spellname%d" % i]
+        name = text(f).strip()
+        heading = spell_level_of(name)
+        if heading is not None:
+            level = heading
+        elif name:
+            above = heading_above(f)
+            if above is not None:
+                level = above
+            if level is not None:
+                spell = {"name": clean(name, 60), "level": level}
+                for key, columns in SPELL_COLUMNS_DDB.items():
+                    spell[key] = next((clean(value("%s%d" % (c, i)), 80) for c in columns
+                                       if "%s%d" % (c, i) in by_norm), "")
+                spell["saveHit"] = "" if spell["saveHit"] in ("--", "-") else spell["saveHit"]
+                spells.append(spell)
+        i += 1
+    if not spells:
+        for lvl, lines in sorted(official_spell_lines(fields).items()):
+            for f in lines:
+                name = clean(text(f), 60)
+                if name and len(spells) < 300:
+                    spells.append({"name": name, "level": lvl})
+    casting = []
+    for j in range(4):
+        cls = clean(value("spellcastingclass%d" % j), 40)
+        if cls:
+            casting.append({"class": cls, "ability": clean(value("spellcastingability%d" % j), 20),
+                            "dc": clean(value("spellsavedc%d" % j), 10), "attack": clean(value("spellatkbonus%d" % j), 10)})
+    # The official sheet's slot boxes.
+    for lvl in range(1, 10):
+        n = re.match(r"^\s*(\d{1,2})", value("slotstotal%d" % (18 + lvl)))
+        if n and not slots[lvl - 1]:
+            slots[lvl - 1] = int(n.group(1))
+    return {"spells": spells, "casting": casting, "slots": slots if any(slots) else None}
+
+
+def block_text(block):
+    text = re.sub(r"<br\s*/?>", "\n", block)
+    text = html.unescape(re.sub(r"<[^>]+>", "", text))
+    return "\n".join(re.sub(r"[ \t\r\f\v ]+", " ", line).strip() for line in text.split("\n")).strip()
+
+
+def parse_spell(page):
+    """A spell's page on the wikis: its level and school, the four lines
+    under them, and what it does, paragraph by paragraph."""
+    start = page.find('<div id="page-content">')
+    if start < 0:
+        return None
+    body = page[start:]
+    end = min([i for i in (body.find("<script"), body.find('class="page-tags"'), body.find('id="page-info"'))
+               if i >= 0] or [len(body)])
+    body = body[:end]
+    spell = {"source": "", "kind": "", "time": "", "range": "", "components": "", "duration": "", "text": ""}
+    text = []
+    keys = {"casting time": "time", "range": "range", "components": "components", "duration": "duration"}
+    for tag, block in re.findall(r"<(p|li|tr|h\d)\b[^>]*>(.*?)</\1>", body, re.S):
+        if tag == "tr":
+            cells = [block_text(c) for c in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", block, re.S)]
+            line = " | ".join(c for c in cells if c)
+        else:
+            line = block_text(block)
+        if not line:
+            continue
+        if not spell["source"] and line.lower().startswith("source:"):
+            spell["source"] = clean(line[7:], 80)
+            continue
+        if not spell["kind"] and not text and re.search(r"cantrip|level", line, re.I) and len(line) < 120:
+            spell["kind"] = clean(line, 120)
+            continue
+        if line.lower().startswith("casting time:"):
+            for part in line.split("\n"):
+                k, _, v = part.partition(":")
+                if k.strip().lower() in keys:
+                    spell[keys[k.strip().lower()]] = clean(v, 200)
+            continue
+        if line.lower().startswith("spell lists."):
+            continue
+        text.append(("• " if tag == "li" else "") + line)
+    spell["text"] = "\n\n".join(text)[:MAX_SPELL_TEXT]
+    return spell if spell["text"] or spell["kind"] else None
+
+
+def spell_slugs(name):
+    """The wikis' page names for a spell: "Tasha's Hideous Laughter" is
+    tashas-hideous-laughter on one and tasha-s-hideous-laughter on another.
+    A sheet's markers, "Fireball [R]" or "(Ritual)", aren't part of it."""
+    base = re.sub(r"\s*[\[(].*$", "", name or "").strip().lower()
+    out = []
+    for text in (base.replace("'", "").replace("’", ""), base):
+        slug = re.sub(r"[^a-z0-9]+", "-", text).strip("-")[:80]
+        if slug and slug not in out:
+            out.append(slug)
+    return out
+
+
+def wiki_spell(name, rules):
+    order = [rules] + [r for r in SPELL_PAGES if r != rules]
+    for r in order:
+        for slug in spell_slugs(name):
+            url = SPELL_PAGES[r] % slug
+            data, _ = cached(cache_name("spell", url), url, parse_spell)
+            if data:
+                return dict(data, url=url), ""
+    return None, "no-such-page"
+
+
+def cmd_spellbook(path):
+    opened, error = open_pdf(path)
+    if error is not None:
+        return error
+    _, fields = opened
+    return out(dict({"ok": True}, **sheet_spells(fields)))
+
+
 def cmd_write(path, xp, level, class_name, hp_current=None, hp_temp=None):
     opened, error = open_pdf(path)
     if error is not None:
@@ -2284,6 +2466,13 @@ def main(argv):
             return cmd_stats(path)
         if command == "traits":
             return cmd_traits(path)
+        if command == "spellbook":
+            return cmd_spellbook(path)
+        if command == "spell":
+            opts, _ = parse_args(rest, ["--rules"])
+            rules = opts["--rules"] if opts["--rules"] in WIKI else "2014"
+            found, error = wiki_spell(clean(path, 80), rules)
+            return out({"ok": True, "spell": found}) if found else fail(error)
         if command == "write":
             opts, on = parse_args(rest, ["--xp", "--level", "--class", "--hp-current", "--hp-temp"], ["--milestone"])
             xp = None if "--milestone" in on else whole(opts["--xp"], 0, 10_000_000)

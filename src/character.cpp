@@ -771,6 +771,7 @@ QJsonObject derive(const QJsonObject &c) {
         {"features", features},
         {"spellcasting", spellcasting},
         {"slots", build.value("slots")},
+        {"spellSlots", spellSlots(c)},
         {"spells", build.value("spells")},
         {"warnings", warnings},
     };

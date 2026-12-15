@@ -138,7 +138,7 @@ Item {
                             if (n.kind === "applied") return qsTr("Attacks, Armor Class, gear, coins and attunement. The previous version is kept beside it as %1.").arg(win.fileName(n.path) + ".bak")
                             if (n.kind === "sheet") return (n.linked ? qsTr("Saved as %1, and it's now this character's sheet: level-ups and equipment are written to it.")
                                                                   : qsTr("Saved as %1. The character's own sheet stays as it was.")).arg(n.path)
-                            const back = (n.back || []).length > 0 ? qsTr("Back: %1.").arg(n.back.join(", ")) : ""
+                            const back = (n.back || []).length > 0 ? qsTr("Back: %1.").arg(n.back.map(function (b) { return b === "@slots" ? qsTr("Spell slots") : b }).join(", ")) : ""
                             if (n.kind === "shortRest") {
                                 const dice = n.dice > 0 ? qsTr("%Ln hit dice spent, %1 hit points regained.", "", n.dice).arg(n.healed)
                                                         : qsTr("No hit dice spent.")
@@ -514,6 +514,14 @@ Item {
                     Material.roundedScale: theme.radius
                     focusPolicy: Qt.NoFocus
                     onClicked: win.mode = "extras"
+                }
+                Button {
+                    objectName: "spellsButton"
+                    text: qsTr("Spells  (M)")
+                    flat: true
+                    Material.roundedScale: theme.radius
+                    focusPolicy: Qt.NoFocus
+                    onClicked: win.mode = "spells"
                 }
                 Button {
                     objectName: "featuresButton"

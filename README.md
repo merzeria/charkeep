@@ -45,6 +45,7 @@ For a character with a sheet, the sheet's own hit points, saves, skills and spee
 ## At the table
 
 - **Features** (F): every feature on the character's sheet with what it does, as the table needs to read it out: the class's, the subclass's (a Gunslinger's trick shots, Gunsmith), the species' and the feats', with how often each can be used. Read from the sheet each time it changes, so a new D&D Beyond export shows straight away; `/` searches names and descriptions. **A** adds a feature of the character's own, with what it does and how often (it's one of the traits on **B**'s page too), **Enter** changes it and **Delete** removes it. **Delete** on one of the sheet's hides it instead, leaving the sheet as it is; **V** shows the hidden ones again. A character made in Omasheet lists the builder's features and their own.
+- **Spells** (M): the character's spells by level, from their sheet (a D&D Beyond export's spell pages, with casting time, range, duration, save and notes) or from the character builder, with the slots for each level on top. Highlighting a spell looks up what it does on the wiki for the character's rules, once. **Enter** casts it: with one slot it can use, that slot is spent; with a choice (a higher slot to upcast, a warlock's pact slot, or a ritual that needs none) a short list asks, and 1–9 pick. Clicking a slot uses it or gives it back. A long rest brings every slot back, a short rest a warlock's. Clerics, druids, wizards, paladins and artificers mark the spells prepared today with **P** (the sheet's marks to begin with; always-prepared spells stay prepared), and **V** lists only those. **A** adds a spell from the class's list, or by name; **Delete** removes one added here. The sheet itself isn't changed.
 - **With the bar plugin**: the app and the [Omasheet bar plugin](https://github.com/merzeria/omasheet-plugin) share one character list, and each follows the other's changes as they're saved. The app also saves its numbers beside each character (attacks with what's carried, Armor Class, saves and skills), and the plugin's Sheet tab rolls with them. Middle clicking the plugin's d20 opens the app on the character it shows; with the app already open, its window switches to that character and comes forward rather than opening a second one.
 - **Add from PDF** (I) takes a character from their sheet: the official fillable 5e sheet or a D&D Beyond export. The sheet is copied into `Documents/Omasheet`, and the copy is the one Omasheet writes to; the original stays as it was.
 - **Hit points** (H): `7` is damage, which temporary hit points soak first, `+5` heals, `t5` gives temporary hit points, `=30` sets them and `max 40` the maximum. They're written to the sheet a moment after the last change.
@@ -105,6 +106,8 @@ It works with the official fillable 5e sheet and with D&D Beyond's PDF exports. 
 | C | Hide or show the character list, for a narrow window (remembered) |
 | F | The character's features, and what they do; / searches them |
 | V | On the features: show or leave out the hidden ones |
+| M | The character's spells, with their slots |
+| Enter, P | On the spells: cast the highlighted one, or prepare it |
 | Q | Quit (asks first in the middle of a level-up or a new character) |
 
 ## Where things come from

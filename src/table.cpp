@@ -166,6 +166,15 @@ QStringList recover(QJsonObject &o, bool longRest) {
             used.remove(name);
     }
     table["used"] = used;
+    // Spell slots: all on a long rest; a warlock's pact slots on a short one
+    // too. "@slots" is said as "Spell slots" in the window.
+    const bool slotsUsed = !table.value("slotsUsed").toObject().isEmpty();
+    const bool pactUsed = table.value("pactUsed").toInt() > 0;
+    if ((longRest && slotsUsed) || pactUsed)
+        back << QStringLiteral("@slots");
+    if (longRest)
+        table.remove("slotsUsed");
+    table.remove("pactUsed");
     setTable(o, table);
     return back;
 }
