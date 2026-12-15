@@ -1,6 +1,6 @@
 #!/bin/bash
 # Copies what the Omasheet bar plugin shares with the app into it: sheet.py,
-# and the resource rules in Resources.js, generated from rules.json.
+# and the resource rules and conditions in Resources.js, generated from rules.json.
 set -euo pipefail
 plugin="${1:-$HOME/.config/omarchy/plugins/io.github.merzeria.omasheet}"
 [[ -f $plugin/manifest.json ]] || { echo "sync-plugin: no plugin at $plugin" >&2; exit 1; }
@@ -20,6 +20,8 @@ block = ("// BEGIN rules: generated from the Omasheet app's rules.json by its\n"
          "// bin/sync-plugin. Change them there.\n"
          "var HIT_DIE = " + json.dumps(hit_die, sort_keys=True) + "\n"
          "var RULES = [\n" + ",\n".join("  " + json.dumps(r, ensure_ascii=False) for r in rules["resources"]) + "\n]\n"
+         "var CONDITIONS = [\n" + ",\n".join("  " + json.dumps(r, ensure_ascii=False) for r in rules["conditions"]) + "\n]\n"
+         "var EXHAUSTION = " + json.dumps(rules["exhaustion"], ensure_ascii=False) + "\n"
          "// END rules")
 path = sys.argv[2]
 text = open(path, encoding="utf-8").read()
