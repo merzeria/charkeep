@@ -1,6 +1,7 @@
 #include "backend.h"
 #include "character.h"
 
+#include <QCoreApplication>
 #include <QDesktopServices>
 #include <QDir>
 #include <QEventLoopLocker>
@@ -15,6 +16,10 @@
 #include <QStandardPaths>
 #include <QUrl>
 #include <memory>
+
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
 
 namespace {
 
@@ -41,7 +46,16 @@ QStringList bundledHelper() {
         if (!out.open(QIODevice::WriteOnly) || out.write(code) != code.size() || !out.commit())
             return {};
     }
-    return {"python3", "-I", path};
+    // -X utf8: files and output in UTF-8 on Windows too, where the default
+    // is the system's code page.
+#ifdef Q_OS_WIN
+    // The portable build carries its own Python, with pypdf, beside the app.
+    const QString bundled = QCoreApplication::applicationDirPath() + "/python/python.exe";
+    const QString python = QFileInfo::exists(bundled) ? bundled : QStringLiteral("python");
+#else
+    const QString python = QStringLiteral("python3");
+#endif
+    return {python, "-I", "-X", "utf8", path};
 }
 
 int levelOf(const QVariantMap &c) {
@@ -299,6 +313,12 @@ void Backend::run(const QString &job, const QStringList &args, std::function<voi
         setLoading(job, false);
         fail("python");
     });
+#ifdef Q_OS_WIN
+    // A console program started from a window app opens a console window of
+    // its own, flashing up for every read and write.
+    process->setCreateProcessArgumentsModifier(
+        [](QProcess::CreateProcessArguments *a) { a->flags |= CREATE_NO_WINDOW; });
+#endif
     process->start(m_helper.first(), m_helper.mid(1) + args);
 }
 

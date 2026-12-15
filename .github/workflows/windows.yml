@@ -1,0 +1,116 @@
+name: windows
+
+# A portable Windows build: Omasheet.exe with Qt beside it, and an embedded
+# Python with pypdf in python\, zipped to unpack and run anywhere. Every push
+# builds it; a v* tag also attaches the zip to that tag's release.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Pinned downloads, checked against these hashes before use.
+  PYTHON_VERSION: "3.14.11"
+  PYTHON_SHA256: "52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964"
+  PYPDF_WHEEL: "pypdf-7.2.0-py3-none-any.whl"
+  PYPDF_SHA256: "5edb9b033dd55cecead9303370e6854c1a3b979669bde1c46024cde0228405b1"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.8.*"
+          arch: win64_msvc2022_64
+          cache: true
+
+      - name: Set up the compiler
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Build
+        shell: pwsh
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+
+      - name: Gather Qt and the C++ runtime
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist/Omasheet | Out-Null
+          Copy-Item build/omasheet.exe dist/Omasheet/Omasheet.exe
+          windeployqt --release --qmldir src --no-translations --no-opengl-sw --no-system-d3d-compiler dist/Omasheet/Omasheet.exe
+          # The Visual C++ runtime, so no installer is needed.
+          Copy-Item "$env:VCToolsRedistDir\x64\Microsoft.VC143.CRT\*.dll" dist/Omasheet/
+          Copy-Item LICENSE dist/Omasheet/LICENSE.txt
+
+      - name: Add Python and pypdf
+        shell: pwsh
+        run: |
+          $zip = "python-$env:PYTHON_VERSION-embed-amd64.zip"
+          Invoke-WebRequest "https://www.python.org/ftp/python/$env:PYTHON_VERSION/$zip" -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $env:PYTHON_SHA256) { throw "$zip doesn't match its pinned hash" }
+          Expand-Archive $zip dist/Omasheet/python
+
+          Invoke-WebRequest "https://files.pythonhosted.org/packages/py3/p/pypdf/$env:PYPDF_WHEEL" -OutFile $env:PYPDF_WHEEL
+          if ((Get-FileHash $env:PYPDF_WHEEL -Algorithm SHA256).Hash -ne $env:PYPDF_SHA256) { throw "$env:PYPDF_WHEEL doesn't match its pinned hash" }
+          # A wheel is a zip; pypdf is pure Python, so unpacking it installs it.
+          Copy-Item $env:PYPDF_WHEEL pypdf.zip
+          Expand-Archive pypdf.zip dist/Omasheet/python/Lib/site-packages
+
+          # The embedded Python only looks where its ._pth file says.
+          $pth = Get-ChildItem dist/Omasheet/python/python3*._pth | Select-Object -First 1
+          Add-Content $pth.FullName "Lib\site-packages"
+
+      - name: Test sheet.py with the bundled Python
+        shell: pwsh
+        run: dist/Omasheet/python/python.exe -X utf8 tests/test_sheet.py -v
+
+      - name: Look at the window
+        shell: pwsh
+        env:
+          OMARCHY_LOOK_SCREENSHOT: ${{ github.workspace }}\windows.png
+          OMARCHY_LOOK_SIZE: 1200x800
+        run: |
+          # Works on a copy, so the sample list in the checkout stays as it is.
+          Copy-Item docs/sample-characters.json "$env:RUNNER_TEMP/characters.json"
+          $env:OMASHEET_STORE = "$env:RUNNER_TEMP\characters.json"
+          $app = Start-Process dist/Omasheet/Omasheet.exe -PassThru
+          if (-not $app.WaitForExit(60000)) { $app.Kill(); throw "Omasheet didn't finish in a minute" }
+          if (-not (Test-Path windows.png)) { throw "Omasheet drew no window" }
+
+      - name: Zip
+        shell: pwsh
+        run: Compress-Archive dist/Omasheet Omasheet-windows-x64.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Omasheet-windows-x64
+          path: |
+            Omasheet-windows-x64.zip
+            windows.png
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Omasheet-windows-x64
+      - name: Attach the zip to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "Omasheet $GITHUB_REF_NAME" --notes ""
+          gh release upload "$GITHUB_REF_NAME" Omasheet-windows-x64.zip -R "$GITHUB_REPOSITORY" --clobber

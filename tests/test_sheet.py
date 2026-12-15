@@ -457,7 +457,11 @@ class Saving(unittest.TestCase):
         victim = os.path.join(self.dir.name, "elsewhere.txt")
         with open(victim, "w") as handle:
             handle.write("keep me")
-        os.symlink(victim, self.path + ".bak")
+        try:
+            os.symlink(victim, self.path + ".bak")
+        except OSError:
+            # Windows allows symlinks only in Developer Mode or as an admin.
+            self.skipTest("no symlinks here")
         self.assertTrue(self.write()["ok"])
         with open(victim) as handle:
             self.assertEqual(handle.read(), "keep me")

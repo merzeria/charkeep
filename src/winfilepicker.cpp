@@ -1,0 +1,94 @@
+#include "winfilepicker.h"
+
+#include <QCoreApplication>
+#include <QGuiApplication>
+#include <QTimer>
+#include <QWindow>
+
+#include <knownfolders.h>
+#include <shlobj.h>
+#include <shobjidl.h>
+#include <windows.h>
+
+namespace {
+
+// Releases a COM pointer when it goes out of scope.
+template <typename T> struct Com {
+    T *p = nullptr;
+    ~Com() {
+        if (p)
+            p->Release();
+    }
+    T **operator&() { return &p; }
+    T *operator->() const { return p; }
+};
+
+std::wstring wide(const QString &text) {
+    return text.toStdWString();
+}
+
+} // namespace
+
+void WinFilePicker::openPdf() {
+    if (m_open)
+        return;
+    m_open = true;
+    // The dialog runs its own message loop until it closes, so it opens once
+    // the key press or click that asked for it has finished.
+    QTimer::singleShot(0, this, &WinFilePicker::show);
+}
+
+void WinFilePicker::show() {
+    const HRESULT init = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    const bool initialized = SUCCEEDED(init);
+
+    QString error;
+    QString chosen;
+    {
+        Com<IFileOpenDialog> dialog;
+        HRESULT hr = CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog));
+        if (FAILED(hr)) {
+            error = tr("The desktop's file chooser failed: %1").arg(QString::number(quint32(hr), 16));
+        } else {
+            const std::wstring name = wide(QCoreApplication::translate("PortalFilePicker", "PDF character sheets"));
+            const COMDLG_FILTERSPEC filter[] = {{name.c_str(), L"*.pdf"}};
+            dialog->SetFileTypes(1, filter);
+            dialog->SetDefaultExtension(L"pdf");
+            const std::wstring title = wide(tr("Add a character sheet"));
+            const std::wstring add = wide(tr("Add"));
+            dialog->SetTitle(title.c_str());
+            dialog->SetOkButtonLabel(add.c_str());
+            DWORD options = 0;
+            dialog->GetOptions(&options);
+            dialog->SetOptions(options | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST | FOS_PATHMUSTEXIST);
+            // Sheets arrive by download, so that's where it starts, the first
+            // time; afterwards Windows remembers the last folder.
+            Com<IShellItem> downloads;
+            if (SUCCEEDED(SHGetKnownFolderItem(FOLDERID_Downloads, KF_FLAG_DEFAULT, nullptr, IID_PPV_ARGS(&downloads))))
+                dialog->SetDefaultFolder(downloads.p);
+
+            QWindow *owner = QGuiApplication::focusWindow();
+            if (!owner && !QGuiApplication::topLevelWindows().isEmpty())
+                owner = QGuiApplication::topLevelWindows().constFirst();
+            hr = dialog->Show(owner ? reinterpret_cast<HWND>(owner->winId()) : nullptr);
+            if (SUCCEEDED(hr)) {
+                Com<IShellItem> item;
+                PWSTR path = nullptr;
+                if (SUCCEEDED(dialog->GetResult(&item)) && SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path))) {
+                    chosen = QString::fromWCharArray(path);
+                    CoTaskMemFree(path);
+                }
+            } else if (hr != HRESULT_FROM_WIN32(ERROR_CANCELLED)) {
+                error = tr("The desktop's file chooser failed: %1").arg(QString::number(quint32(hr), 16));
+            }
+        }
+    }
+    if (initialized)
+        CoUninitialize();
+    m_open = false;
+
+    if (!error.isEmpty())
+        emit failed(error);
+    else if (!chosen.isEmpty())
+        emit openSelected(QUrl::fromLocalFile(chosen));
+}

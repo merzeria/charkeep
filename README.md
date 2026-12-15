@@ -110,6 +110,14 @@ It works with the official fillable 5e sheet and with D&D Beyond's PDF exports. 
 
 `omasheet <id>` opens with that character selected; the bar plugin's level-up box has a button for it.
 
+## On Windows
+
+Omasheet also runs on Windows, for players at the table who don't use Omarchy. Download `Omasheet-windows-x64.zip` from the [latest release](https://github.com/merzeria/omasheet/releases/latest), unpack it anywhere (a USB stick works), and run `Omasheet.exe`. It needs no installer, and has Python and pypdf inside.
+
+Characters are kept in `Documents\Omasheet`, as on Linux, so the folder can be copied between computers. Press I to add a character from their PDF sheet. The app follows the Windows display language, and its colours are the dark default, since there's no Omarchy theme to follow.
+
+Windows may warn about an app from an unknown publisher the first time, since the build isn't signed: choose *More info*, then *Run anyway*.
+
 ## Building
 
 It builds on Arch and Omarchy with Qt 6:
@@ -121,6 +129,8 @@ bin/build
 bin/test
 cmake --install build --prefix ~/.local   # adds it to the app launcher
 ```
+
+The Windows zip is built by `.github/workflows/windows.yml` on every push, and attached to the release when a `v*` tag is pushed.
 
 `bin/screenshots` remakes the pictures in `docs/` from the made-up characters in `docs/sample-characters.json`.
 

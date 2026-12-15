@@ -63,6 +63,7 @@ import io
 import json
 import os
 import re
+import shutil
 import stat
 import sys
 import tempfile
@@ -74,7 +75,10 @@ MAX_PDF_BYTES = 50 * 1024 * 1024
 MAX_PAGE_BYTES = 3 * 1024 * 1024
 FETCH_TIMEOUT = 10
 CACHE_DAYS = 30
-CACHE_DIR = os.path.join(os.path.expanduser("~"), ".cache", "omasheet")
+# Windows keeps caches in the local app data folder, not in the home folder.
+CACHE_DIR = (os.path.join(os.environ["LOCALAPPDATA"], "Omasheet", "cache")
+             if os.name == "nt" and os.environ.get("LOCALAPPDATA")
+             else os.path.join(os.path.expanduser("~"), ".cache", "omasheet"))
 
 HIT_DIE = {
     "artificer": 8, "barbarian": 12, "bard": 8, "cleric": 8, "druid": 8,
@@ -2075,7 +2079,15 @@ def cmd_fill(path, data, source=None):
         with os.fdopen(fd, "wb") as handle:
             writer.write(handle)
         os.chmod(tmp, 0o644 & ~current_umask())
-        os.link(tmp, path)  # fails rather than replace a file that appeared meanwhile
+        try:
+            os.link(tmp, path)  # fails rather than replace a file that appeared meanwhile
+        except FileExistsError:
+            raise
+        except OSError:
+            # A drive without hard links (FAT, as on many USB sticks): create
+            # the file exclusively instead, which fails the same way.
+            with open(tmp, "rb") as source, open(path, "xb") as target:
+                shutil.copyfileobj(source, target)
     except FileExistsError:
         return fail("exists", path)
     except Exception as error:

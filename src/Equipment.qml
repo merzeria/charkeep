@@ -497,7 +497,7 @@ Item {
                               ? qsTr("Hit points, saves, skills and speed come from the sheet; change those there. The bonuses here count in attacks and Armor Class, which W writes to the sheet.")
                               : page.hasSheet
                               ? qsTr("Saved to the character list. Press W to write attacks, Armor Class, gear and coins to the sheet.")
-                              : qsTr("Saved to the character list, where the bar panel rolls these attacks. Press S for a printable sheet.")
+                              : qsTr("Saved to the character list. Press S for a printable sheet.")
                     }
                 }
             }

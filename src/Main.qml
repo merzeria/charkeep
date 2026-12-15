@@ -410,7 +410,7 @@ ApplicationWindow {
                                 Label {
                                     Layout.fillWidth: true
                                     horizontalAlignment: Text.AlignHCenter
-                                    text: qsTr("Your characters live in the Omasheet panel")
+                                    text: qsTr("No characters yet")
                                     font.pixelSize: 20
                                     font.bold: true
                                     wrapMode: Text.Wrap
@@ -418,7 +418,7 @@ ApplicationWindow {
                                 Label {
                                     Layout.fillWidth: true
                                     horizontalAlignment: Text.AlignHCenter
-                                    text: qsTr("Make one here with N, or click the d20 in the bar, open Characters, and add one from a PDF sheet. It shows up here right away.")
+                                    text: qsTr("Make one with N, or add one from their PDF sheet with I. They're kept in Documents/Omasheet, together with their sheets.")
                                     color: win.subtle
                                     wrapMode: Text.Wrap
                                 }

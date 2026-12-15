@@ -12,10 +12,17 @@
 #include <QUrl>
 
 #include "backend.h"
-#include "portalfilepicker.h"
 #include "builder.h"
 #include "theme.h"
 #include "translator.h"
+
+#ifdef Q_OS_WIN
+#include "winfilepicker.h"
+using NativeFilePicker = WinFilePicker;
+#else
+#include "portalfilepicker.h"
+using NativeFilePicker = PortalFilePicker;
+#endif
 
 int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
@@ -37,7 +44,7 @@ int main(int argc, char *argv[]) {
 
     Theme theme;
     Backend backend;
-    PortalFilePicker picker;
+    NativeFilePicker picker;
     backend.setFilePicker(&picker);
     Builder builder(&backend);
 

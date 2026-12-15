@@ -129,7 +129,21 @@ void Translator::reload() {
         m_watcher.addPath(m_languageFile);
 
     // Catalogs are compiled in, so only a different language needs a reload.
-    const QString language = readLanguage(m_languageFile);
+    QString language = readLanguage(m_languageFile);
+#ifdef Q_OS_WIN
+    // Windows has no Omarchy language file: follow the Windows display
+    // language, regional catalog first (pt-BR), then the base one (pt).
+    if (!QFileInfo::exists(m_languageFile)) {
+        const QStringList ui = QLocale::system().uiLanguages();
+        const QString code = ui.isEmpty() ? QString() : ui.constFirst();
+        const QString base = code.section('-', 0, 0).toLower();
+        const QString regional = base + "-" + code.section('-', -1).toUpper();
+        if (QFileInfo::exists(m_catalogDirectory + "/" + regional + ".json"))
+            language = regional;
+        else if (QFileInfo::exists(m_catalogDirectory + "/" + base + ".json"))
+            language = base;
+    }
+#endif
     if (language == this->language())
         return;
 
