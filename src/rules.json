@@ -1,5 +1,5 @@
 {
- "about": "Equipment, class proficiencies and kits, species, backgrounds and magic items from the System Reference Document 5.1 and 5.2 by Wizards of the Coast LLC, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Kits follow the 2024 Player's Handbook's first option. Firearms beyond the Pistol and Musket: the Dungeon Master's Guide's modern and futuristic ones, and the Gunslinger's (Matt Mercer's homebrew subclass), as dnd5e.wikidot.com lists them. Class resources follow the Player's Handbooks; Grit follows the Gunslinger.",
+ "about": "Equipment, class proficiencies and kits, species, backgrounds and magic items from the System Reference Document 5.1 and 5.2 by Wizards of the Coast LLC, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Kits follow the 2024 Player's Handbook's first option. Firearms beyond the Pistol and Musket: the Dungeon Master's Guide's modern and futuristic ones, and the Gunslinger's (Matt Mercer's homebrew subclass), as dnd5e.wikidot.com lists them. Class resources follow the Player's Handbooks; Grit follows the Gunslinger. Conditions and exhaustion are summarised from the System Reference Document 5.1 and 5.2.",
  "skills": {
   "acrobatics": "dex",
   "animalHandling": "wis",
@@ -3348,5 +3348,77 @@
     ]
    ]
   }
- ]
+ ],
+ "conditions": [
+  {
+   "name": "Blinded",
+   "text": "Can't see; fails any check that needs sight. Attacks against it have advantage; its attacks have disadvantage."
+  },
+  {
+   "name": "Charmed",
+   "text": "Can't attack the charmer or target it with harmful abilities or spells. The charmer has advantage on social checks against it."
+  },
+  {
+   "name": "Deafened",
+   "text": "Can't hear; fails any check that needs hearing."
+  },
+  {
+   "name": "Frightened",
+   "text": "Disadvantage on ability checks and attacks while the source of its fear is in sight. Can't willingly move closer to it."
+  },
+  {
+   "name": "Grappled",
+   "text": "Speed 0, with no bonus to speed. Ends if the grappler is incapacitated or it's moved out of reach.",
+   "text2024": "Speed 0. Disadvantage on attacks against anyone but the grappler. The grappler can drag or carry it, at extra movement cost."
+  },
+  {
+   "name": "Incapacitated",
+   "text": "Can't take actions or reactions.",
+   "text2024": "Can't take actions, bonus actions or reactions; concentration breaks; can't speak. Disadvantage on Initiative."
+  },
+  {
+   "name": "Invisible",
+   "text": "Can't be seen without magic or a special sense; heavily obscured for hiding. Attacks against it have disadvantage; its attacks have advantage.",
+   "text2024": "Advantage on Initiative. Unaffected by effects that need sight of it. Attacks against it have disadvantage; its attacks have advantage, unless the other can see it."
+  },
+  {
+   "name": "Paralyzed",
+   "text": "Incapacitated; can't move or speak. Fails Strength and Dexterity saves. Attacks against it have advantage, and a hit from within 5 feet is a critical hit."
+  },
+  {
+   "name": "Petrified",
+   "text": "Turned to stone: incapacitated, can't move or speak, unaware. Attacks against it have advantage; fails Strength and Dexterity saves; resistance to all damage; immune to poison and disease (they're suspended)."
+  },
+  {
+   "name": "Poisoned",
+   "text": "Disadvantage on attack rolls and ability checks."
+  },
+  {
+   "name": "Prone",
+   "text": "Can only crawl, or spend half its speed to stand. Disadvantage on its attacks. Attacks against it have advantage within 5 feet, disadvantage from farther."
+  },
+  {
+   "name": "Restrained",
+   "text": "Speed 0. Attacks against it have advantage; its attacks have disadvantage. Disadvantage on Dexterity saves."
+  },
+  {
+   "name": "Stunned",
+   "text": "Incapacitated; can't move; can speak only falteringly. Fails Strength and Dexterity saves. Attacks against it have advantage."
+  },
+  {
+   "name": "Unconscious",
+   "text": "Incapacitated; can't move or speak; unaware; drops what it holds and falls prone. Fails Strength and Dexterity saves. Attacks against it have advantage, and a hit from within 5 feet is a critical hit."
+  }
+ ],
+ "exhaustion": {
+  "2014": [
+   "Disadvantage on ability checks",
+   "Speed halved",
+   "Disadvantage on attack rolls and saving throws",
+   "Hit point maximum halved",
+   "Speed reduced to 0",
+   "Death"
+  ],
+  "2024": "Each level: −2 to every d20 test (attacks, checks, saves) and −5 feet of speed. At level 6, death. A long rest removes one level."
+ }
 }

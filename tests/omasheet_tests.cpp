@@ -1575,6 +1575,104 @@ private slots:
         QVERIFY2(w.warnings.isEmpty(), qPrintable(w.warnings.join('\n')));
     }
 
+    void deathSavesFollowTheRules() {
+        Table table;
+        Backend backend(table.store(), table.helper());   // Hollis: 30 of 36
+        const auto saves = [&] {
+            return table.character("hollis").value("extras").toObject().value("table").toObject().value("deathSaves").toObject();
+        };
+        QVERIFY(backend.rollDeathSave(15).isEmpty());   // not down
+        QVERIFY(backend.changeHp("30"));
+        QVERIFY(saves().isEmpty());                      // going down isn't a failure
+        QCOMPARE(backend.rollDeathSave(15).value("outcome").toString(), QString("success"));
+        QCOMPARE(backend.rollDeathSave(9).value("outcome").toString(), QString("failure"));
+        QCOMPARE(saves(), (QJsonObject{{"success", 1}, {"fail", 1}}));
+        // Damage while down is a failure; a 1 is two, and three is death.
+        QVERIFY(backend.changeHp("4"));
+        QCOMPARE(saves().value("fail").toInt(), 2);
+        const QVariantMap last = backend.rollDeathSave(1);
+        QCOMPARE(last.value("outcome").toString(), QString("two"));
+        QVERIFY(last.value("dead").toBool());
+        QCOMPARE(saves().value("fail").toInt(), 3);
+        QVERIFY(backend.rollDeathSave(20).isEmpty());    // no more saves
+        // By hand: one taken back.
+        backend.markDeathSave(false, -1);
+        QCOMPARE(saves().value("fail").toInt(), 2);
+        // Healing ends them.
+        QVERIFY(backend.changeHp("+5"));
+        QVERIFY(saves().isEmpty());
+        // A 20 brings them back with 1 hit point.
+        QVERIFY(backend.changeHp("=0"));
+        backend.rollDeathSave(12);
+        const QVariantMap up = backend.rollDeathSave(20);
+        QCOMPARE(up.value("outcome").toString(), QString("revived"));
+        QCOMPARE(table.character("hollis").value("hp").toObject().value("current").toInt(), 1);
+        QVERIFY(saves().isEmpty());
+        // Rolled here when no roll is given: a d20.
+        QVERIFY(backend.changeHp("=0"));
+        const int d20 = backend.rollDeathSave().value("roll").toInt();
+        QVERIFY(d20 >= 1 && d20 <= 20);
+        QCOMPARE(table.character("hollis").value("custom").toString(), QString("keep"));
+    }
+
+    void conditionsAndExhaustion() {
+        Table table;
+        Backend backend(table.store(), table.helper());
+        const auto t = [&] { return table.character("hollis").value("extras").toObject().value("table").toObject(); };
+        backend.toggleCondition("poisoned");
+        backend.toggleCondition("Prone");
+        backend.toggleCondition("Sleepy");                // not a condition
+        QCOMPARE(t().value("conditions").toArray(), (QJsonArray{"Poisoned", "Prone"}));
+        backend.toggleCondition("POISONED");
+        QCOMPARE(t().value("conditions").toArray(), QJsonArray{"Prone"});
+        backend.setExhaustion(9);
+        QCOMPARE(t().value("exhaustion").toInt(), 6);
+        // A long rest takes one level away, and ends any death saves.
+        QVERIFY(backend.changeHp("=0"));
+        backend.rollDeathSave(3);
+        backend.longRest();
+        QCOMPARE(t().value("exhaustion").toInt(), 5);
+        QVERIFY(!t().contains("deathSaves"));
+        QVERIFY(backend.notice().value("back").toStringList().contains("@exhaustion"));
+        QCOMPARE(t().value("conditions").toArray(), QJsonArray{"Prone"});
+        backend.setExhaustion(0);
+        QVERIFY(!t().contains("exhaustion"));
+    }
+
+    void windowDeathSavesAndConditions() {
+        Window w;
+        QVERIFY(w.window && QTest::qWaitForWindowExposed(w.window));
+        w.window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(w.window));
+        auto *saves = w.window->findChild<QQuickItem *>("deathSaves");
+        QVERIFY(!saves->isVisible());
+        QVERIFY(w.backend.changeHp("30"));
+        QTRY_VERIFY(saves->isVisible());
+        const auto table = [&] { return w.table.character("hollis").value("extras").toObject().value("table").toObject(); };
+        QTest::keyClick(w.window, Qt::Key_D);
+        QTRY_VERIFY(!table().value("deathSaves").toObject().isEmpty() || w.backend.character().value("hp").toMap().value("current").toInt() == 1);
+
+        // K: the conditions; ↓ and Enter switch the second on, Space off and on.
+        QTest::keyClick(w.window, Qt::Key_K);
+        auto *dialog = w.window->findChild<QObject *>("conditionDialog");
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        QTest::keyClick(w.window, Qt::Key_Down);
+        QTest::keyClick(w.window, Qt::Key_Return);
+        QTRY_COMPARE(table().value("conditions").toArray(), QJsonArray{"Charmed"});
+        // To exhaustion at the end, and up a level.
+        for (int i = 0; i < 20; ++i)
+            QTest::keyClick(w.window, Qt::Key_Down);
+        QTest::keyClick(w.window, Qt::Key_Right);
+        QTest::keyClick(w.window, Qt::Key_Right);
+        QTest::keyClick(w.window, Qt::Key_Left);
+        QTRY_COMPARE(table().value("exhaustion").toInt(), 1);
+        QTest::keyClick(w.window, Qt::Key_Escape);
+        QTRY_VERIFY(!dialog->property("visible").toBool());
+        auto *card = w.window->findChild<QQuickItem *>("conditionsCard");
+        QVERIFY(card->isVisible());
+        QVERIFY2(w.warnings.isEmpty(), qPrintable(w.warnings.join('\n')));
+    }
+
     void spellSlotsFollowClassAndLevel() {
         const auto slotsOf = [](const char *cls, int level, const char *rules = "2014", const char *sub = "") {
             QJsonObject c{{"className", cls}, {"milestone", true}, {"level", level}, {"rules", rules}};

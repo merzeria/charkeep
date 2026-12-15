@@ -12,6 +12,10 @@
 
 namespace {
 
+// Below, with the rests.
+QJsonObject tableOf(const QJsonObject &o);
+void setTable(QJsonObject &o, const QJsonObject &table);
+
 const int kMaxXp = 10000000;  // as the plugin
 
 int levelOf(const QVariantMap &c) {
@@ -110,7 +114,24 @@ bool Backend::changeHp(const QString &text) {
     if (!parsed.value("ok").toBool())
         return false;
     const QString id = c.value("id").toString();
-    if (saveCharacter(id, [&](QJsonObject &o) { o["hp"] = QJsonObject::fromVariantMap(parsed.value("hp").toMap()); })) {
+    const int before = c.value("hp").toMap().value("current").toInt();
+    const bool hasMax = c.value("hp").toMap().value("max").toInt() > 0;
+    const QString lower = text.toLower().trimmed();
+    const bool damage = !lower.isEmpty() && (lower[0].isDigit() || lower[0] == '-');
+    if (saveCharacter(id, [&](QJsonObject &o) {
+            o["hp"] = QJsonObject::fromVariantMap(parsed.value("hp").toMap());
+            QJsonObject table = tableOf(o);
+            QJsonObject saves = table.value("deathSaves").toObject();
+            if (o.value("hp").toObject().value("current").toInt() > 0) {
+                // Back on their feet: the saves start over.
+                table.remove("deathSaves");
+            } else if (hasMax && before == 0 && damage) {
+                // Damage while down is a failed death save.
+                saves["fail"] = std::min(3, saves.value("fail").toInt() + 1);
+                table["deathSaves"] = saves;
+            }
+            setTable(o, table);
+        })) {
         load();
         queueSheetWrite(id, true);
     }
@@ -192,6 +213,17 @@ void Backend::longRest() {
             if (max > 0)
                 o["hp"] = QJsonObject{{"max", max}, {"current", max}, {"temp", 0}};
             back = recover(o, true);
+            QJsonObject rested = tableOf(o);
+            rested.remove("deathSaves");
+            const int tired = rested.value("exhaustion").toInt();
+            if (tired > 0) {
+                back << QStringLiteral("@exhaustion");
+                if (tired > 1)
+                    rested["exhaustion"] = tired - 1;
+                else
+                    rested.remove("exhaustion");
+            }
+            setTable(o, rested);
             // Hit dice: all of them in the 2024 rules, half (at least one)
             // in the 2014 ones.
             QJsonObject table = tableOf(o);

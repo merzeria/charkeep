@@ -189,6 +189,17 @@ public:
     // only its name. Returns "" or what was wrong.
     Q_INVOKABLE QString addResource(const QString &name, int max, const QString &recharge);
     Q_INVOKABLE void removeResource(const QString &name);
+    // Death saves at 0 hit points: a d20 rolled here, or the player's roll
+    // at the table. 10 or more is a success, a 1 two failures, a 20 brings
+    // the character back with 1 hit point. Returns {roll, outcome: success,
+    // failure, two, revived; successes, failures, stable, dead}, or an empty
+    // map when the character isn't at 0.
+    Q_INVOKABLE QVariantMap rollDeathSave(int roll = -1);
+    // Marks a success or a failure by hand, or takes one back (count -1).
+    Q_INVOKABLE void markDeathSave(bool success, int count = 1);
+    // Conditions (Poisoned, Prone) on or off, and the level of exhaustion.
+    Q_INVOKABLE void toggleCondition(const QString &name);
+    Q_INVOKABLE void setExhaustion(int level);
     // What the rules say about a resource by name, for this character:
     // {max, recharge}, or empty.
     Q_INVOKABLE QVariantMap knownResource(const QString &name) const;

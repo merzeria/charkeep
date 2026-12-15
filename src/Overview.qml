@@ -15,7 +15,55 @@ Item {
     readonly property int hitDie: derived.hitDie || 0
     readonly property int hitDiceLeft: derived.hitDiceLeft || 0
     // A dialog is open, so the window's keys wait.
-    readonly property bool asking: shortRestDialog.opened || resourceDialog.opened
+    readonly property bool asking: shortRestDialog.opened || resourceDialog.opened || conditionDialog.opened
+
+    // What happens at the table beyond hit points: death saves while down,
+    // conditions, exhaustion.
+    readonly property var table: (character.extras || {}).table || ({})
+    readonly property bool down: (hp.max || 0) > 0 && (hp.current || 0) === 0
+    readonly property var deathSaves: table.deathSaves || ({})
+    readonly property int saveSuccesses: deathSaves.success || 0
+    readonly property int saveFailures: deathSaves.fail || 0
+    readonly property bool stable: saveSuccesses >= 3
+    readonly property bool dead: saveFailures >= 3
+    readonly property var conditions: {
+        const on = table.conditions || []
+        const out = []
+        for (let i = 0; i < on.length; i++) out.push(String(on[i]))
+        return out
+    }
+    readonly property int exhaustion: table.exhaustion || 0
+    readonly property bool rules2024: character.rules === "2024"
+    property string deathNote: ""
+    onCharacterChanged: if (!down) deathNote = ""
+
+    function conditionText(name) {
+        const list = backend.catalog.conditions || []
+        for (const c of list)
+            if (c.name === name) return rules2024 && c.text2024 ? c.text2024 : c.text
+        return ""
+    }
+    function exhaustionText(level) {
+        const e = backend.catalog.exhaustion || {}
+        if (rules2024) return e["2024"] || ""
+        const steps = e["2014"] || []
+        return steps.slice(0, level).join(" · ")
+    }
+    // The window's D: a death save, while down.
+    function rollDeathSave() {
+        if (!down || stable || dead) return
+        const r = backend.rollDeathSave()
+        if (r.roll === undefined) return
+        deathNote = r.outcome === "revived" ? qsTr("Rolled a 20: back up with 1 hit point.")
+                  : r.outcome === "two" ? qsTr("Rolled a 1: two failures.")
+                  : r.outcome === "success" ? qsTr("Rolled %1: a success.").arg(r.roll)
+                  : qsTr("Rolled %1: a failure.").arg(r.roll)
+    }
+    // The window's K.
+    function openConditions() {
+        conditionDialog.choice = 0
+        conditionDialog.open()
+    }
 
     // The window's H, X, R and 1-9.
     function focusHp() { hpField.forceActiveFocus() }
@@ -138,7 +186,7 @@ Item {
                             if (n.kind === "applied") return qsTr("Attacks, Armor Class, gear, coins and attunement. The previous version is kept beside it as %1.").arg(win.fileName(n.path) + ".bak")
                             if (n.kind === "sheet") return (n.linked ? qsTr("Saved as %1, and it's now this character's sheet: level-ups and equipment are written to it.")
                                                                   : qsTr("Saved as %1. The character's own sheet stays as it was.")).arg(n.path)
-                            const back = (n.back || []).length > 0 ? qsTr("Back: %1.").arg(n.back.map(function (b) { return b === "@slots" ? qsTr("Spell slots") : b }).join(", ")) : ""
+                            const back = (n.back || []).length > 0 ? qsTr("Back: %1.").arg(n.back.map(function (b) { return b === "@slots" ? qsTr("Spell slots") : b === "@exhaustion" ? qsTr("a level of exhaustion") : b }).join(", ")) : ""
                             if (n.kind === "shortRest") {
                                 const dice = n.dice > 0 ? qsTr("%Ln hit dice spent, %1 hit points regained.", "", n.dice).arg(n.healed)
                                                         : qsTr("No hit dice spent.")
@@ -318,6 +366,75 @@ Item {
                         color: win.subtle
                         text: qsTr("No hit points yet. Type max and the maximum, such as max 12.")
                     }
+                    // At 0 hit points: three successes to stabilise, three
+                    // failures and the character dies.
+                    ColumnLayout {
+                        objectName: "deathSaves"
+                        Layout.fillWidth: true
+                        visible: overview.down
+                        spacing: 6
+                        RowLayout {
+                            spacing: 14
+                            Label {
+                                text: overview.dead ? qsTr("Dead") : overview.stable ? qsTr("Stable") : qsTr("Death saves")
+                                font.bold: true
+                                color: overview.dead ? theme.colors.red : theme.accent
+                            }
+                            Repeater {
+                                model: [{ success: true, label: qsTr("Successes") }, { success: false, label: qsTr("Failures") }]
+                                RowLayout {
+                                    id: saveGroup
+                                    required property var modelData
+                                    readonly property int count: modelData.success ? overview.saveSuccesses : overview.saveFailures
+                                    spacing: 5
+                                    Label {
+                                        text: saveGroup.modelData.label
+                                        color: win.subtle
+                                        font.pixelSize: 12
+                                    }
+                                    Repeater {
+                                        model: 3
+                                        Rectangle {
+                                            required property int index
+                                            readonly property bool marked: index < saveGroup.count
+                                            objectName: (saveGroup.modelData.success ? "success" : "failure") + index
+                                            implicitWidth: 14
+                                            implicitHeight: 14
+                                            radius: 7
+                                            color: marked ? (saveGroup.modelData.success ? theme.accent : theme.colors.red) : "transparent"
+                                            border.color: saveGroup.modelData.success ? theme.accent : theme.colors.red
+                                            border.width: 1.5
+                                            // A click marks one more, or takes the last one back.
+                                            TapHandler {
+                                                onTapped: backend.markDeathSave(saveGroup.modelData.success, parent.marked ? -1 : 1)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            Item { Layout.fillWidth: true }
+                            Button {
+                                objectName: "deathSaveButton"
+                                visible: !overview.stable && !overview.dead
+                                text: qsTr("Roll a death save  (D)")
+                                flat: true
+                                Material.roundedScale: theme.radius
+                                focusPolicy: Qt.NoFocus
+                                onClicked: overview.rollDeathSave()
+                            }
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            font.pixelSize: 12
+                            color: win.subtle
+                            text: [overview.deathNote,
+                                   overview.dead ? qsTr("Three failures.")
+                                   : overview.stable ? qsTr("No more saves; healing brings them back up.")
+                                   : qsTr("10 or more succeeds; a 1 is two failures, a 20 brings them back with 1 hit point. Damage while down is a failure. Click a circle to mark one by hand.")]
+                                  .filter(function (t) { return t }).join(" ")
+                        }
+                    }
                     Label {
                         objectName: "hitDice"
                         visible: overview.hitDie > 0
@@ -368,6 +485,66 @@ Item {
                         color: hpField.bad ? theme.colors.red : win.subtle
                         font.pixelSize: 12
                         text: qsTr("7 is damage, which temporary hit points take first. +5 heals, t5 gives temporary hit points, =30 sets them, max 40 sets the maximum.")
+                    }
+                }
+            }
+
+            // Conditions and exhaustion, with what each does.
+            Rectangle {
+                objectName: "conditionsCard"
+                Layout.fillWidth: true
+                implicitHeight: conditionColumn.implicitHeight + 48
+                radius: theme.radius
+                color: win.surface
+
+                ColumnLayout {
+                    id: conditionColumn
+                    anchors.fill: parent
+                    anchors.margins: 24
+                    spacing: 8
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Label {
+                            text: qsTr("Conditions")
+                            font.bold: true
+                            color: win.subtle
+                            Layout.fillWidth: true
+                        }
+                        Button {
+                            objectName: "conditionsButton"
+                            text: qsTr("Change  (K)")
+                            flat: true
+                            Material.roundedScale: theme.radius
+                            focusPolicy: Qt.NoFocus
+                            onClicked: overview.openConditions()
+                        }
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        visible: overview.conditions.length === 0 && overview.exhaustion === 0
+                        color: win.subtle
+                        wrapMode: Text.Wrap
+                        text: qsTr("None. K adds one, such as Poisoned or Prone, or a level of exhaustion.")
+                    }
+                    Repeater {
+                        model: overview.conditions.concat(overview.exhaustion > 0 ? ["@exhaustion"] : [])
+                        ColumnLayout {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            spacing: 2
+                            Label {
+                                text: modelData === "@exhaustion" ? qsTr("Exhaustion %1").arg(overview.exhaustion) : modelData
+                                font.bold: true
+                                color: theme.accent
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                                textFormat: Text.PlainText
+                                text: modelData === "@exhaustion" ? overview.exhaustionText(overview.exhaustion) : overview.conditionText(modelData)
+                            }
+                        }
                     }
                 }
             }
@@ -614,6 +791,118 @@ Item {
                     text: (overview.character.spells || []).join(", ")
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
+                }
+            }
+        }
+    }
+
+    // Conditions on or off: ↑↓ to one, Enter or Space to switch it; on
+    // exhaustion, ← → change the level.
+    Dialog {
+        id: conditionDialog
+        objectName: "conditionDialog"
+        property int choice: 0
+        readonly property var names: (backend.catalog.conditions || []).map(function (c) { return c.name })
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(460, win.width - 40)
+        modal: true
+        focus: true
+        title: qsTr("Conditions")
+        standardButtons: Dialog.Close
+        Material.roundedScale: theme.radius
+        background: Rectangle {
+            color: theme.background
+            border.color: theme.colors.selection
+            radius: theme.radius
+        }
+        onClosed: listPane.forceActiveFocus()
+
+        function act(i) {
+            if (i < names.length) backend.toggleCondition(names[i])
+        }
+
+        contentItem: ColumnLayout {
+            spacing: 0
+            focus: true
+            Keys.onUpPressed: conditionDialog.choice = Math.max(0, conditionDialog.choice - 1)
+            Keys.onDownPressed: conditionDialog.choice = Math.min(conditionDialog.names.length, conditionDialog.choice + 1)
+            Keys.onReturnPressed: conditionDialog.act(conditionDialog.choice)
+            Keys.onEnterPressed: conditionDialog.act(conditionDialog.choice)
+            Keys.onSpacePressed: conditionDialog.act(conditionDialog.choice)
+            Keys.onLeftPressed: if (conditionDialog.choice === conditionDialog.names.length) backend.setExhaustion(overview.exhaustion - 1)
+            Keys.onRightPressed: if (conditionDialog.choice === conditionDialog.names.length) backend.setExhaustion(overview.exhaustion + 1)
+            LayoutMirroring.enabled: win.rightToLeft
+            LayoutMirroring.childrenInherit: true
+
+            Repeater {
+                model: conditionDialog.names
+                Rectangle {
+                    id: conditionRow
+                    required property var modelData
+                    required property int index
+                    readonly property bool on: overview.conditions.indexOf(modelData) >= 0
+                    Layout.fillWidth: true
+                    implicitHeight: 30
+                    radius: Math.min(4, theme.radius)
+                    color: index === conditionDialog.choice ? theme.colors.selection : "transparent"
+                    TapHandler { onTapped: { conditionDialog.choice = index; conditionDialog.act(index) } }
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 10
+                        anchors.rightMargin: 10
+                        Rectangle {
+                            implicitWidth: 12
+                            implicitHeight: 12
+                            radius: Math.min(3, theme.radius)
+                            color: conditionRow.on ? theme.accent : "transparent"
+                            border.color: conditionRow.on ? theme.accent : win.subtle
+                            border.width: 1.5
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            text: modelData
+                            font.bold: conditionRow.on
+                        }
+                    }
+                }
+            }
+            Rectangle {
+                objectName: "exhaustionRow"
+                Layout.fillWidth: true
+                implicitHeight: 36
+                radius: Math.min(4, theme.radius)
+                color: conditionDialog.choice === conditionDialog.names.length ? theme.colors.selection : "transparent"
+                TapHandler { onTapped: conditionDialog.choice = conditionDialog.names.length }
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 10
+                    anchors.rightMargin: 4
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Exhaustion  (← →)")
+                        font.bold: overview.exhaustion > 0
+                    }
+                    Button {
+                        text: "−"
+                        flat: true
+                        enabled: overview.exhaustion > 0
+                        focusPolicy: Qt.NoFocus
+                        Material.roundedScale: theme.radius
+                        onClicked: backend.setExhaustion(overview.exhaustion - 1)
+                    }
+                    Label {
+                        objectName: "exhaustionLevel"
+                        text: overview.exhaustion
+                        font.bold: true
+                    }
+                    Button {
+                        text: "+"
+                        flat: true
+                        enabled: overview.exhaustion < 6
+                        focusPolicy: Qt.NoFocus
+                        Material.roundedScale: theme.radius
+                        onClicked: backend.setExhaustion(overview.exhaustion + 1)
+                    }
                 }
             }
         }

@@ -190,6 +190,8 @@ ApplicationWindow {
     Shortcut { sequence: "H"; enabled: win.free && win.view === "overview" && backend.current >= 0; onActivated: overviewPage.focusHp() }
     Shortcut { sequence: "X"; enabled: win.free && win.view === "overview" && backend.current >= 0; onActivated: overviewPage.focusXp() }
     Shortcut { sequence: "L"; enabled: win.free && backend.current >= 0; onActivated: backend.longRest() }
+    Shortcut { sequence: "D"; enabled: win.free && win.view === "overview" && overviewPage.down; onActivated: overviewPage.rollDeathSave() }
+    Shortcut { sequence: "K"; enabled: win.free && win.view === "overview" && backend.current >= 0; onActivated: overviewPage.openConditions() }
     Shortcut { sequence: "C"; enabled: !win.typing && !win.asking; onActivated: backend.listOpen = !backend.listOpen }
     Shortcut { sequence: "R"; enabled: win.free && win.view === "overview" && backend.current >= 0; onActivated: overviewPage.openShortRest() }
     // 1 to 9 use one of the character's first nine resources.
@@ -618,6 +620,8 @@ ApplicationWindow {
                     { keys: "L", action: qsTr("Long rest: hit points, hit dice and resources back") },
                     { keys: "R", action: qsTr("Short rest: spend hit dice, and resources come back") },
                     { keys: "1–9", action: qsTr("Use one of a resource, such as Second Wind") },
+                    { keys: "D", action: qsTr("At 0 hit points: roll a death save") },
+                    { keys: "K", action: qsTr("Conditions and exhaustion") },
                     { keys: "E", action: qsTr("Equipment, and back") },
                     { keys: "B", action: qsTr("Bonuses, feats, proficiencies and traits") },
                     { keys: "A", action: qsTr("Add to the page: gear, a feat, proficiency or trait, or a feature") },
