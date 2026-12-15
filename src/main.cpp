@@ -12,6 +12,7 @@
 #include <QUrl>
 
 #include "backend.h"
+#include "portalfilepicker.h"
 #include "builder.h"
 #include "theme.h"
 #include "translator.h"
@@ -36,6 +37,8 @@ int main(int argc, char *argv[]) {
 
     Theme theme;
     Backend backend;
+    PortalFilePicker picker;
+    backend.setFilePicker(&picker);
     Builder builder(&backend);
 
     QQmlApplicationEngine engine;

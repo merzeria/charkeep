@@ -84,6 +84,7 @@ ApplicationWindow {
         case "blank-sheet-changed": return qsTr("The blank sheet from Wizards of the Coast isn't the one Omasheet knows, so it wasn't used.")
         case "no-folder": case "exists": return qsTr("The printable sheet couldn't be saved in Documents/Omasheet.")
         case "store-full": return qsTr("The character list is full: 50 characters.")
+        case "file-chooser": return qsTr("The desktop's file chooser couldn't be opened.")
         default: return qsTr("Something went wrong (%1).").arg(code)
         }
     }
@@ -163,6 +164,10 @@ ApplicationWindow {
     Shortcut { sequence: "E"; enabled: win.free && backend.current >= 0; onActivated: win.mode = win.mode === "equipment" ? "overview" : "equipment" }
     Shortcut { sequence: "B"; enabled: win.free && backend.current >= 0; onActivated: win.mode = win.mode === "extras" ? "overview" : "extras" }
     Shortcut { sequence: "N"; enabled: win.free; onActivated: win.newCharacter() }
+    Shortcut { sequence: "I"; enabled: win.free; onActivated: backend.addFromPdf() }
+    Shortcut { sequence: "H"; enabled: win.free && win.view === "overview" && backend.current >= 0; onActivated: overviewPage.focusHp() }
+    Shortcut { sequence: "X"; enabled: win.free && win.view === "overview" && backend.current >= 0; onActivated: overviewPage.focusXp() }
+    Shortcut { sequence: "L"; enabled: win.free && backend.current >= 0; onActivated: backend.longRest() }
     Shortcut { sequence: "G"; enabled: win.free && backend.guideUrl !== ""; onActivated: backend.openGuide() }
     Shortcut { sequence: "S"; enabled: win.free && backend.current >= 0 && backend.loading.indexOf("fill") < 0; onActivated: backend.makeSheet() }
     Shortcut { sequence: "W"; enabled: win.free && win.hasSheet && backend.loading.indexOf("apply") < 0; onActivated: backend.writeEquipment() }
@@ -218,7 +223,7 @@ ApplicationWindow {
                         objectName: "characterList"
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        Layout.bottomMargin: 48
+                        Layout.bottomMargin: 96
                         clip: true
                         spacing: 2
                         model: backend.characters
@@ -285,6 +290,21 @@ ApplicationWindow {
                 }
 
                 Button {
+                    objectName: "addFromPdfButton"
+                    anchors.bottom: newCharacterButton.top
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 12
+                    text: qsTr("Add from PDF  (I)")
+                    flat: true
+                    enabled: !builder.active && !backend.leveling
+                    Material.roundedScale: theme.radius
+                    focusPolicy: Qt.NoFocus
+                    onClicked: backend.addFromPdf()
+                }
+                Button {
+                    id: newCharacterButton
                     objectName: "newCharacterButton"
                     anchors.bottom: parent.bottom
                     anchors.left: parent.left
@@ -404,7 +424,7 @@ ApplicationWindow {
                             }
                         }
 
-                        Overview { }
+                        Overview { id: overviewPage }
 
                         Wizard {
                             id: wizard
@@ -475,13 +495,15 @@ ApplicationWindow {
             rowSpacing: 8
             columnSpacing: 36
             flow: GridLayout.TopToBottom
-            rows: 12
+            // Two columns: half the shortcuts in each.
+            rows: Math.ceil(helpRows.count / 2)
             // A popup is not an Item and doesn't inherit the window's
             // mirroring, so its content opts in.
             LayoutMirroring.enabled: win.rightToLeft
             LayoutMirroring.childrenInherit: true
 
             Repeater {
+                id: helpRows
                 model: [
                     { keys: "Space", action: qsTr("Level up, then go on to the next step") },
                     { keys: "Esc", action: qsTr("Go back a step, or leave a search field") },
@@ -495,6 +517,10 @@ ApplicationWindow {
                     { keys: "?", action: qsTr("Show or hide the shortcuts") },
                     { keys: "Q", action: qsTr("Quit") },
                     { keys: "N", action: qsTr("Make a new character") },
+                    { keys: "I", action: qsTr("Add a character from their PDF sheet") },
+                    { keys: "H", action: qsTr("Hit points: damage, healing, temporary") },
+                    { keys: "X", action: qsTr("Give XP, or set a milestone level") },
+                    { keys: "L", action: qsTr("Long rest: hit points back to full") },
                     { keys: "E", action: qsTr("Equipment, and back") },
                     { keys: "B", action: qsTr("Bonuses, feats, proficiencies and traits") },
                     { keys: "A", action: qsTr("Add to the page: gear, or a feat, proficiency or trait") },

@@ -448,6 +448,30 @@ QString Backend::addCharacter(const QVariantMap &raw) {
     if (name.isEmpty() || Character::classData(className).isEmpty())
         return {};
 
+    QJsonObject c{{"name", name},
+                  {"className", className},
+                  {"xp", 0},
+                  {"milestone", raw.value("milestone").toBool()},
+                  {"level", 1},
+                  {"sheetLevel", 1},
+                  {"rules", raw.value("rules").toString() == "2024" ? "2024" : "2014"},
+                  {"pdf", ""},
+                  {"build", QJsonObject::fromVariantMap(raw.value("build").toMap())},
+                  {"equipment", QJsonObject::fromVariantMap(raw.value("equipment").toMap())}};
+    const int hp = qBound(1, raw.value("hp").toInt(), 999);
+    c["hp"] = QJsonObject{{"max", hp}, {"current", hp}, {"temp", 0}};
+    c["stats"] = statsFrom(Character::derive(c));
+    const QString id = insertCharacter(c);
+    if (id.isEmpty())
+        return {};
+    load();
+    selectId(id);
+    setNotice({{"kind", "created"}, {"name", name}});
+    return id;
+}
+
+QString Backend::insertCharacter(QJsonObject c) {
+    const QString name = c.value("name").toString();
     QFile file(m_storePath);
     QJsonObject root;
     if (file.open(QIODevice::ReadOnly)) {
@@ -478,21 +502,7 @@ QString Backend::addCharacter(const QVariantMap &raw) {
     };
     for (int n = 2; taken(id); ++n)
         id = QStringLiteral("%1-%2").arg(base).arg(n);
-
-    QJsonObject c{{"id", id},
-                  {"name", name},
-                  {"className", className},
-                  {"xp", 0},
-                  {"milestone", raw.value("milestone").toBool()},
-                  {"level", 1},
-                  {"sheetLevel", 1},
-                  {"rules", raw.value("rules").toString() == "2024" ? "2024" : "2014"},
-                  {"pdf", ""},
-                  {"build", QJsonObject::fromVariantMap(raw.value("build").toMap())},
-                  {"equipment", QJsonObject::fromVariantMap(raw.value("equipment").toMap())}};
-    const int hp = qBound(1, raw.value("hp").toInt(), 999);
-    c["hp"] = QJsonObject{{"max", hp}, {"current", hp}, {"temp", 0}};
-    c["stats"] = statsFrom(Character::derive(c));
+    c["id"] = id;
 
     list.append(c);
     root["version"] = root.value("version").toInt(1);
@@ -505,10 +515,90 @@ QString Backend::addCharacter(const QVariantMap &raw) {
         fail("store");
         return {};
     }
-    load();
-    selectId(id);
-    setNotice({{"kind", "created"}, {"name", name}});
     return id;
+}
+
+void Backend::importPdf(const QString &path) {
+    const QFileInfo info(path);
+    if (m_leveling)
+        return;
+    if (!info.isFile() || info.suffix().compare("pdf", Qt::CaseInsensitive) != 0) {
+        fail("unreadable");
+        return;
+    }
+    const QString source = info.absoluteFilePath();
+    // Read first, so a PDF that isn't a sheet is never copied.
+    run(
+        "import", {"read", source},
+        [this, source](const QJsonObject &reply) {
+            QString name = cleanName(reply.value("name").toString(), 40);
+            if (name.isEmpty())
+                name = cleanName(QFileInfo(source).completeBaseName(), 40);
+            if (name.isEmpty())
+                name = "Adventurer";
+
+            // The copy goes beside the list, as Name.pdf, never over a file
+            // already there. A sheet already in the folder stays where it is.
+            const QString folder = QFileInfo(m_storePath).absolutePath();
+            QString sheet = source;
+            if (QFileInfo(source).absolutePath() != QFileInfo(folder).absoluteFilePath()) {
+                static const QRegularExpression unsafe("[^\\w \\-]+", QRegularExpression::UseUnicodePropertiesOption);
+                QString base = QString(name).replace(unsafe, "").simplified().left(40);
+                if (base.isEmpty())
+                    base = "Character";
+                sheet = folder + "/" + base + ".pdf";
+                for (int n = 2; QFileInfo::exists(sheet) && n < 1000; ++n)
+                    sheet = folder + QStringLiteral("/%1 %2.pdf").arg(base).arg(n);
+                if (!QDir().mkpath(folder) || !QFile::copy(source, sheet)) {
+                    fail("no-folder");
+                    return;
+                }
+            }
+
+            const bool milestone = reply.value("milestone").toBool();
+            const int xp = qBound(0, reply.value("xp").toInt(), 10000000);
+            const int sheetLevel = reply.value("level").toInt();
+            const int level = milestone ? qBound(1, sheetLevel, 20) : levelForXp(xp);
+            QJsonObject c{{"name", name},
+                          {"className", cleanName(reply.value("className").toString(), 40)},
+                          {"xp", xp},
+                          {"milestone", milestone},
+                          {"level", level},
+                          // The sheet already shows its own level: only levels
+                          // gained after this need a level-up.
+                          {"sheetLevel", sheetLevel > 0 ? qBound(1, sheetLevel, 20) : level},
+                          {"rules", reply.value("rules").toString() == "2024" ? "2024" : "2014"},
+                          {"pdf", portablePdf(sheet)},
+                          {"hp", QJsonObject{{"max", 0}, {"current", 0}, {"temp", 0}}}};
+            const QString id = insertCharacter(c);
+            if (id.isEmpty()) {
+                if (sheet != source)
+                    QFile::remove(sheet);
+                return;
+            }
+            load();
+            selectId(id);
+            setNotice({{"kind", "imported"}, {"name", name}, {"path", sheet}, {"copied", sheet != source}});
+
+            // The numbers the bar plugin rolls with, and hit points as the
+            // sheet has them.
+            run(
+                "stats", {"stats", sheet},
+                [this, id](const QJsonObject &reply) {
+                    const QJsonObject stats = reply.value("stats").toObject();
+                    storeStats(id, stats);
+                    const int max = stats.value("maxHp").toInt();
+                    if (max > 0)
+                        saveCharacter(id, [&](QJsonObject &o) {
+                            o["hp"] = QJsonObject{{"max", max},
+                                                  {"current", qBound(0, stats.value("currentHp").toInt(max), max)},
+                                                  {"temp", qMax(0, stats.value("tempHp").toInt())}};
+                        });
+                    load();
+                },
+                true, true);
+        },
+        true);
 }
 
 void Backend::loadWikiItems() {

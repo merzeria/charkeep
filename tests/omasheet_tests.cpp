@@ -183,12 +183,21 @@ QString fakeHelper(const QString &directory) {
                   "  background) echo '{\"ok\": true, \"background\": {\"name\": \"Haunted One\", \"skills\": [], \"tool\": \"\", \"languages\": \"Two exotic\", \"kit\": [\"Trinket\", \"Common clothes\"], \"kitGold\": 1, \"url\": \"https://dnd-5e.fandom.com/wiki/Haunted_One\"}}' ;;\n"
                   "  items) echo '{\"ok\": true, \"items\": [{\"name\": \"Cloak of Displacement\", \"attunement\": true}, {\"name\": \"Cloak of Protection\", \"attunement\": true}]}' ;;\n"
                   "  item) echo '{\"ok\": true, \"item\": {\"name\": \"Bracers of the Table\", \"attunement\": true, \"effect\": {\"ac\": 9, \"score\": {\"str\": 19}}, \"url\": \"https://dnd-5e.fandom.com/wiki/Bracers_of_the_Table\", \"rarity\": \"Rare\"}}' ;;\n"
+                  "  read) echo '{\"ok\": true, \"name\": \"Wren Ashby\", \"className\": \"Wizard\", \"xp\": 900, \"level\": 3, \"milestone\": false, \"rules\": \"2014\"}' ;;\n"
+                  "  write) echo '{\"ok\": true}' ;;\n"
                   "  apply) echo '{\"ok\": true, \"written\": {\"AC\": \"19\"}, \"notes\": [], \"stats\": {\"ac\": 19, \"maxHp\": 36}}' ;;\n"
                   "  fill) echo '{\"ok\": true, \"path\": \"'\"$2\"'\", \"notes\": [], \"stats\": {\"ac\": 12, \"maxHp\": 8}}' ;;\n"
                   "esac\n");
     QFile::setPermissions(script, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
     return script;
 }
+
+// A file chooser that only counts how often it was asked.
+class FakePicker : public FilePicker {
+public:
+    int asked = 0;
+    void openPdf() override { ++asked; }
+};
 
 // A fighter at level 3 going to 4: an ASI, and a subclass the app doesn't
 // know yet.
@@ -799,6 +808,98 @@ private slots:
         QVERIFY(file.open(QIODevice::ReadOnly));
         QVERIFY(file.readAll().contains("Hollis"));
     }
+    void tableRulesMatchThePlugin() {
+        QCOMPARE(Backend::applyXpInput("300", 1000).value("xp").toInt(), 1300);
+        QCOMPARE(Backend::applyXpInput("-50", 1000).value("xp").toInt(), 950);
+        QCOMPARE(Backend::applyXpInput("=6,500", 1000).value("xp").toInt(), 6500);
+        QCOMPARE(Backend::applyXpInput("-5000", 1000).value("xp").toInt(), 0);
+        QVERIFY(!Backend::applyXpInput("lots", 1000).value("ok").toBool());
+        QCOMPARE(Backend::applyLevelInput("+1", 3).value("level").toInt(), 4);
+        QCOMPARE(Backend::applyLevelInput("25", 3).value("level").toInt(), 20);
+        const QVariantMap hp{{"max", 36}, {"current", 30}, {"temp", 5}};
+        auto after = [&](const QString &text) { return Backend::applyHpInput(text, hp).value("hp").toMap(); };
+        // Temporary hit points soak damage first.
+        QCOMPARE(after("7").value("temp").toInt(), 0);
+        QCOMPARE(after("7").value("current").toInt(), 28);
+        QCOMPARE(after("+50").value("current").toInt(), 36);
+        QCOMPARE(after("t3").value("temp").toInt(), 5);  // they don't stack
+        QCOMPARE(after("=12").value("current").toInt(), 12);
+        QCOMPARE(after("max 20").value("current").toInt(), 20);
+        QCOMPARE(after("100").value("current").toInt(), 0);
+        QVERIFY(!Backend::applyHpInput("heal", hp).value("ok").toBool());
+    }
+    void xpAndHitPointsReachTheSheet() {
+        Table table;
+        Backend backend(table.store(), table.helper());
+        // A milestone level for a character with a sheet: due, so the
+        // level-up writes it, not this.
+        backend.selectId("hollis");
+        QVERIFY(backend.giveXp("+1"));
+        QCOMPARE(table.character("hollis").value("level").toInt(), 4);
+        QVERIFY(backend.character().value("due").toBool());
+        QVERIFY(!table.calls().contains("write /sheets/hollis.pdf"));
+        QVERIFY(backend.giveXp("=3"));
+
+        // Hit points: saved at once, written once they settle.
+        QVERIFY(backend.changeHp("7"));
+        QVERIFY(backend.changeHp("t4"));
+        QCOMPARE(table.character("hollis").value("hp").toObject().value("current").toInt(), 23);
+        QVERIFY(!backend.changeHp("ouch"));
+        QTRY_VERIFY_WITH_TIMEOUT(table.calls().contains("write /sheets/hollis.pdf --level 3 --class Fighter --milestone "
+                                                        "--hp-current 23 --hp-temp 4"),
+                                 6000);
+        // Two writes: level 3 again, no longer due, at once; then both hit
+        // point changes as one.
+        QCOMPARE(table.calls().count("write /sheets/hollis.pdf"), 2);
+        QCOMPARE(table.calls().count("--hp-current"), 2);
+        backend.longRest();
+        QCOMPARE(table.character("hollis").value("hp").toObject().value("current").toInt(), 36);
+        QCOMPARE(table.character("hollis").value("hp").toObject().value("temp").toInt(), 0);
+
+        // XP for a character without a sheet is only saved.
+        backend.selectId("tove");
+        QVERIFY(backend.giveXp("1,700"));
+        QCOMPARE(table.character("tove").value("xp").toInt(), 2700);
+        QVERIFY(backend.character().value("due").toBool());
+        QTRY_VERIFY(backend.loading().isEmpty());
+        QVERIFY(!table.calls().contains("tove"));
+    }
+    void aSheetIsCopiedInAndTheOriginalLeftAlone() {
+        Table table;
+        Backend backend(table.store(), table.helper());
+        QTemporaryDir downloads;
+        const QString original = downloads.filePath("Character Sheet.pdf");
+        QVERIFY(write(original, "%PDF original"));
+        backend.importPdf(original);
+        QTRY_COMPARE(backend.character().value("name").toString(), QString("Wren Ashby"));
+        const QJsonObject c = table.character("wren-ashby");
+        // Kept by its place in the list's folder; level 3 on the sheet.
+        QCOMPARE(c.value("pdf").toString(), QString("Wren Ashby.pdf"));
+        QCOMPARE(c.value("sheetLevel").toInt(), 3);
+        QCOMPARE(c.value("xp").toInt(), 900);
+        QVERIFY(QFileInfo::exists(table.dir.filePath("Wren Ashby.pdf")));
+        QCOMPARE(backend.notice().value("kind").toString(), QString("imported"));
+        QVERIFY(backend.notice().value("copied").toBool());
+        // Its hit points arrive from the sheet.
+        QTRY_COMPARE(table.character("wren-ashby").value("hp").toObject().value("max").toInt(), 48);
+        QVERIFY(table.calls().contains("stats " + table.dir.filePath("Wren Ashby.pdf")));
+        // The original is read, never written.
+        QFile file(original);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QCOMPARE(file.readAll(), QByteArray("%PDF original"));
+        QVERIFY(!QFileInfo::exists(original + ".bak"));
+
+        // The same sheet again: its own copy and id.
+        backend.importPdf(original);
+        QTRY_VERIFY(!table.character("wren-ashby-2").isEmpty());
+        QCOMPARE(table.character("wren-ashby-2").value("pdf").toString(), QString("Wren Ashby 2.pdf"));
+        // Not a PDF: refused before anything is read or copied.
+        const QString text = downloads.filePath("notes.txt");
+        QVERIFY(write(text, "hello"));
+        backend.importPdf(text);
+        QCOMPARE(backend.error(), QString("unreadable"));
+        QTRY_VERIFY(backend.loading().isEmpty());
+    }
     void builderLooksUpTheWiki() {
         Table table;
         Backend backend(table.store(), table.helper());
@@ -1274,6 +1375,42 @@ private slots:
         QVERIFY2(w.warnings.isEmpty(), qPrintable(w.warnings.join('\n')));
     }
 
+    void windowKeepsTheTableFromTheKeyboard() {
+        Window w;
+        FakePicker picker;
+        w.backend.setFilePicker(&picker);
+        QVERIFY(w.window && QTest::qWaitForWindowExposed(w.window));
+        w.window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(w.window));
+        w.backend.selectId("hollis");
+
+        // H, then damage and Enter.
+        QTest::keyClick(w.window, Qt::Key_H);
+        w.type("7");
+        QTest::keyClick(w.window, Qt::Key_Return);
+        QCOMPARE(w.table.character("hollis").value("hp").toObject().value("current").toInt(), 23);
+        // Text that isn't a change stays, and nothing is saved.
+        QTest::keyClick(w.window, Qt::Key_H);
+        w.type("ow");
+        QTest::keyClick(w.window, Qt::Key_Return);
+        QCOMPARE(item(w.window->contentItem(), "hpField")->property("text").toString(), QString("ow"));
+        QTest::keyClick(w.window, Qt::Key_Escape);
+        // L, a long rest, once out of the field.
+        QTest::keyClick(w.window, Qt::Key_L);
+        QCOMPARE(w.table.character("hollis").value("hp").toObject().value("current").toInt(), 36);
+
+        // X: a milestone level.
+        QTest::keyClick(w.window, Qt::Key_X);
+        w.type("4");
+        QTest::keyClick(w.window, Qt::Key_Return);
+        QCOMPARE(w.table.character("hollis").value("level").toInt(), 4);
+
+        // I asks the desktop for a sheet.
+        QTest::keyClick(w.window, Qt::Key_I);
+        QCOMPARE(picker.asked, 1);
+        QTRY_VERIFY(w.backend.loading().isEmpty());
+        QVERIFY2(w.warnings.isEmpty(), qPrintable(w.warnings.join('\n')));
+    }
     void windowBuildsACharacterFromTheKeyboard() {
         Window w;
         QVERIFY(w.window && QTest::qWaitForWindowExposed(w.window));

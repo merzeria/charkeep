@@ -3,6 +3,8 @@
 #include <QFileSystemWatcher>
 #include <QJsonObject>
 #include <QObject>
+
+#include "filepicker.h"
 #include <QStringList>
 #include <QTimer>
 #include <QVariant>
@@ -142,6 +144,25 @@ public:
     // be saved.
     Q_INVOKABLE QString addCharacter(const QVariantMap &character);
 
+    // At the table, as the bar plugin does it: XP ("300" adds, "-50" takes
+    // away, "=6500" sets) or, for milestone levelling, a level ("4", "+1");
+    // hit points ("7" is damage, "+5" heals, "t5" temporary, "=30" sets,
+    // "max 40"); a long rest. Each is saved at once and written to the
+    // sheet, hit points a moment after the last change. False when the text
+    // isn't one of those.
+    Q_INVOKABLE bool giveXp(const QString &text);
+    Q_INVOKABLE bool changeHp(const QString &text);
+    Q_INVOKABLE void longRest();
+    // A character from their PDF sheet, picked in the desktop's file chooser.
+    // The sheet is copied into the list's folder and the copy is the one
+    // written to; the original is left as it was.
+    Q_INVOKABLE void addFromPdf();
+    Q_INVOKABLE void importPdf(const QString &path);
+    void setFilePicker(FilePicker *picker);
+    static QVariantMap applyXpInput(const QString &text, int current);
+    static QVariantMap applyLevelInput(const QString &text, int current);
+    static QVariantMap applyHpInput(const QString &text, const QVariantMap &hp);
+
 signals:
     void charactersChanged();
     void currentChanged();
@@ -174,6 +195,12 @@ private:
     bool editEquipment(const std::function<bool(QJsonObject &equipment, QJsonObject &character)> &change);
     void setNotice(const QVariantMap &notice);
     void storeStats(const QString &id, const QJsonObject &stats);
+    // Saves a new character under a fresh id made from its name; "" when
+    // the list couldn't take it.
+    QString insertCharacter(QJsonObject character);
+    // XP, level and hit points onto characters' sheets, one write at a time.
+    void queueSheetWrite(const QString &id, bool soon);
+    void flushSheetWrites();
 
     QString m_storePath;
     QStringList m_helper;
@@ -203,4 +230,7 @@ private:
     QString m_error;
     QVariantMap m_notice;
     QString m_sheetFolder;
+    FilePicker *m_picker = nullptr;
+    QTimer m_sheetWrite;
+    QStringList m_sheetWrites;
 };

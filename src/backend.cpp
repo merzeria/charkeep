@@ -75,6 +75,11 @@ Backend::Backend(const QString &storePath, const QStringList &helper, QObject *p
     connect(&m_reload, &QTimer::timeout, this, &Backend::load);
     connect(&m_watcher, &QFileSystemWatcher::fileChanged, &m_reload, qOverload<>(&QTimer::start));
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, &m_reload, qOverload<>(&QTimer::start));
+    // Hit points change several times in a fight; the sheet gets them once
+    // they settle.
+    m_sheetWrite.setSingleShot(true);
+    m_sheetWrite.setInterval(2500);
+    connect(&m_sheetWrite, &QTimer::timeout, this, &Backend::flushSheetWrites);
     load();
 }
 

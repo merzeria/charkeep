@@ -9,6 +9,11 @@ Item {
 
     readonly property var character: backend.character
     readonly property var result: backend.result
+    readonly property var hp: character.hp || ({})
+
+    // The window's H and X.
+    function focusHp() { hpField.forceActiveFocus() }
+    function focusXp() { xpField.forceActiveFocus() }
 
     Flickable {
         anchors.fill: parent
@@ -92,6 +97,7 @@ Item {
                         text: {
                             const n = backend.notice
                             if (n.kind === "created") return qsTr("%1 is ready").arg(n.name || "")
+                            if (n.kind === "imported") return qsTr("%1 is added").arg(n.name || "")
                             if (n.kind === "applied") return qsTr("Equipment written to %1").arg(win.fileName(n.path))
                             if (n.kind === "sheet") return qsTr("A printable sheet is ready")
                             return ""
@@ -105,6 +111,8 @@ Item {
                         text: {
                             const n = backend.notice
                             if (n.kind === "created") return qsTr("Press E for what they carry, or S to make a printable sheet, which becomes their sheet.")
+                            if (n.kind === "imported") return n.copied ? qsTr("Their sheet is copied to %1, and the copy is the one Omasheet writes to. The original is left as it was.").arg(n.path)
+                                                                       : qsTr("Their sheet is %1.").arg(n.path)
                             if (n.kind === "applied") return qsTr("Attacks, Armor Class, gear, coins and attunement. The previous version is kept beside it as %1.").arg(win.fileName(n.path) + ".bak")
                             if (n.kind === "sheet") return (n.linked ? qsTr("Saved as %1, and it's now this character's sheet: level-ups and equipment are written to it.")
                                                                   : qsTr("Saved as %1. The character's own sheet stays as it was.")).arg(n.path)
@@ -163,9 +171,39 @@ Item {
                                 ? qsTr("Ready for level %1: hit points, any new choices, and every number that changes, step by step, written to the sheet at the end.").arg(backend.targetLevel)
                                 : overview.character.milestone
                                   ? qsTr("Milestone levelling: level up when your table does.")
-                                  : qsTr("%1 more XP to reach level %2. Add XP in the Omasheet panel in the bar.")
+                                  : qsTr("%1 XP, %2 more to reach level %3.")
+                                    .arg((overview.character.xp || 0).toLocaleString(Qt.locale(translator.language), "f", 0))
                                     .arg(backend.xpNeeded.toLocaleString(Qt.locale(translator.language), "f", 0))
                                     .arg((overview.character.sheetLevel || 1) + 1)
+                    }
+                    // XP, or for milestone levelling the level, as the table
+                    // hands it out.
+                    TextField {
+                        id: xpField
+                        objectName: "xpField"
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: 420
+                        property bool bad: false
+                        placeholderText: overview.character.milestone ? qsTr("Set the level  (X)") : qsTr("Give XP  (X)")
+                        Material.roundedScale: theme.radius
+                        Material.accent: bad ? theme.colors.red : theme.accent
+                        onTextEdited: bad = false
+                        onAccepted: {
+                            if (backend.giveXp(text)) {
+                                text = ""
+                                listPane.forceActiveFocus()
+                            } else {
+                                bad = true
+                            }
+                        }
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        color: xpField.bad ? theme.colors.red : win.subtle
+                        font.pixelSize: 12
+                        text: overview.character.milestone ? qsTr("4 sets the level, +1 raises it by one.")
+                                                           : qsTr("300 adds XP, -50 takes it away, =6500 sets it.")
                     }
                     Button {
                         id: levelButton
@@ -184,6 +222,105 @@ Item {
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
                         }
+                    }
+                }
+            }
+
+            // Hit points, as they go at the table.
+            Rectangle {
+                objectName: "hpCard"
+                Layout.fillWidth: true
+                implicitHeight: hpColumn.implicitHeight + 48
+                radius: theme.radius
+                color: win.surface
+
+                ColumnLayout {
+                    id: hpColumn
+                    anchors.fill: parent
+                    anchors.margins: 24
+                    spacing: 10
+
+                    RowLayout {
+                        spacing: 10
+                        Label {
+                            text: qsTr("Hit points")
+                            font.bold: true
+                            color: win.subtle
+                            Layout.alignment: Qt.AlignBaseline
+                        }
+                        Label {
+                            objectName: "hpNow"
+                            visible: (overview.hp.max || 0) > 0
+                            text: qsTr("%1 / %2").arg(overview.hp.current || 0).arg(overview.hp.max || 0)
+                            font.pixelSize: 24
+                            font.bold: true
+                            Layout.alignment: Qt.AlignBaseline
+                        }
+                        Label {
+                            visible: (overview.hp.temp || 0) > 0
+                            text: qsTr("+%1 temporary").arg(overview.hp.temp || 0)
+                            color: theme.accent
+                            font.bold: true
+                            Layout.alignment: Qt.AlignBaseline
+                        }
+                    }
+                    Rectangle {
+                        Layout.fillWidth: true
+                        visible: (overview.hp.max || 0) > 0
+                        implicitHeight: 6
+                        radius: Math.min(3, theme.radius)
+                        color: Qt.alpha(theme.foreground, 0.12)
+                        Rectangle {
+                            width: parent.width * Math.min(1, (overview.hp.current || 0) / Math.max(1, overview.hp.max || 1))
+                            height: parent.height
+                            radius: parent.radius
+                            color: (overview.hp.current || 0) * 4 <= (overview.hp.max || 0) ? theme.colors.red : theme.accent
+                        }
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        visible: (overview.hp.max || 0) <= 0
+                        wrapMode: Text.Wrap
+                        color: win.subtle
+                        text: qsTr("No hit points yet. Type max and the maximum, such as max 12.")
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        TextField {
+                            id: hpField
+                            objectName: "hpField"
+                            Layout.fillWidth: true
+                            Layout.maximumWidth: 420
+                            property bool bad: false
+                            placeholderText: qsTr("Damage or healing  (H)")
+                            Material.roundedScale: theme.radius
+                            Material.accent: bad ? theme.colors.red : theme.accent
+                            onTextEdited: bad = false
+                            onAccepted: {
+                                if (backend.changeHp(text)) {
+                                    text = ""
+                                    listPane.forceActiveFocus()
+                                } else {
+                                    bad = true
+                                }
+                            }
+                        }
+                        Button {
+                            text: qsTr("Long rest  (L)")
+                            flat: true
+                            enabled: (overview.hp.max || 0) > 0
+                            Material.roundedScale: theme.radius
+                            focusPolicy: Qt.NoFocus
+                            onClicked: backend.longRest()
+                        }
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        color: hpField.bad ? theme.colors.red : win.subtle
+                        font.pixelSize: 12
+                        text: qsTr("7 is damage, which temporary hit points take first. +5 heals, t5 gives temporary hit points, =30 sets them, max 40 sets the maximum.")
                     }
                 }
             }
@@ -262,7 +399,7 @@ Item {
                 Label { text: qsTr("Sheet"); color: win.subtle }
                 Label {
                     Layout.fillWidth: true
-                    text: overview.character.pdf || qsTr("None linked. Press S to make a printable one, or link one in the Omasheet panel.")
+                    text: overview.character.pdf || qsTr("None linked. Press S to make a printable one, or I to add the character again from their own PDF.")
                     textFormat: Text.PlainText
                     wrapMode: Text.WrapAnywhere
                 }

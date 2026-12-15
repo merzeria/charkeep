@@ -2,7 +2,7 @@
 
 ![Omasheet showing a fighter's page: a level-up waiting, her Armor Class, initiative, speed and attacks](docs/character.png)
 
-Make D&D 5e characters, keep what they carry, and level them up one step at a time, with everything written to a PDF sheet. Omasheet works on the characters kept by the Omasheet panel in the Omarchy bar, which handles dice, hit points and XP at the table; the app takes what needs choices.
+Make D&D 5e characters, keep what they carry, and level them up one step at a time, with everything written to a PDF sheet. Omasheet shares its characters with the [Omasheet panel](https://github.com/merzeria/omasheet-plugin) in the Omarchy bar, which adds a dice tray; either can keep hit points and XP at the table.
 
 ## A new character
 
@@ -42,6 +42,12 @@ B opens what the rules can't know about a character, for homebrew, a species fro
 
 For a character with a sheet, the sheet's own hit points, saves, skills and speed stay the sheet's; the bonuses count in its attacks and Armor Class.
 
+## At the table
+
+- **Add from PDF** (I) takes a character from their sheet: the official fillable 5e sheet or a D&D Beyond export. The sheet is copied into `Documents/Omasheet`, and the copy is the one Omasheet writes to; the original stays as it was.
+- **Hit points** (H): `7` is damage, which temporary hit points soak first, `+5` heals, `t5` gives temporary hit points, `=30` sets them and `max 40` the maximum. L is a long rest. They're written to the sheet a moment after the last change.
+- **XP** (X): `300` adds, `-50` takes away and `=6500` sets; for milestone levelling, `4` or `+1` sets the level. Once a level is reached, the level-up waits on the character's page.
+
 ## A printable sheet
 
 S makes a fresh copy of the official fillable sheet (downloaded once from Wizards of the Coast and checked) filled with the character: scores, saves and skills ticked, attacks, equipment, features, proficiencies, spells and slots. It goes in `~/Documents/Omasheet/`, never over an existing file, and becomes the sheet of a character who had none. A D&D Beyond export can be copied onto it too, to print on the plain sheet.
@@ -75,6 +81,10 @@ It works with the official fillable 5e sheet and with D&D Beyond's PDF exports. 
 | F | Switch between ability scores and a feat |
 | / | Search the list |
 | N | Make a new character |
+| I | Add a character from their PDF sheet |
+| H | Hit points: `7` damage, `+5` heal, `t5` temporary, `=30` set, `max 40` |
+| X | Give XP (`300`, `-50`, `=6500`), or set a milestone level (`4`, `+1`) |
+| L | Long rest: hit points back to full |
 | E | Equipment, and back |
 | B | Bonuses, feats, proficiencies and traits |
 | Del | Remove the highlighted item |

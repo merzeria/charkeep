@@ -416,7 +416,7 @@
       },
       "id": "brindle-underbough",
       "level": 1,
-      "milestone": true,
+      "milestone": false,
       "name": "Brindle Underbough",
       "pdf": "",
       "rules": "2024",
