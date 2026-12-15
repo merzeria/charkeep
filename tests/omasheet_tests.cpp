@@ -1,0 +1,1330 @@
+#include <QDir>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLocalServer>
+#include <QLocalSocket>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQuickItem>
+#include <QQuickStyle>
+#include <QQuickWindow>
+#include <QRegularExpression>
+#include <QTemporaryDir>
+#include <QtTest>
+
+#include "backend.h"
+#include "builder.h"
+#include "character.h"
+#include "theme.h"
+#include "translator.h"
+
+namespace {
+
+bool write(const QString &path, const QByteArray &contents) {
+    QFile file(path);
+    return file.open(QIODevice::WriteOnly) && file.write(contents) == contents.size();
+}
+
+int lines(const QString &path) {
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) ? file.readAll().count('\n') : 0;
+}
+
+// The window's item with this objectName. What a Repeater, ListView or Loader
+// makes isn't a QObject child of the window, so findChild never finds it; walk
+// the items instead. Popups aren't items: find those with findChild.
+QQuickItem *item(QQuickItem *from, const QString &name) {
+    for (auto *child : from->childItems()) {
+        if (child->objectName() == name)
+            return child;
+        if (auto *found = item(child, name))
+            return found;
+    }
+    return nullptr;
+}
+
+// A hyprctl that answers with response.json beside it and counts its calls.
+QString fakeHyprctl(const QString &directory) {
+    const QString command = directory + "/hyprctl";
+    write(command, "#!/bin/bash\necho >> '" + directory.toUtf8() + "/calls'\ncat '" + directory.toUtf8()
+                       + "/response.json'\n");
+    QFile::setPermissions(command, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+    return command;
+}
+
+QJsonObject readCatalog(const QString &path) {
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()).object() : QJsonObject();
+}
+
+// The placeholders in a text, sorted: %1 to %99, and the count (%n, %Ln).
+QStringList placeholders(const QString &text) {
+    static const QRegularExpression placeholder("%L?(?:[1-9][0-9]?|n)");
+    QStringList found;
+    for (auto it = placeholder.globalMatch(text); it.hasNext();)
+        found << it.next().captured();
+    found.sort();
+    return found;
+}
+
+// Every text the sources hand to qsTr() or tr(), and whether a call passes it
+// a count. It walks the code a token at a time, so a string never hides a
+// comment or the other way round, C++'s adjacent literals join, and QML's
+// single quotes count. A text that isn't a literal can't be in a catalog.
+QMap<QString, bool> translatables(const QString &folder, QStringList *problems) {
+    QMap<QString, bool> found;
+    for (const QFileInfo &info : QDir(folder).entryInfoList({"*.qml", "*.js", "*.cpp", "*.h"}, QDir::Files)) {
+        QFile file(info.filePath());
+        if (!file.open(QIODevice::ReadOnly))
+            continue;
+        const QString code = QString::fromUtf8(file.readAll());
+        qsizetype i = 0;
+        auto literal = [&](QString *text) {
+            const QChar quote = code[i++];
+            for (; i < code.size() && code[i] != quote; ++i) {
+                if (code[i] == '\\' && i + 1 < code.size()) {
+                    const QChar escaped = code[++i];
+                    const int digits = escaped == 'u' ? 4 : escaped == 'x' ? 2 : 0;
+                    bool hex = false;
+                    const ushort unit = code.mid(i + 1, digits).toUShort(&hex, 16);
+                    if (digits && hex) {
+                        *text += QChar(unit);
+                        i += digits;
+                    } else {
+                        *text += escaped == 'n' ? QChar('\n') : escaped == 't' ? QChar('\t') : escaped;
+                    }
+                } else {
+                    *text += code[i];
+                }
+            }
+            ++i;
+        };
+        auto skipSpace = [&] {
+            while (i < code.size() && code[i].isSpace())
+                ++i;
+        };
+        while (i < code.size()) {
+            const QChar c = code[i];
+            if (code.mid(i, 2) == "//") {
+                i = code.indexOf('\n', i);
+                if (i < 0)
+                    break;
+            } else if (code.mid(i, 2) == "/*") {
+                i = code.indexOf("*/", i + 2);
+                if (i < 0)
+                    break;
+                i += 2;
+            } else if (c == '"' || c == '\'') {
+                QString skipped;
+                literal(&skipped);
+            } else if (c.isLetter() || c == '_') {
+                const qsizetype start = i;
+                while (i < code.size() && (code[i].isLetterOrNumber() || code[i] == '_'))
+                    ++i;
+                const QString word = code.mid(start, i - start);
+                skipSpace();
+                if ((word != "qsTr" && word != "tr") || i >= code.size() || code[i] != '(')
+                    continue;
+                ++i;
+                skipSpace();
+                if (i >= code.size() || (code[i] != '"' && code[i] != '\'')) {
+                    *problems << info.fileName() + ": not a literal: " + code.mid(start, 40);
+                    continue;
+                }
+                QString text;
+                do {
+                    literal(&text);
+                    skipSpace();
+                } while (i < code.size() && code[i] == '"');
+                // The arguments after the text, to the call's closing parenthesis.
+                int depth = 0, commas = 0;
+                while (i < code.size()) {
+                    const QChar d = code[i];
+                    if (d == '"' || d == '\'') {
+                        QString skipped;
+                        literal(&skipped);
+                        continue;
+                    }
+                    if (d == '(' || d == '[' || d == '{')
+                        ++depth;
+                    else if ((d == ')' || d == ']' || d == '}') && depth-- == 0)
+                        break;
+                    else if (d == ',' && depth == 0)
+                        ++commas;
+                    ++i;
+                }
+                found[text] = found.value(text) || commas >= 2;
+            } else {
+                ++i;
+            }
+        }
+    }
+    return found;
+}
+
+// A sheet.py stand-in: it logs each call's arguments and answers from the
+// JSON files beside it, plan.json for the plan.
+QString fakeHelper(const QString &directory) {
+    const QString script = directory + "/sheet.sh";
+    const QByteArray d = directory.toUtf8();
+    write(script, "#!/bin/bash\n"
+                  "printf '%s\\n' \"$*\" >> '" + d + "/calls'\n"
+                  "case \"$1\" in\n"
+                  "  plan) cat '" + d + "/plan.json' ;;\n"
+                  "  feats) echo '{\"ok\": true, \"feats\": [{\"name\": \"Tough\", \"category\": \"General Feats\", \"url\": \"https://dnd2024.wikidot.com/feat:tough\"}, {\"name\": \"Alert\", \"category\": \"Origin Feats\"}]}' ;;\n"
+                  "  subclasses) echo '{\"ok\": true, \"subclasses\": [{\"name\": \"Champion\", \"url\": \"https://dnd2024.wikidot.com/fighter:champion\", \"rules\": \"2024\"}, {\"name\": \"Gunslinger\", \"url\": \"https://dnd5e.wikidot.com/fighter:gunslinger\", \"rules\": \"2014\"}]}' ;;\n"
+                  "  features) echo '{\"ok\": true, \"subclass\": {\"name\": \"Gunslinger\", \"url\": \"https://dnd5e.wikidot.com/fighter:gunslinger\", \"homebrew\": true, \"features\": [{\"level\": 3, \"name\": \"Gunsmith\"}, {\"level\": 7, \"name\": \"Quickdraw\"}]}}' ;;\n"
+                  "  spells) echo '{\"ok\": true, \"spells\": [{\"name\": \"Shield\", \"level\": 1}, {\"name\": \"Fireball\", \"level\": 3}]}' ;;\n"
+                  "  levelup) echo '{\"ok\": true, \"written\": {\"MaxHP\": \"46\", \"DEX\": \"20\"}, \"notes\": [\"ac\"]}' ;;\n"
+                  "  stats) echo '{\"ok\": true, \"stats\": {\"maxHp\": 48, \"abilities\": {\"dex\": {\"score\": 20, \"mod\": 5}}}}' ;;\n"
+                  "  species) if [ \"$2\" = Nothing ]; then echo '{\"ok\": false, \"error\": \"no-such-page\"}'; else echo '{\"ok\": true, \"species\": {\"name\": \"Giff\", \"traits\": [\"Astral Spark\", \"Firearms Mastery\", \"Hippo Build\"], \"skills\": [], \"weapons\": [\"firearms\"], \"armor\": [], \"flexible\": true, \"size\": \"Medium\", \"speed\": 30, \"speeds\": [\"swimming 30\"], \"carryLarger\": true, \"url\": \"https://dnd-5e.fandom.com/wiki/Giff_(Race)\"}}'; fi ;;\n"
+                  "  background) echo '{\"ok\": true, \"background\": {\"name\": \"Haunted One\", \"skills\": [], \"tool\": \"\", \"languages\": \"Two exotic\", \"kit\": [\"Trinket\", \"Common clothes\"], \"kitGold\": 1, \"url\": \"https://dnd-5e.fandom.com/wiki/Haunted_One\"}}' ;;\n"
+                  "  items) echo '{\"ok\": true, \"items\": [{\"name\": \"Cloak of Displacement\", \"attunement\": true}, {\"name\": \"Cloak of Protection\", \"attunement\": true}]}' ;;\n"
+                  "  item) echo '{\"ok\": true, \"item\": {\"name\": \"Bracers of the Table\", \"attunement\": true, \"effect\": {\"ac\": 9, \"score\": {\"str\": 19}}, \"url\": \"https://dnd-5e.fandom.com/wiki/Bracers_of_the_Table\", \"rarity\": \"Rare\"}}' ;;\n"
+                  "  apply) echo '{\"ok\": true, \"written\": {\"AC\": \"19\"}, \"notes\": [], \"stats\": {\"ac\": 19, \"maxHp\": 36}}' ;;\n"
+                  "  fill) echo '{\"ok\": true, \"path\": \"'\"$2\"'\", \"notes\": [], \"stats\": {\"ac\": 12, \"maxHp\": 8}}' ;;\n"
+                  "esac\n");
+    QFile::setPermissions(script, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+    return script;
+}
+
+// A fighter at level 3 going to 4: an ASI, and a subclass the app doesn't
+// know yet.
+const QByteArray kFighterPlan = R"({"ok": true, "plan": {"rules": "2024", "className": "Fighter", "from": 3, "to": 4,
+    "hitDie": 10, "conMod": 2, "conKnown": true, "hpExtraPerLevel": 2, "hpExtraFrom": ["Tough"], "hpAverage": 10,
+    "hpRoll": "1d10+4", "profFrom": 2, "profTo": 2, "subclassLevel": 3, "spellList": "", "spellMax": 0,
+    "abilities": {"str": 12, "dex": 18, "con": 15, "int": 11, "wis": 16, "cha": 19},
+    "levels": [{"level": 4, "features": ["Ability Score Improvement"], "changes": []}],
+    "slots": null, "reminders": [{"kind": "asi", "level": 4}], "url": "https://dnd2024.wikidot.com/fighter:main"}})";
+
+const QByteArray kStore = R"({"version": 1, "characters": [
+    {"id": "hollis", "name": "Hollis", "className": "Fighter", "xp": 0, "milestone": true, "level": 3,
+     "rules": "2024", "sheetLevel": 3, "pdf": "/sheets/hollis.pdf", "hp": {"max": 36, "current": 30, "temp": 0},
+     "custom": "keep"},
+    {"id": "mira", "name": "Mira", "className": "Wizard", "xp": 1000, "milestone": false, "sheetLevel": 2, "pdf": ""},
+    {"id": "tove", "name": "Tove", "className": "Rogue", "xp": 1000, "milestone": false, "sheetLevel": 3, "pdf": ""},
+    {"id": "BAD ID", "name": "Skipped"}]})";
+
+struct Table {
+    QTemporaryDir dir;
+    QString store() const { return dir.filePath("characters.json"); }
+    QStringList helper() const { return {"/bin/bash", dir.filePath("sheet.sh")}; }
+    QString calls() const {
+        QFile file(dir.filePath("calls"));
+        return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString();
+    }
+    QJsonObject character(const QString &id) const {
+        QFile file(store());
+        if (!file.open(QIODevice::ReadOnly))
+            return {};
+        for (const auto &c : QJsonDocument::fromJson(file.readAll()).object().value("characters").toArray())
+            if (c.toObject().value("id").toString() == id)
+                return c.toObject();
+        return {};
+    }
+    Table() {
+        write(store(), kStore);
+        write(dir.filePath("plan.json"), kFighterPlan);
+        fakeHelper(dir.path());
+    }
+};
+
+// The window, loaded as the app loads it, with a temp language file so a
+// desktop in Danish doesn't change the strings.
+struct Window {
+    QTemporaryDir dir;
+    Translator translator{dir.path() + "/language"};
+    Theme theme{dir.path()};
+    Table table;
+    Backend backend{table.store(), table.helper()};
+    Builder builder{&backend};
+    QQmlApplicationEngine engine;
+    QStringList warnings;
+    QQuickWindow *window = nullptr;
+    Window() {
+        QCoreApplication::installTranslator(&translator);
+        QObject::connect(&engine, &QQmlEngine::warnings, [this](const QList<QQmlError> &errors) {
+            for (const auto &error : errors)
+                warnings << error.toString();
+        });
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("builder", &builder);
+        engine.load(QUrl("qrc:/Main.qml"));
+        window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0));
+    }
+    ~Window() { QCoreApplication::removeTranslator(&translator); }
+    void type(const QString &text) {
+        for (const QChar c : text)
+            QTest::keyClick(window, c.toLatin1());
+    }
+};
+
+} // namespace
+
+class OmasheetTests : public QObject {
+    Q_OBJECT
+
+private slots:
+    void initTestCase() { QQuickStyle::setStyle("Material"); }
+
+    void readsTheCharactersAndWhatIsDue() {
+        Table table;
+        Backend backend(table.store(), table.helper());
+        QCOMPARE(backend.characters().size(), 3);
+        QCOMPARE(backend.character().value("name").toString(), QString("Hollis"));
+        // A milestone character levels when the table says so.
+        QCOMPARE(backend.targetLevel(), 4);
+        backend.selectId("mira");
+        QVERIFY(backend.character().value("due").toBool());
+        QCOMPARE(backend.targetLevel(), 3);
+        // 1000 XP is level 3, which Tove's sheet already shows.
+        backend.selectId("tove");
+        QCOMPARE(backend.targetLevel(), 0);
+        QCOMPARE(backend.xpNeeded(), 1700);
+    }
+
+    void followsTheStoreWhenThePluginWrites() {
+        Table table;
+        Backend backend(table.store(), table.helper());
+        QByteArray changed = kStore;
+        changed.replace("\"Hollis\"", "\"Hollis the Bold\"");
+        QVERIFY(write(table.store() + ".new", changed));
+        QVERIFY(QFile::remove(table.store()));
+        QVERIFY(QFile::rename(table.store() + ".new", table.store()));
+        QTRY_COMPARE(backend.character().value("name").toString(), QString("Hollis the Bold"));
+    }
+
+    void stepsFollowThePlan() {
+        Table table;
+        Backend backend(table.store(), table.helper());
+        backend.startLevelUp();
+        QVERIFY(backend.leveling());
+        QTRY_COMPARE(backend.steps(), QStringList({"hp", "asi", "subclass", "review"}));
+        QTRY_COMPARE(backend.feats().size(), 2);
+        QTRY_COMPARE(backend.subclasses().size(), 2);
+        QVERIFY(table.calls().contains("plan /sheets/hollis.pdf --class Fighter --rules 2024 --from 3 --to 4"));
+        QVERIFY(!backend.canGoOn());
+        backend.cancelLevelUp();
+        QVERIFY(!backend.leveling());
+    }
+
+    void aRollStands() {
+        Table table;
+        Backend backend(table.store(), table.helper());
+        backend.startLevelUp();
+        QTRY_VERIFY(!backend.steps().isEmpty());
+        backend.chooseHp("roll");
+        const QVariantMap hp = backend.choices().value("hp").toMap();
+        QCOMPARE(hp.value("how").toString(), QString("roll"));
+        QVERIFY(hp.value("face").toInt() >= 1 && hp.value("face").toInt() <= 10);
+        QCOMPARE(hp.value("gain").toInt(), hp.value("face").toInt() + 4);
+        backend.chooseHp("average");
+        QCOMPARE(backend.choices().value("hp").toMap(), hp);
+        QVERIFY(backend.canGoOn());
+    }
+
+    void abilityPointsStayInBudget() {
+        Table table;
+        Backend backend(table.store(), table.helper());
+        backend.startLevelUp();
+        QTRY_VERIFY(!backend.steps().isEmpty());
+        backend.chooseHp("average");
+        backend.next();
+        QCOMPARE(backend.stepName(), QString("asi"));
+        // Charisma 19 takes one point, not two.
+        backend.changeAbility("cha", 1);
+        backend.changeAbility("cha", 1);
+        QCOMPARE(backend.choices().value("asi").toMap().value("cha").toInt(), 1);
+        QVERIFY(!backend.canGoOn());
+        backend.changeAbility("dex", 1);
+        QCOMPARE(backend.pointsLeft(), 0);
+        backend.changeAbility("str", 1);
+        QVERIFY(!backend.choices().value("asi").toMap().contains("str"));
+        QVERIFY(backend.canGoOn());
+        // A feat brings at most one point, and needs a name.
+        backend.setAsiMode("feat");
+        QCOMPARE(backend.pointsLeft(), 1);
+        QVERIFY(!backend.canGoOn());
+        backend.chooseFeat({{"name", "Tough"}});
+        QVERIFY(backend.canGoOn());
+    }
+
+    void writesTheChoicesAndKeepsTheStore() {
+        Table table;
+        Backend backend(table.store(), table.helper());
+        backend.startLevelUp();
+        QTRY_VERIFY(!backend.steps().isEmpty());
+        backend.chooseHp("average");
+        backend.next();
+        backend.changeAbility("dex", 1);
+        backend.changeAbility("dex", 1);
+        backend.next();
+        QCOMPARE(backend.stepName(), QString("subclass"));
+        backend.chooseSubclass("Gunslinger");
+        QTRY_VERIFY(backend.canGoOn());
+        // Picked late, so its level-3 features are already on the sheet.
+        QCOMPARE(backend.choices().value("subclass").toMap().value("new").toBool(), false);
+        backend.next();
+        QCOMPARE(backend.stepName(), QString("review"));
+        backend.next();
+        QTRY_VERIFY(backend.result().value("ok").toBool());
+        QVERIFY(!backend.leveling());
+
+        const QString call = table.calls().split('\n').filter("levelup").value(0);
+        QVERIFY2(call.contains("--hp-gain 10 --milestone --hp-current 40 --hp-temp 0"), qPrintable(call));
+        QVERIFY2(call.contains("\"asi\":{\"dex\":2}"), qPrintable(call));
+        QVERIFY2(call.contains("\"name\":\"Gunslinger\""), qPrintable(call));
+        QCOMPARE(backend.result().value("notes").toList(), QVariantList({"ac"}));
+
+        // The stats read back from the sheet set the maximum: 36 + 10, then 48.
+        QTRY_COMPARE(table.character("hollis").value("hp").toObject().value("max").toInt(), 48);
+        const QJsonObject hollis = table.character("hollis");
+        QCOMPARE(hollis.value("sheetLevel").toInt(), 4);
+        QCOMPARE(hollis.value("level").toInt(), 4);
+        QCOMPARE(hollis.value("hp").toObject().value("current").toInt(), 42);
+        QCOMPARE(hollis.value("subclass").toObject().value("name").toString(), QString("Gunslinger"));
+        QCOMPARE(hollis.value("custom").toString(), QString("keep"));
+        QCOMPARE(table.character("mira").value("name").toString(), QString("Mira"));
+    }
+
+    void withoutASheetOnlyTheListChanges() {
+        Table table;
+        QVERIFY(write(table.dir.filePath("plan.json"), QByteArray(kFighterPlan).replace("\"to\": 4", "\"to\": 3")
+                                                                     .replace("\"from\": 3", "\"from\": 2")
+                                                                     .replace("\"reminders\": [{\"kind\": \"asi\", \"level\": 4}]", "\"reminders\": []")
+                                                                     .replace("\"subclassLevel\": 3", "\"subclassLevel\": 0")));
+        Backend backend(table.store(), table.helper());
+        backend.selectId("mira");
+        backend.startLevelUp();
+        QTRY_COMPARE(backend.steps(), QStringList({"hp", "review"}));
+        backend.chooseHp("average");
+        backend.next();
+        backend.next();
+        QTRY_VERIFY(backend.result().value("ok").toBool());
+        QVERIFY(!table.calls().contains("levelup"));
+        QCOMPARE(backend.result().value("notes").toList(), QVariantList({"no-sheet"}));
+        QCOMPARE(table.character("mira").value("sheetLevel").toInt(), 3);
+    }
+
+    void armorClassAndAttacksFollowTheGear() {
+        // A 2024 fighter in chain mail with a shield and the Defense style,
+        // a +1 longsword, and a pistol.
+        QJsonObject c{{"className", "Fighter"}, {"rules", "2024"}, {"level", 3}, {"sheetLevel", 3},
+                      {"build", QJsonObject{{"abilities", QJsonObject{{"str", 16}, {"dex", 14}, {"con", 14},
+                                                                      {"int", 8}, {"wis", 12}, {"cha", 10}}},
+                                            {"styles", QJsonArray{"Defense"}}}},
+                      {"equipment", QJsonObject{
+                           {"armor", QJsonObject{{"name", "Chain Mail"}, {"magic", 0}}},
+                           {"shield", QJsonObject{{"magic", 0}}},
+                           {"weapons", QJsonArray{QJsonObject{{"name", "Longsword"}, {"magic", 1}},
+                                                  QJsonObject{{"name", "Pistol"}}}},
+                           {"coins", QJsonObject{{"gp", 100}}}}}};
+        QJsonObject d = Character::derive(c);
+        QCOMPARE(d.value("ac").toInt(), 16 + 2 + 1);
+        const QJsonArray attacks = d.value("attacks").toArray();
+        QCOMPARE(attacks.size(), 3);
+        QCOMPARE(attacks[0].toObject().value("name").toString(), QString("Longsword +1"));
+        QCOMPARE(attacks[0].toObject().value("bonus").toString(), QString("+6"));
+        QCOMPARE(attacks[0].toObject().value("damage").toString(), QString("1d8+4 slashing"));
+        QVERIFY(attacks[0].toObject().value("notes").toString().contains("Mastery: Sap"));
+        QCOMPARE(attacks[1].toObject().value("bonus").toString(), QString("+4"));
+        QCOMPARE(attacks[1].toObject().value("damage").toString(), QString("1d10+2 piercing"));
+        QCOMPARE(attacks[2].toObject().value("name").toString(), QString("Unarmed Strike"));
+        QCOMPARE(attacks[2].toObject().value("damage").toString(), QString("4 bludgeoning"));
+        // 55 + 6 + 3 + 3 pounds, and 100 coins weigh 2.
+        QCOMPARE(d.value("weightCarried").toDouble(), 69.0);
+        QCOMPARE(d.value("capacity").toInt(), 240);
+        QVERIFY(d.value("warnings").toArray().contains("stealth-disadvantage"));
+        QVERIFY(d.value("warnings").toArray().contains("armor-strength:13") == false);
+
+        // Too weak for plate; Archery for a bow; a wizard has no martial training.
+        c["equipment"] = QJsonObject{{"armor", QJsonObject{{"name", "Plate Armor"}}},
+                                     {"weapons", QJsonArray{QJsonObject{{"name", "Longbow"}}}}};
+        c["build"] = QJsonObject{{"abilities", QJsonObject{{"str", 13}, {"dex", 16}}}, {"styles", QJsonArray{"Archery"}}};
+        d = Character::derive(c);
+        QCOMPARE(d.value("ac").toInt(), 18);
+        QVERIFY(d.value("warnings").toArray().contains("armor-strength:15"));
+        QCOMPARE(d.value("attacks").toArray()[0].toObject().value("bonus").toString(), QString("+7"));
+        c["className"] = "Wizard";
+        d = Character::derive(c);
+        QCOMPARE(d.value("attacks").toArray()[0].toObject().value("bonus").toString(), QString("+5"));
+        QVERIFY(!d.value("attacks").toArray()[0].toObject().value("proficient").toBool());
+        QVERIFY(d.value("warnings").toArray().contains("armor-untrained"));
+    }
+
+    void unarmoredDefenseAndMagicItems() {
+        QJsonObject barbarian{{"className", "Barbarian"}, {"level", 1},
+                              {"build", QJsonObject{{"abilities", QJsonObject{{"dex", 14}, {"con", 16}, {"wis", 14}}}}}};
+        QCOMPARE(Character::derive(barbarian).value("ac").toInt(), 15);
+        barbarian["equipment"] = QJsonObject{{"shield", QJsonObject{{"magic", 1}}}};
+        QCOMPARE(Character::derive(barbarian).value("ac").toInt(), 18);
+        QJsonObject monk = barbarian;
+        monk["className"] = "Monk";
+        QCOMPARE(Character::derive(monk).value("ac").toInt(), 10 + 2 + 3);  // the shield ends Unarmored Defense
+
+        // A cloak counts once attuned; an amulet sets Constitution to 19.
+        QJsonObject c{{"className", "Rogue"}, {"level", 5},
+                      {"stats", QJsonObject{{"abilities", QJsonObject{{"dex", QJsonObject{{"score", 18}}},
+                                                                      {"con", QJsonObject{{"score", 12}}}}}}},
+                      {"equipment", QJsonObject{{"magic", QJsonArray{
+                                                     QJsonObject{{"name", "Cloak of Protection"}, {"attuned", false}},
+                                                     QJsonObject{{"name", "Amulet of Health"}, {"attuned", true}}}}}}};
+        QJsonObject d = Character::derive(c);
+        QCOMPARE(d.value("ac").toInt(), 14);
+        QCOMPARE(d.value("abilities").toObject().value("con").toObject().value("score").toInt(), 19);
+        QCOMPARE(d.value("attuned").toArray().size(), 1);
+        QJsonArray magic = c.value("equipment").toObject().value("magic").toArray();
+        magic[0] = QJsonObject{{"name", "Cloak of Protection"}, {"attuned", true}};
+        c["equipment"] = QJsonObject{{"magic", magic}};
+        d = Character::derive(c);
+        QCOMPARE(d.value("ac").toInt(), 15);
+        // Dexterity's save: +4, proficient as a rogue (+3), and the cloak's +1.
+        QCOMPARE(d.value("saves").toObject().value("dex").toObject().value("value").toInt(), 8);
+    }
+
+    void equipmentIsSavedAndKeepsTheRest() {
+        Table table;
+        Backend backend(table.store(), table.helper());
+        backend.selectId("tove");
+        backend.addEquipment({{"kind", "weapon"}, {"name", "Rapier"}});
+        backend.addEquipment({{"kind", "weapon"}, {"name", "Lightsaber"}});  // not a weapon in the rules
+        backend.addEquipment({{"kind", "armor"}, {"name", "Studded Leather Armor"}});
+        backend.addEquipment({{"kind", "gear"}, {"name", "Rope, hempen (50 feet)"}});
+        backend.addEquipment({{"kind", "gear"}, {"name", "Rope, hempen (50 feet)"}, {"qty", 2}});
+        backend.addEquipment({{"kind", "gear"}, {"name", "Lucky <b>coin</b>"}, {"weight", 0}});
+        backend.addEquipment({{"kind", "weapon"}, {"name", "Pepperbox"},
+                              {"custom", QVariantMap{{"damage", "1d10"}, {"type", "piercing"}, {"ranged", true},
+                                                     {"properties", QVariantList{"firearm", "loading"}}}}});
+        for (const char *item : {"Cloak of Protection", "Ring of Protection", "Bracers of Defense", "Amulet of Health"})
+            backend.addEquipment({{"kind", "magic"}, {"name", item}});
+        for (int i = 0; i < 4; ++i)
+            backend.changeEquipment("magic", i, "attune");
+        QCOMPARE(backend.error(), QString("attunement-full"));
+        backend.changeEquipment("weapon", 0, "magic", 2);
+        backend.setCoin("gp", 75);
+
+        const QJsonObject tove = table.character("tove");
+        const QJsonObject e = tove.value("equipment").toObject();
+        QCOMPARE(e.value("weapons").toArray().size(), 2);
+        QCOMPARE(e.value("weapons").toArray()[0].toObject().value("magic").toInt(), 2);
+        QCOMPARE(e.value("armor").toObject().value("name").toString(), QString("Studded Leather Armor"));
+        QCOMPARE(e.value("items").toArray()[0].toObject().value("qty").toInt(), 3);
+        QCOMPARE(e.value("items").toArray()[1].toObject().value("name").toString(), QString("Lucky <b>coin</b>"));
+        int attuned = 0;
+        for (const QJsonValue &v : e.value("magic").toArray())
+            attuned += v.toObject().value("attuned").toBool();
+        QCOMPARE(attuned, 3);
+        QCOMPARE(e.value("coins").toObject().value("gp").toInt(), 75);
+        // Without a sheet, the plugin's numbers come from here: the rapier
+        // with Dexterity, which a 2014 rogue is trained with.
+        QCOMPARE(tove.value("stats").toObject().value("weapons").toArray()[0].toObject().value("name").toString(),
+                 QString("Rapier +2"));
+        QCOMPARE(backend.derived().value("attacks").toList().size(), 3);
+
+        backend.changeEquipment("item", 0, "qty", -3);
+        QCOMPARE(table.character("tove").value("equipment").toObject().value("items").toArray().size(), 1);
+        backend.changeEquipment("weapon", 1, "proficient");
+        QVERIFY(table.character("tove").value("equipment").toObject().value("weapons").toArray()[1].toObject().contains("proficient"));
+        backend.changeEquipment("weapon", 1, "proficient");
+        QVERIFY(!table.character("tove").value("equipment").toObject().value("weapons").toArray()[1].toObject().contains("proficient"));
+        QCOMPARE(table.character("hollis").value("custom").toString(), QString("keep"));
+    }
+
+    void equipmentGoesOntoTheSheet() {
+        Table table;
+        Backend backend(table.store(), table.helper());
+        backend.selectId("hollis");
+        backend.addEquipment({{"kind", "weapon"}, {"name", "Pistol"}});
+        // Hollis has a sheet, so the plugin's numbers wait for it.
+        QVERIFY(!table.character("hollis").contains("stats"));
+        // The sheet isn't on this machine.
+        backend.writeEquipment();
+        QCOMPARE(backend.error(), QString("not-found"));
+        backend.clearError();
+
+        const QString pdf = table.dir.filePath("hollis.pdf");
+        QVERIFY(write(pdf, "%PDF"));
+        QByteArray store = QByteArray(kStore).replace("/sheets/hollis.pdf", pdf.toUtf8());
+        QVERIFY(write(table.store(), store));
+        backend.addEquipment({{"kind", "weapon"}, {"name", "Pistol"}});
+        backend.writeEquipment();
+        QTRY_COMPARE(backend.notice().value("kind").toString(), QString("applied"));
+        QVERIFY(table.calls().contains("apply " + pdf + " --values {"));
+        QVERIFY(table.calls().contains("\"name\":\"Pistol\""));
+        QCOMPARE(table.character("hollis").value("stats").toObject().value("ac").toInt(), 19);
+    }
+
+    void aFreshSheetBecomesTheSheetOfACharacterWithout() {
+        Table table;
+        Backend backend(table.store(), table.helper());
+        backend.setSheetFolder(table.dir.filePath("Sheets"));
+        backend.selectId("mira");
+        QVERIFY(write(table.dir.filePath("Sheets/Mira.pdf"), "") || QDir().mkpath(table.dir.filePath("Sheets")));
+        QVERIFY(write(table.dir.filePath("Sheets/Mira.pdf"), "taken"));
+        backend.makeSheet();
+        QTRY_COMPARE(backend.notice().value("kind").toString(), QString("sheet"));
+        const QString made = table.dir.filePath("Sheets/Mira 2.pdf");
+        QCOMPARE(backend.notice().value("path").toString(), made);
+        QVERIFY(backend.notice().value("linked").toBool());
+        QCOMPARE(table.character("mira").value("pdf").toString(), made);
+        QVERIFY(!table.calls().contains("--from"));
+    }
+
+    void guidesLinkToTheClass() {
+        QCOMPARE(Backend::guideFor("Fighter", "2014"), QString("https://rpgbot.net/dnd5/characters/classes/fighter/"));
+        QCOMPARE(Backend::guideFor("Wizard 5", "2024"), QString("https://rpgbot.net/2024-dnd/classes/wizard/"));
+        QCOMPARE(Backend::guideFor("Gunslinger", "2024"), QString());
+    }
+
+    void builderAssignsScoresByTheRules() {
+        Table table;
+        Backend backend(table.store(), table.helper());
+        Builder builder(&backend);
+        builder.start();
+        QVERIFY(!builder.canGoOn());
+        builder.set("name", "Ysolde\nMarr");
+        builder.set("className", "Fighter");
+        QCOMPARE(builder.draft().value("name").toString(), QString("Ysolde Marr"));
+        QVERIFY(builder.canGoOn());
+
+        // The standard array swaps: raising Dexterity's 14 trades with the 15.
+        builder.changeScore("dex", 1);
+        QCOMPARE(builder.scores().value("dex").toMap().value("base").toInt(), 15);
+        QCOMPARE(builder.scores().value("str").toMap().value("base").toInt(), 14);
+        builder.changeScore("str", 1);
+        QCOMPARE(builder.scores().value("str").toMap().value("base").toInt(), 15);
+
+        // Point buy: 27 points, scores 8 to 15.
+        builder.set("method", "pointbuy");
+        QCOMPARE(builder.pointsLeft(), 27);
+        for (int i = 0; i < 9; ++i)
+            builder.changeScore("str", 1);
+        QCOMPARE(builder.scores().value("str").toMap().value("base").toInt(), 15);
+        QCOMPARE(builder.pointsLeft(), 18);
+        for (const char *a : {"dex", "con"})
+            for (int i = 0; i < 7; ++i)
+                builder.changeScore(a, 1);
+        QCOMPARE(builder.pointsLeft(), 0);
+        builder.changeScore("int", 1);
+        QCOMPARE(builder.scores().value("int").toMap().value("base").toInt(), 8);
+
+        // A roll stands.
+        builder.roll();
+        const QVariantList rolled = builder.draft().value("rolled").toList();
+        QCOMPARE(rolled.size(), 6);
+        for (const QVariant &r : rolled)
+            QVERIFY(r.toInt() >= 3 && r.toInt() <= 18);
+        builder.roll();
+        QCOMPARE(builder.draft().value("rolled").toList(), rolled);
+        QTRY_VERIFY(backend.loading().isEmpty());
+    }
+
+    void builderFollowsTheBackgroundAndSpecies() {
+        Table table;
+        Backend backend(table.store(), table.helper());
+        Builder builder(&backend);
+        builder.start();
+        builder.set("name", "Ysolde");
+        builder.set("className", "Fighter");
+        builder.set("species", "Dwarf");
+        builder.set("background", "Soldier");
+        QVERIFY(builder.steps().contains("bonuses"));
+        // 2024: +2 and +1, or +1 three times, among the background's three.
+        builder.changeBonus("int", 1);
+        QVERIFY(builder.bonusRule().value("chosen").toMap().isEmpty());
+        builder.changeBonus("str", 1);
+        builder.changeBonus("str", 1);
+        QVERIFY(!builder.bonusRule().value("valid").toBool());
+        builder.changeBonus("con", 1);
+        QVERIFY(builder.bonusRule().value("valid").toBool());
+        builder.changeBonus("dex", 1);  // a fourth point is one too many
+        QCOMPARE(builder.bonusRule().value("chosen").toMap().value("dex").toInt(), 0);
+        QCOMPARE(builder.scores().value("str").toMap().value("score").toInt(), 17);
+        // A dwarf gets a hit point a level: d10 + CON +2 (13 + 1) + 1.
+        QCOMPARE(builder.hp(), 10 + 2 + 1);
+
+        // Two of the fighter's skills; the soldier's are already known.
+        const QVariantMap rule = builder.skillRule();
+        QCOMPARE(rule.value("fixed").toStringList(), QStringList({"athletics", "intimidation"}));
+        QVERIFY(!rule.value("classList").toStringList().contains("athletics"));
+        builder.toggleSkill("perception");
+        builder.toggleSkill("arcana");  // not a fighter's
+        builder.toggleSkill("survival");
+        builder.toggleSkill("history");  // one too many
+        QCOMPARE(builder.skillRule().value("chosen").toStringList(), QStringList({"perception", "survival"}));
+
+        // 2014: the species brings the bonuses; a half-elf picks two more.
+        builder.set("rules", "2014");
+        builder.set("species", "Half-Elf");
+        QCOMPARE(builder.bonusRule().value("fixed").toMap().value("cha").toInt(), 2);
+        QVERIFY(!builder.bonusRule().value("allowed").toStringList().contains("cha"));
+        builder.set("species", "Dwarf (Hill)");
+        QVERIFY(builder.bonusRule().value("patterns").toList().isEmpty());
+        QCOMPARE(builder.scores().value("con").toMap().value("bonus").toInt(), 2);
+        QTRY_VERIFY(backend.loading().isEmpty());
+    }
+
+    void featsAndHandAddedBonusesCount() {
+        QJsonObject c{{"className", "Fighter"}, {"level", 4}, {"rules", "2014"},
+                      {"build", QJsonObject{{"abilities", QJsonObject{{"str", 16}, {"dex", 16}, {"con", 14}, {"wis", 12}}},
+                                            {"speed", 30}, {"saves", QJsonArray{"str", "con"}},
+                                            {"skills", QJsonArray{"athletics"}}}},
+                      {"feats", QJsonArray{"Mobile", "Observant", "Resilient (Wisdom)", "Medium Armor Master"}},
+                      {"equipment", QJsonObject{{"armor", QJsonObject{{"name", "Half Plate Armor"}, {"magic", 0}}},
+                                                {"weapons", QJsonArray{QJsonObject{{"name", "Longsword"}, {"magic", 0}}}}}}};
+        QJsonObject d = Character::derive(c);
+        QCOMPARE(d.value("speed").toString(), QString("40 ft."));
+        QCOMPARE(d.value("passive").toInt(), 10 + 1 + 5);
+        // Resilient: Wisdom's save is proficient, +1 and +2.
+        QCOMPARE(d.value("saves").toObject().value("wis").toObject().value("value").toInt(), 3);
+        // Medium Armor Master lets Dexterity add +3 in half plate.
+        QCOMPARE(d.value("ac").toInt(), 15 + 3);
+
+        c["extras"] = QJsonObject{
+            {"bonuses", QJsonObject{{"attack", 1}, {"damage", 2}, {"speed", -5}, {"saves", 1}, {"initiative", 2}}},
+            {"profs", QJsonArray{QJsonObject{{"type", "skill"}, {"name", "stealth"}},
+                                 QJsonObject{{"type", "expertise"}, {"name", "athletics"}},
+                                 QJsonObject{{"type", "language"}, {"name", "Giant"}}}},
+            {"traits", QJsonArray{"Giff: Firearms Mastery"}}};
+        d = Character::derive(c);
+        QCOMPARE(d.value("speed").toString(), QString("35 ft."));
+        QCOMPARE(d.value("initiative").toInt(), 3 + 2);
+        QCOMPARE(d.value("saves").toObject().value("str").toObject().value("value").toInt(), 3 + 2 + 1);
+        QCOMPARE(d.value("skills").toObject().value("stealth").toObject().value("value").toInt(), 3 + 2);
+        QCOMPARE(d.value("skills").toObject().value("athletics").toObject().value("value").toInt(), 3 + 4);
+        const QJsonObject sword = d.value("attacks").toArray()[0].toObject();
+        QCOMPARE(sword.value("bonus").toString(), QString("+6"));
+        QCOMPARE(sword.value("damage").toString(), QString("1d8+5 slashing"));
+        QVERIFY(d.value("features").toString().contains("* Giff: Firearms Mastery"));
+        QVERIFY(d.value("proficiencies").toString().contains("Giant"));
+
+        // A sheet's own saves already count what's written on it.
+        QJsonObject sheet{{"className", "Fighter"}, {"level", 3}, {"pdf", "/sheets/x.pdf"},
+                          {"stats", QJsonObject{{"saves", QJsonObject{{"str", QJsonObject{{"prof", 1}}}}},
+                                                {"abilities", QJsonObject{{"str", QJsonObject{{"score", 16}}}}}}},
+                          {"extras", QJsonObject{{"bonuses", QJsonObject{{"saves", 3}, {"attack", 1}}}}}};
+        QCOMPARE(Character::derive(sheet).value("saves").toObject().value("str").toObject().value("value").toInt(), 5);
+
+        // Heavily Armored ends the warning about untrained armor.
+        QJsonObject wizard{{"className", "Wizard"}, {"level", 1},
+                           {"build", QJsonObject{{"abilities", QJsonObject{{"str", 15}}}}},
+                           {"equipment", QJsonObject{{"armor", QJsonObject{{"name", "Chain Mail"}}}}}};
+        QVERIFY(Character::derive(wizard).value("warnings").toArray().contains("armor-untrained"));
+        wizard["feats"] = QJsonArray{"Heavily Armored"};
+        QVERIFY(!Character::derive(wizard).value("warnings").toArray().contains("armor-untrained"));
+        QCOMPARE(Character::hpPerLevelOfFeat("Tough", "2024"), 2);
+    }
+    void extrasAreSavedAndToughCounts() {
+        Table table;
+        Backend backend(table.store(), table.helper());
+        Builder builder(&backend);
+        builder.start();
+        builder.set("name", "Brannoc");
+        builder.set("className", "Fighter");
+        builder.set("rules", "2014");
+        builder.set("species", "custom");
+        builder.set("speciesName", "Giff");
+        builder.set("background", "Soldier");
+        builder.toggleSkill("perception");
+        builder.toggleSkill("survival");
+        const QString id = builder.create();
+        QVERIFY(!id.isEmpty());
+        const int hp = table.character(id).value("hp").toObject().value("max").toInt();
+
+        backend.addExtra({{"kind", "feat"}, {"name", "Tough"}});
+        QCOMPARE(table.character(id).value("hp").toObject().value("max").toInt(), hp + 2);
+        backend.addExtra({{"kind", "trait"}, {"name", "Firearms Mastery"}});
+        backend.addExtra({{"kind", "trait"}, {"name", "Firearms Mastery"}});  // once is enough
+        backend.addExtra({{"kind", "skill"}, {"name", "stealth"}});
+        backend.addExtra({{"kind", "skill"}, {"name", "not-a-skill"}});
+        backend.addExtra({{"kind", "weapon"}, {"name", "firearms"}});
+        backend.changeBonus("speed", 1);
+        backend.changeBonus("hp", 3);
+        QJsonObject c = table.character(id);
+        QCOMPARE(c.value("extras").toObject().value("traits").toArray(), QJsonArray({"Firearms Mastery"}));
+        QCOMPARE(c.value("extras").toObject().value("profs").toArray().size(), 2);
+        QCOMPARE(c.value("extras").toObject().value("bonuses").toObject().value("speed").toInt(), 5);
+        QCOMPARE(c.value("hp").toObject().value("max").toInt(), hp + 5);
+        QCOMPARE(backend.derived().value("speed").toString(), QString("35 ft."));
+
+        backend.removeExtra("feat", 0);
+        QCOMPARE(table.character(id).value("hp").toObject().value("max").toInt(), hp + 3);
+        backend.removeExtra("trait", 0);
+        QVERIFY(table.character(id).value("extras").toObject().value("traits").toArray().isEmpty());
+        backend.changeBonus("speed", -1);
+        QVERIFY(!table.character(id).value("extras").toObject().value("bonuses").toObject().contains("speed"));
+
+        // A sheet's hit points stay the sheet's.
+        backend.selectId("hollis");
+        backend.changeBonus("hp", 3);
+        QCOMPARE(table.character("hollis").value("hp").toObject().value("max").toInt(), 36);
+        QCOMPARE(table.character("hollis").value("custom").toString(), QString("keep"));
+        QTRY_VERIFY(backend.loading().isEmpty());
+    }
+    void builderLooksUpTheWiki() {
+        Table table;
+        Backend backend(table.store(), table.helper());
+        Builder builder(&backend);
+        builder.start();
+        builder.set("name", "Brannoc");
+        builder.set("rules", "2014");
+        builder.set("className", "Fighter");
+        builder.set("species", "custom");
+        builder.set("speciesName", "Nothing");
+        builder.lookup("species");
+        QTRY_COMPARE(builder.lookups().value("species").toString(), QString("missing"));
+        QVERIFY(backend.error().isEmpty());  // said beside the field instead
+
+        builder.set("speciesName", "Giff");
+        QVERIFY(builder.lookups().value("species").toString().isEmpty());
+        builder.lookup("species");
+        QTRY_COMPARE(builder.lookups().value("species").toString(), QString("found"));
+        // The Giff raises any scores: +2 and +1, or +1 to three.
+        QCOMPARE(builder.bonusRule().value("patterns").toList().size(), 2);
+        builder.changeBonus("str", 1);
+        builder.changeBonus("str", 1);
+        builder.changeBonus("con", 1);
+
+        builder.set("background", "custom");
+        builder.set("backgroundName", "Haunted One");
+        builder.lookup("background");
+        QTRY_COMPARE(builder.lookups().value("background").toString(), QString("found"));
+        // It names no skills, so two are the player's to pick.
+        QCOMPARE(builder.skillRule().value("extraCount").toInt(), 2);
+        builder.toggleSkill("athletics");
+        builder.toggleSkill("perception");
+        builder.toggleSkill("stealth");
+        builder.toggleSkill("survival");
+        const QString id = builder.create();
+        QVERIFY(!id.isEmpty());
+
+        const QJsonObject c = table.character(id);
+        const QJsonObject build = c.value("build").toObject();
+        QCOMPARE(build.value("species").toString(), QString("Giff"));
+        QCOMPARE(build.value("background").toString(), QString("Haunted One"));
+        QCOMPARE(build.value("weapons").toArray(), QJsonArray({"firearms"}));
+        QVERIFY(build.value("carryLarger").toBool());
+        QCOMPARE(build.value("languages").toString(), QString("Common; Two exotic"));
+        QVERIFY(build.value("features").toArray().contains("Giff: Hippo Build"));
+        QVERIFY(build.value("features").toArray().contains("Giff: 30 ft. swimming speed"));
+        QCOMPARE(build.value("sources").toObject().value("species").toString(),
+                 QString("https://dnd-5e.fandom.com/wiki/Giff_(Race)"));
+        bool trinket = false;
+        for (const QJsonValue &item : c.value("equipment").toObject().value("items").toArray())
+            trinket = trinket || item.toObject().value("name").toString() == "Trinket";
+        QVERIFY(trinket);
+        QTRY_VERIFY(backend.loading().isEmpty());
+    }
+    void magicItemsComeFromTheWiki() {
+        Table table;
+        Backend backend(table.store(), table.helper());
+        backend.selectId("tove");
+        backend.loadWikiItems();
+        // The cloak the rules already know isn't listed twice.
+        QTRY_COMPARE(backend.wikiItems().size(), 1);
+        QCOMPARE(backend.wikiItems()[0].toMap().value("name").toString(), QString("Cloak of Displacement"));
+
+        const int before = backend.derived().value("ac").toInt();
+        backend.addWikiItem("Bracers of the Table");
+        QTRY_COMPARE(table.character("tove").value("equipment").toObject().value("magic").toArray().size(), 1);
+        const QJsonObject item = table.character("tove").value("equipment").toObject().value("magic").toArray()[0].toObject();
+        QVERIFY(item.value("attunement").toBool());
+        QCOMPARE(item.value("effect").toObject().value("ac").toInt(), 3);  // nine is not a sane bonus
+        QCOMPARE(item.value("url").toString(), QString("https://dnd-5e.fandom.com/wiki/Bracers_of_the_Table"));
+        QCOMPARE(backend.derived().value("ac").toInt(), before);  // not until attuned
+        backend.changeEquipment("magic", 0, "attune");
+        QCOMPARE(backend.derived().value("ac").toInt(), before + 3);
+        QCOMPARE(backend.derived().value("abilities").toMap().value("str").toMap().value("score").toInt(), 19);
+        QTRY_VERIFY(backend.loading().isEmpty());
+    }
+    void builderMakesACharacterWithAKit() {
+        Table table;
+        Backend backend(table.store(), table.helper());
+        Builder builder(&backend);
+        builder.start();
+        builder.set("name", "Ysolde Marr");
+        builder.set("className", "Fighter");
+        builder.set("species", "Human");
+        builder.set("background", "Soldier");
+        builder.changeBonus("str", 1);
+        builder.changeBonus("str", 1);
+        builder.changeBonus("con", 1);
+        builder.toggleSkill("perception");
+        builder.toggleSkill("survival");
+        builder.toggleSkill("acrobatics");  // the human's Skillful
+        const QString id = builder.create();
+        QCOMPARE(id, QString("ysolde-marr"));
+        QVERIFY(!builder.active());
+        QCOMPARE(backend.character().value("id").toString(), id);
+
+        const QJsonObject c = table.character(id);
+        QCOMPARE(c.value("rules").toString(), QString("2024"));
+        QCOMPARE(c.value("sheetLevel").toInt(), 1);
+        const QJsonObject build = c.value("build").toObject();
+        QCOMPARE(build.value("abilities").toObject().value("str").toInt(), 17);
+        QCOMPARE(build.value("skills").toArray().size(), 5);
+        QCOMPARE(build.value("feats").toArray(), QJsonArray({"Savage Attacker"}));
+        const QJsonObject e = c.value("equipment").toObject();
+        QCOMPARE(e.value("armor").toObject().value("name").toString(), QString("Chain Mail"));
+        // Greatsword, flail, eight javelins as one entry, and the soldier's
+        // spear and shortbow.
+        QCOMPARE(e.value("weapons").toArray().size(), 5);
+        QCOMPARE(e.value("weapons").toArray()[2].toObject().value("qty").toInt(), 8);
+        QCOMPARE(e.value("weapons").toArray()[4].toObject().value("name").toString(), QString("Shortbow"));
+        QCOMPARE(e.value("coins").toObject().value("gp").toInt(), 4 + 14);
+        bool healersKit = false;
+        for (const QJsonValue &item : e.value("items").toArray())
+            healersKit = healersKit || item.toObject().value("name").toString() == "Healer's Kit";
+        QVERIFY(healersKit);
+        QCOMPARE(c.value("hp").toObject().value("max").toInt(), 12);
+        // The plugin can roll its attacks straight away.
+        QCOMPARE(c.value("stats").toObject().value("weapons").toArray()[0].toObject().value("name").toString(),
+                 QString("Greatsword"));
+        QCOMPARE(c.value("stats").toObject().value("ac").toInt(), 16);
+
+        // The same name again gets its own id.
+        builder.start();
+        builder.set("name", "Ysolde Marr");
+        builder.set("className", "Wizard");
+        builder.set("species", "custom");
+        builder.set("speciesName", "Giff");
+        builder.set("background", "Sage");
+        builder.set("bgKit", "gold");
+        QCOMPARE(builder.create(), QString("ysolde-marr-2"));
+        // The sage's gold instead of its belongings.
+        const QJsonObject wizard = table.character("ysolde-marr-2").value("equipment").toObject();
+        QCOMPARE(wizard.value("coins").toObject().value("gp").toInt(), 5 + 50);
+        QTRY_VERIFY(backend.loading().isEmpty());
+    }
+
+    void saysWhenTheHelperFails() {
+        Table table;
+        Backend backend(table.store(), {"/nonexistent/python3"});
+        backend.startLevelUp();
+        QTRY_COMPARE(backend.error(), QString("python"));
+    }
+
+    void themeFallsBack() {
+        QTemporaryDir dir;
+        Theme theme(dir.path());
+        QCOMPARE(theme.accent(), QColor("#FFD60A"));
+        QCOMPARE(theme.accentForeground(), QColor("black"));
+        QVERIFY(!theme.light());
+        QCOMPARE(theme.radius(), 0);
+    }
+
+    void themeReadsThePalette() {
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkpath("theme"));
+        QVERIFY(write(dir.path() + "/theme/colors.toml", "mode = \"light\"\n"
+                                                         "theme_type = \"dark\"\n"
+                                                         "accent = \"#112233\"\n"
+                                                         "bg = #fafafa # paper\n"
+                                                         "foreground = '#202020'\n"
+                                                         "color1 = \"#aa0000\"\n"));
+
+        Theme theme(dir.path());
+        QCOMPARE(theme.accent(), QColor("#112233"));
+        QCOMPARE(theme.accentForeground(), QColor("white"));
+        QCOMPARE(theme.background(), QColor("#fafafa"));
+        QCOMPARE(theme.foreground(), QColor("#202020"));
+        QCOMPARE(theme.colors().value("red").value<QColor>(), QColor("#aa0000"));
+        QVERIFY(theme.light());
+    }
+
+    void themeAsksHyprlandAgainOnlyWhenItReloads() {
+        // The fake Hyprland lives outside the theme directory, whose changes
+        // the Theme also follows.
+        QTemporaryDir dir, hypr;
+        const QString command = fakeHyprctl(hypr.path());
+        QVERIFY(write(hypr.filePath("response.json"), "{\"int\":4}"));
+        QLocalServer events;
+        QVERIFY(events.listen(hypr.filePath("events.sock")));
+
+        // Once on start, and once more when the event socket connects.
+        Theme theme(dir.path(), nullptr, command, events.fullServerName());
+        QTRY_VERIFY(events.hasPendingConnections());
+        QLocalSocket *hyprland = events.nextPendingConnection();
+        QTRY_COMPARE(lines(hypr.filePath("calls")), 2);
+        QTRY_COMPARE(theme.radius(), 4);
+
+        QVERIFY(write(hypr.filePath("response.json"), "{\"int\":10}"));
+        QTest::qWait(300);
+        QCOMPARE(lines(hypr.filePath("calls")), 2);
+        // Events arrive in pieces; only a whole configreloaded line counts.
+        hyprland->write("activewindow>>kitty,~\nconfigrel");
+        hyprland->flush();
+        QTest::qWait(100);
+        QCOMPARE(lines(hypr.filePath("calls")), 2);
+        hyprland->write("oaded>>\n");
+        QTRY_COMPARE(theme.radius(), 10);
+        QCOMPARE(lines(hypr.filePath("calls")), 3);
+    }
+
+    void themeReachesHyprlandOnceItListens() {
+        QTemporaryDir dir, hypr;
+        const QString command = fakeHyprctl(hypr.path());
+        QVERIFY(write(hypr.filePath("response.json"), "{\"int\":4}"));
+        Theme theme(dir.path(), nullptr, command, hypr.filePath("events.sock"));
+        QTRY_COMPARE(theme.radius(), 4);
+
+        QVERIFY(write(hypr.filePath("response.json"), "{\"int\":8}"));
+        QLocalServer events;
+        QVERIFY(events.listen(hypr.filePath("events.sock")));
+        QTRY_VERIFY_WITH_TIMEOUT(events.hasPendingConnections(), 5000);
+        QTRY_COMPARE(theme.radius(), 8);
+    }
+
+    void translatorFallsBackToEnglish() {
+        QTemporaryDir dir;
+        Translator translator(dir.path() + "/language", dir.path());
+        QCOMPARE(translator.language(), QString("en"));
+        QVERIFY(translator.translate("Main", "Save").isNull());
+    }
+
+    void translatorFollowsTheLanguageFile() {
+        QTemporaryDir dir;
+        QVERIFY(write(dir.path() + "/language", "pt-BR\n"));
+        QVERIFY(write(dir.path() + "/pt.json", R"({"Save": "Guardar", "Open": "Abrir"})"));
+        QVERIFY(write(dir.path() + "/pt-BR.json", R"({"Save": "Salvar"})"));
+
+        Translator translator(dir.path() + "/language", dir.path());
+        QCOMPARE(translator.language(), QString("pt-BR"));
+        QCOMPARE(translator.translate("Main", "Save"), QString("Salvar"));
+        QCOMPARE(translator.translate("Main", "Open"), QString("Abrir"));
+        QVERIFY(translator.translate("Main", "Quit").isNull());
+    }
+
+    void translatorSeesAFirstPick() {
+        // Before the first pick there is no ~/.config/omarchy to watch.
+        QTemporaryDir dir;
+        QVERIFY(write(dir.path() + "/da.json", R"({"Save": "Gem"})"));
+        Translator translator(dir.path() + "/omarchy/language", dir.path());
+        QVERIFY(QDir(dir.path()).mkpath("omarchy"));
+        QVERIFY(write(dir.path() + "/omarchy/language", "da\n"));
+        QTRY_COMPARE(translator.translate("Main", "Save"), QString("Gem"));
+    }
+
+    void translatorPicksPluralForms() {
+        QTemporaryDir dir;
+        QVERIFY(write(dir.path() + "/language", "ru\n"));
+        QVERIFY(write(dir.path() + "/en.json", R"({"%n clips": {"one": "%n clip", "other": "%n clips"},
+                                                   "%n files": {"one": "%n file", "other": "%n files"}})"));
+        QVERIFY(write(dir.path() + "/ru.json", R"({"%n clips": {"one": "%n клип", "few": "%n клипа", "many": "%n клипов", "other": "%n клипа"}})"));
+
+        Translator translator(dir.path() + "/language", dir.path());
+        QCOMPARE(translator.translate("Main", "%n clips", nullptr, 21), QString("%n клип"));
+        QCOMPARE(translator.translate("Main", "%n clips", nullptr, 22), QString("%n клипа"));
+        QCOMPARE(translator.translate("Main", "%n clips", nullptr, 25), QString("%n клипов"));
+        // An untranslated counted string falls back to English, with English rules.
+        QCOMPARE(translator.translate("Main", "%n files", nullptr, 21), QString("%n files"));
+    }
+
+    void englishCatalogListsEveryString() {
+        // en.json is what translators work from: every text the sources
+        // translate is in it, as itself or, when counted, as its English
+        // plural forms, and nothing else is.
+        const QString sources = QFileInfo(QFINDTESTDATA("../src/Main.qml")).absolutePath();
+        QStringList problems;
+        const QMap<QString, bool> used = translatables(sources, &problems);
+        const QJsonObject english = readCatalog(sources + "/i18n/en.json");
+        for (auto it = used.begin(); it != used.end(); ++it) {
+            const QJsonValue value = english.value(it.key());
+            if (value.isUndefined())
+                problems << "missing from en.json: " + it.key();
+            else if (it.value() && (value.toObject().keys() != QStringList{"one", "other"}
+                                    || value.toObject().value("other").toString() != it.key()))
+                problems << "counted, so needs its one and other forms: " + it.key();
+            else if (!it.value() && value.toString() != it.key())
+                problems << "should be itself: " + it.key();
+        }
+        for (const QString &key : english.keys())
+            if (!used.contains(key))
+                problems << "in en.json but no source translates it: " + key;
+        QVERIFY2(problems.isEmpty(), qPrintable(problems.join('\n')));
+    }
+
+    void catalogsMatchTheEnglishOne() {
+        // A catalog may lack a string (it shows in English meanwhile), but what
+        // it has translates something in en.json, with the same placeholders,
+        // and a counted string has every form its language uses.
+        const QString folder = QFileInfo(QFINDTESTDATA("../src/i18n/en.json")).absolutePath();
+        const QJsonObject english = readCatalog(folder + "/en.json");
+        QStringList problems;
+        for (const QFileInfo &file : QDir(folder).entryInfoList({"*.json"}, QDir::Files)) {
+            const QString code = file.completeBaseName();
+            const QJsonObject catalog = readCatalog(file.filePath());
+            if (catalog.isEmpty())
+                problems << code + ": not a JSON object, or empty";
+            // Some languages reach a form only at a million ("many" in French).
+            QSet<QString> categories{"other", Translator::pluralCategory(code, 1000000)};
+            for (long long n = 0; n <= 1000; ++n)
+                categories << Translator::pluralCategory(code, n);
+            for (auto it = catalog.begin(); it != catalog.end(); ++it) {
+                const QString where = code + ": " + it.key() + ": ";
+                const QJsonValue source = english.value(it.key());
+                if (source.isUndefined()) {
+                    problems << where + "not in en.json";
+                } else if (source.isString()) {
+                    if (!it.value().isString() || it.value().toString().isEmpty())
+                        problems << where + "needs a translation";
+                    else if (placeholders(it.value().toString()) != placeholders(it.key()))
+                        problems << where + "has other placeholders than the English";
+                } else {
+                    const QJsonObject forms = it.value().toObject();
+                    const QStringList wanted = placeholders(source.toObject().value("other").toString());
+                    for (const QString &category : categories)
+                        if (forms.value(category).toString().isEmpty())
+                            problems << where + "needs its " + category + " form";
+                    // A form other than "other" may say its number in words.
+                    for (auto form = forms.begin(); form != forms.end(); ++form) {
+                        const QStringList has = placeholders(form.value().toString());
+                        QStringList needed = wanted;
+                        if (form.key() != "other")
+                            needed.removeIf([&](const QString &p) { return p.endsWith('n') && !has.contains(p); });
+                        if (has != needed)
+                            problems << where + form.key() + " has other placeholders than the English";
+                    }
+                }
+            }
+        }
+        QVERIFY2(problems.isEmpty(), qPrintable(problems.join('\n')));
+    }
+
+
+    void windowLevelsUpFromTheKeyboard() {
+        // A temp language and theme, so the test never depends on the desktop's.
+        QTemporaryDir dir;
+        Translator translator(dir.path() + "/language");
+        QCoreApplication::installTranslator(&translator);
+        Theme theme(dir.path());
+        Table table;
+        Backend backend(table.store(), table.helper());
+        Builder builder(&backend);
+
+        QQmlApplicationEngine engine;
+        QStringList warnings;
+        connect(&engine, &QQmlEngine::warnings, this, [&](const QList<QQmlError> &errors) {
+            for (const auto &error : errors)
+                warnings << error.toString();
+        });
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("builder", &builder);
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+
+        QCOMPARE(item(window->contentItem(), "characterName")->property("text").toString(), QString("Hollis"));
+        QTest::keyClick(window, Qt::Key_Down);
+        QCOMPARE(backend.character().value("name").toString(), QString("Mira"));
+        QTest::keyClick(window, Qt::Key_Up);
+
+        // Space starts the level-up; A takes the average.
+        QTest::keyClick(window, Qt::Key_Space);
+        QTRY_COMPARE(backend.stepName(), QString("hp"));
+        QTest::keyClick(window, Qt::Key_A);
+        QCOMPARE(backend.choices().value("hp").toMap().value("gain").toInt(), 10);
+        QTest::keyClick(window, Qt::Key_Space);
+        QTRY_COMPARE(backend.stepName(), QString("asi"));
+
+        // Down to Dexterity, and Right twice for +2.
+        QTest::keyClick(window, Qt::Key_Down);
+        QTest::keyClick(window, Qt::Key_Right);
+        QTest::keyClick(window, Qt::Key_Right);
+        QCOMPARE(backend.choices().value("asi").toMap(), QVariantMap({{"dex", 2}}));
+        QTRY_COMPARE(item(window->contentItem(), "pointsLeft")->property("text").toString(), QString("0 points left"));
+        // F for a feat, where Enter picks the highlighted one; F again, and
+        // the points are to spend afresh.
+        QTRY_COMPARE(backend.feats().size(), 2);
+        QTest::keyClick(window, Qt::Key_F);
+        QTRY_COMPARE(item(window->contentItem(), "featList")->property("count").toInt(), 1);
+        QTest::keyClick(window, Qt::Key_Return);
+        QCOMPARE(backend.choices().value("feat").toMap().value("name").toString(), QString("Tough"));
+        QTest::keyClick(window, Qt::Key_F);
+        QCOMPARE(backend.pointsLeft(), 2);
+        QTest::keyClick(window, Qt::Key_Right);
+        QTest::keyClick(window, Qt::Key_Right);
+        QCOMPARE(backend.choices().value("asi").toMap(), QVariantMap({{"dex", 2}}));
+        QTest::keyClick(window, Qt::Key_Space);
+        QTRY_COMPARE(backend.stepName(), QString("subclass"));
+
+        // / searches; letters go to the field, not to the shortcuts; Enter
+        // picks the match.
+        QTRY_COMPARE(backend.subclasses().size(), 2);
+        QTest::keyClick(window, Qt::Key_Slash);
+        for (const char letter : {'g', 'u', 'n'})
+            QTest::keyClick(window, letter);
+        QTRY_COMPARE(item(window->contentItem(), "subclassList")->property("count").toInt(), 1);
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_COMPARE(backend.choices().value("subclass").toMap().value("name").toString(), QString("Gunslinger"));
+        QTest::keyClick(window, Qt::Key_Escape);
+        QVERIFY(backend.leveling());
+        QTRY_VERIFY(backend.canGoOn());
+        QTest::keyClick(window, Qt::Key_Space);
+        QTRY_COMPARE(backend.stepName(), QString("review"));
+        QVERIFY(item(window->contentItem(), "reviewRows"));
+
+        QTest::keyClick(window, Qt::Key_Space);
+        QTRY_VERIFY(backend.result().value("ok").toBool());
+        QTRY_COMPARE(item(window->contentItem(), "resultTitle")->property("text").toString(), QString("Hollis is now level 4"));
+
+        auto *help = window->findChild<QObject *>("help");
+        QTest::keyClick(window, '?');
+        QTRY_VERIFY(help->property("opened").toBool());
+        // A Material popup animates out: `opened` drops at once, `visible` after.
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!help->property("visible").toBool());
+
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+        QCoreApplication::removeTranslator(&translator);
+    }
+
+    void windowKeepsEquipmentFromTheKeyboard() {
+        Window w;
+        QVERIFY(w.window && QTest::qWaitForWindowExposed(w.window));
+        w.window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(w.window));
+        w.backend.selectId("tove");
+
+        QTest::keyClick(w.window, Qt::Key_E);
+        QCOMPARE(w.window->property("view").toString(), QString("equipment"));
+        auto *picker = w.window->findChild<QObject *>("addPicker");
+        QVERIFY(picker);
+        QTest::keyClick(w.window, Qt::Key_A);
+        QTRY_VERIFY(picker->property("opened").toBool());
+        // Letters go to the search, not to the window's keys.
+        w.type("rapier");
+        QTest::keyClick(w.window, Qt::Key_Return);
+        QTRY_VERIFY(!picker->property("visible").toBool());
+        QCOMPARE(w.table.character("tove").value("equipment").toObject().value("weapons").toArray()[0].toObject().value("name").toString(),
+                 QString("Rapier"));
+
+        // ← → make it magic; P says it isn't trained with it after all.
+        QTest::keyClick(w.window, Qt::Key_Right);
+        QTest::keyClick(w.window, Qt::Key_Right);
+        QCOMPARE(w.table.character("tove").value("equipment").toObject().value("weapons").toArray()[0].toObject().value("magic").toInt(), 2);
+        QTest::keyClick(w.window, Qt::Key_P);
+        QCOMPARE(w.backend.derived().value("attacks").toList()[0].toMap().value("proficient").toBool(), false);
+
+        // A shield, and the Armor Class follows.
+        QTest::keyClick(w.window, Qt::Key_A);
+        QTRY_VERIFY(picker->property("opened").toBool());
+        w.type("shield");
+        QTest::keyClick(w.window, Qt::Key_Return);
+        QTRY_VERIFY(!picker->property("visible").toBool());
+        QCOMPARE(w.backend.derived().value("ac").toInt(), 12);
+
+        // Gold: down past the weapon and the shield to the coins, then Shift+→.
+        for (int i = 0; i < 3; ++i)
+            QTest::keyClick(w.window, Qt::Key_Down);
+        QTest::keyClick(w.window, Qt::Key_Right, Qt::ShiftModifier);
+        QCOMPARE(w.table.character("tove").value("equipment").toObject().value("coins").toObject().value("gp").toInt(), 10);
+
+        // Delete takes the rapier away again; Esc goes back.
+        for (int i = 0; i < 3; ++i)
+            QTest::keyClick(w.window, Qt::Key_Up);
+        QTest::keyClick(w.window, Qt::Key_Delete);
+        QVERIFY(w.table.character("tove").value("equipment").toObject().value("weapons").toArray().isEmpty());
+        QTest::keyClick(w.window, Qt::Key_Escape);
+        QCOMPARE(w.window->property("view").toString(), QString("overview"));
+        QVERIFY2(w.warnings.isEmpty(), qPrintable(w.warnings.join('\n')));
+    }
+
+    void windowBuildsACharacterFromTheKeyboard() {
+        Window w;
+        QVERIFY(w.window && QTest::qWaitForWindowExposed(w.window));
+        w.window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(w.window));
+
+        QTest::keyClick(w.window, Qt::Key_N);
+        QVERIFY(w.builder.active());
+        // The name field has the keyboard; Enter leaves it for the class list.
+        w.type("Pell");
+        QTest::keyClick(w.window, Qt::Key_Return);
+        QTest::keyClick(w.window, Qt::Key_Down);
+        QTest::keyClick(w.window, Qt::Key_Return);
+        QCOMPARE(w.builder.draft().value("className").toString(), QString("Barbarian"));
+        QTest::keyClick(w.window, Qt::Key_Space);
+        QCOMPARE(w.builder.stepName(), QString("species"));
+        QTest::keyClick(w.window, Qt::Key_Return);
+        QTest::keyClick(w.window, Qt::Key_Space);
+        QTest::keyClick(w.window, Qt::Key_Return);
+        QCOMPARE(w.builder.draft().value("background").toString(), QString("Acolyte"));
+        QTest::keyClick(w.window, Qt::Key_Space);
+        QCOMPARE(w.builder.stepName(), QString("abilities"));
+        // Constitution's 13 trades up with Dexterity's 14.
+        QTest::keyClick(w.window, Qt::Key_Down);
+        QTest::keyClick(w.window, Qt::Key_Down);
+        QTest::keyClick(w.window, Qt::Key_Right);
+        QCOMPARE(w.builder.scores().value("con").toMap().value("base").toInt(), 14);
+        QTest::keyClick(w.window, Qt::Key_Space);
+        QCOMPARE(w.builder.stepName(), QString("bonuses"));
+        QTest::keyClick(w.window, Qt::Key_Space);
+        QCOMPARE(w.builder.stepName(), QString("bonuses"));  // not until the increases add up
+        for (int i = 0; i < 3; ++i) {
+            QTest::keyClick(w.window, Qt::Key_Right);
+            QTest::keyClick(w.window, Qt::Key_Down);
+        }
+        QVERIFY(w.builder.bonusRule().value("valid").toBool());
+        QTest::keyClick(w.window, Qt::Key_Space);
+        QCOMPARE(w.builder.stepName(), QString("skills"));
+        QTest::keyClick(w.window, Qt::Key_Return);
+        QTest::keyClick(w.window, Qt::Key_Down);
+        QTest::keyClick(w.window, Qt::Key_Return);
+        QCOMPARE(w.builder.skillRule().value("chosen").toStringList().size(), 2);
+        QTest::keyClick(w.window, Qt::Key_Space);
+        QCOMPARE(w.builder.stepName(), QString("equipment"));
+        QTest::keyClick(w.window, Qt::Key_Space);
+        QCOMPARE(w.builder.stepName(), QString("review"));
+        QTest::keyClick(w.window, Qt::Key_Space);
+        QVERIFY(!w.builder.active());
+        QCOMPARE(w.backend.character().value("name").toString(), QString("Pell"));
+        QCOMPARE(w.backend.notice().value("kind").toString(), QString("created"));
+        QCOMPARE(w.table.character("pell").value("equipment").toObject().value("weapons").toArray().size(), 2);
+        QTRY_VERIFY(w.backend.loading().isEmpty());
+        QVERIFY2(w.warnings.isEmpty(), qPrintable(w.warnings.join('\n')));
+    }
+
+    void quittingMidLevelUpAsksFirst() {
+        QTemporaryDir dir;
+        Translator translator(dir.path() + "/language");
+        QCoreApplication::installTranslator(&translator);
+        Theme theme(dir.path());
+        Table table;
+        Backend backend(table.store(), table.helper());
+        Builder builder(&backend);
+        QQmlApplicationEngine engine;
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("builder", &builder);
+        engine.load(QUrl("qrc:/Main.qml"));
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+
+        backend.startLevelUp();
+        auto *dialog = window->findChild<QObject *>("quitDialog");
+        QTest::keyClick(window, Qt::Key_Q);
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        // Escape keeps going, which loses nothing.
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!dialog->property("visible").toBool());
+        QVERIFY(backend.leveling());
+        QCoreApplication::removeTranslator(&translator);
+    }
+};
+
+QTEST_MAIN(OmasheetTests)
+#include "omasheet_tests.moc"

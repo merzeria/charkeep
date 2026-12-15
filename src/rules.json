@@ -1,0 +1,2722 @@
+{
+ "about": "Equipment, class proficiencies and kits, species, backgrounds and magic items from the System Reference Document 5.1 and 5.2 by Wizards of the Coast LLC, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Kits follow the 2024 Player's Handbook's first option.",
+ "skills": {
+  "acrobatics": "dex",
+  "animalHandling": "wis",
+  "arcana": "int",
+  "athletics": "str",
+  "deception": "cha",
+  "history": "int",
+  "insight": "wis",
+  "intimidation": "cha",
+  "investigation": "int",
+  "medicine": "wis",
+  "nature": "int",
+  "perception": "wis",
+  "performance": "cha",
+  "persuasion": "cha",
+  "religion": "int",
+  "sleightOfHand": "dex",
+  "stealth": "dex",
+  "survival": "wis"
+ },
+ "weapons": [
+  {
+   "name": "Club",
+   "category": "simple",
+   "ranged": false,
+   "damage": "1d4",
+   "type": "bludgeoning",
+   "weight": 2,
+   "cost": "1 sp",
+   "properties": [
+    "light"
+   ],
+   "mastery": "Slow",
+   "rules": "both"
+  },
+  {
+   "name": "Dagger",
+   "category": "simple",
+   "ranged": false,
+   "damage": "1d4",
+   "type": "piercing",
+   "weight": 1,
+   "cost": "2 gp",
+   "properties": [
+    "finesse",
+    "light",
+    "thrown (20/60)"
+   ],
+   "mastery": "Nick",
+   "rules": "both"
+  },
+  {
+   "name": "Greatclub",
+   "category": "simple",
+   "ranged": false,
+   "damage": "1d8",
+   "type": "bludgeoning",
+   "weight": 10,
+   "cost": "2 sp",
+   "properties": [
+    "two-handed"
+   ],
+   "mastery": "Push",
+   "rules": "both"
+  },
+  {
+   "name": "Handaxe",
+   "category": "simple",
+   "ranged": false,
+   "damage": "1d6",
+   "type": "slashing",
+   "weight": 2,
+   "cost": "5 gp",
+   "properties": [
+    "light",
+    "thrown (20/60)"
+   ],
+   "mastery": "Vex",
+   "rules": "both"
+  },
+  {
+   "name": "Javelin",
+   "category": "simple",
+   "ranged": false,
+   "damage": "1d6",
+   "type": "piercing",
+   "weight": 2,
+   "cost": "5 sp",
+   "properties": [
+    "thrown (30/120)"
+   ],
+   "mastery": "Slow",
+   "rules": "both"
+  },
+  {
+   "name": "Light Hammer",
+   "category": "simple",
+   "ranged": false,
+   "damage": "1d4",
+   "type": "bludgeoning",
+   "weight": 2,
+   "cost": "2 gp",
+   "properties": [
+    "light",
+    "thrown (20/60)"
+   ],
+   "mastery": "Nick",
+   "rules": "both"
+  },
+  {
+   "name": "Mace",
+   "category": "simple",
+   "ranged": false,
+   "damage": "1d6",
+   "type": "bludgeoning",
+   "weight": 4,
+   "cost": "5 gp",
+   "properties": [],
+   "mastery": "Sap",
+   "rules": "both"
+  },
+  {
+   "name": "Quarterstaff",
+   "category": "simple",
+   "ranged": false,
+   "damage": "1d6",
+   "type": "bludgeoning",
+   "weight": 4,
+   "cost": "2 sp",
+   "properties": [
+    "versatile (1d8)"
+   ],
+   "mastery": "Topple",
+   "rules": "both"
+  },
+  {
+   "name": "Sickle",
+   "category": "simple",
+   "ranged": false,
+   "damage": "1d4",
+   "type": "slashing",
+   "weight": 2,
+   "cost": "1 gp",
+   "properties": [
+    "light"
+   ],
+   "mastery": "Nick",
+   "rules": "both"
+  },
+  {
+   "name": "Spear",
+   "category": "simple",
+   "ranged": false,
+   "damage": "1d6",
+   "type": "piercing",
+   "weight": 3,
+   "cost": "1 gp",
+   "properties": [
+    "thrown (20/60)",
+    "versatile (1d8)"
+   ],
+   "mastery": "Sap",
+   "rules": "both"
+  },
+  {
+   "name": "Light Crossbow",
+   "category": "simple",
+   "ranged": true,
+   "damage": "1d8",
+   "type": "piercing",
+   "weight": 5,
+   "cost": "25 gp",
+   "properties": [
+    "ammunition (80/320)",
+    "loading",
+    "two-handed"
+   ],
+   "mastery": "Slow",
+   "rules": "both"
+  },
+  {
+   "name": "Dart",
+   "category": "simple",
+   "ranged": true,
+   "damage": "1d4",
+   "type": "piercing",
+   "weight": 0.25,
+   "cost": "5 cp",
+   "properties": [
+    "finesse",
+    "thrown (20/60)"
+   ],
+   "mastery": "Vex",
+   "rules": "both"
+  },
+  {
+   "name": "Shortbow",
+   "category": "simple",
+   "ranged": true,
+   "damage": "1d6",
+   "type": "piercing",
+   "weight": 2,
+   "cost": "25 gp",
+   "properties": [
+    "ammunition (80/320)",
+    "two-handed"
+   ],
+   "mastery": "Vex",
+   "rules": "both"
+  },
+  {
+   "name": "Sling",
+   "category": "simple",
+   "ranged": true,
+   "damage": "1d4",
+   "type": "bludgeoning",
+   "weight": 0,
+   "cost": "1 sp",
+   "properties": [
+    "ammunition (30/120)"
+   ],
+   "mastery": "Slow",
+   "rules": "both"
+  },
+  {
+   "name": "Battleaxe",
+   "category": "martial",
+   "ranged": false,
+   "damage": "1d8",
+   "type": "slashing",
+   "weight": 4,
+   "cost": "10 gp",
+   "properties": [
+    "versatile (1d10)"
+   ],
+   "mastery": "Topple",
+   "rules": "both"
+  },
+  {
+   "name": "Flail",
+   "category": "martial",
+   "ranged": false,
+   "damage": "1d8",
+   "type": "bludgeoning",
+   "weight": 2,
+   "cost": "10 gp",
+   "properties": [],
+   "mastery": "Sap",
+   "rules": "both"
+  },
+  {
+   "name": "Glaive",
+   "category": "martial",
+   "ranged": false,
+   "damage": "1d10",
+   "type": "slashing",
+   "weight": 6,
+   "cost": "20 gp",
+   "properties": [
+    "heavy",
+    "reach",
+    "two-handed"
+   ],
+   "mastery": "Graze",
+   "rules": "both"
+  },
+  {
+   "name": "Greataxe",
+   "category": "martial",
+   "ranged": false,
+   "damage": "1d12",
+   "type": "slashing",
+   "weight": 7,
+   "cost": "30 gp",
+   "properties": [
+    "heavy",
+    "two-handed"
+   ],
+   "mastery": "Cleave",
+   "rules": "both"
+  },
+  {
+   "name": "Greatsword",
+   "category": "martial",
+   "ranged": false,
+   "damage": "2d6",
+   "type": "slashing",
+   "weight": 6,
+   "cost": "50 gp",
+   "properties": [
+    "heavy",
+    "two-handed"
+   ],
+   "mastery": "Graze",
+   "rules": "both"
+  },
+  {
+   "name": "Halberd",
+   "category": "martial",
+   "ranged": false,
+   "damage": "1d10",
+   "type": "slashing",
+   "weight": 6,
+   "cost": "20 gp",
+   "properties": [
+    "heavy",
+    "reach",
+    "two-handed"
+   ],
+   "mastery": "Cleave",
+   "rules": "both"
+  },
+  {
+   "name": "Lance",
+   "category": "martial",
+   "ranged": false,
+   "damage": "1d12",
+   "type": "piercing",
+   "weight": 6,
+   "cost": "10 gp",
+   "properties": [
+    "reach",
+    "special"
+   ],
+   "mastery": "",
+   "rules": "2014"
+  },
+  {
+   "name": "Lance",
+   "category": "martial",
+   "ranged": false,
+   "damage": "1d10",
+   "type": "piercing",
+   "weight": 6,
+   "cost": "10 gp",
+   "properties": [
+    "heavy",
+    "reach",
+    "two-handed (unless mounted)"
+   ],
+   "mastery": "Topple",
+   "rules": "2024"
+  },
+  {
+   "name": "Longsword",
+   "category": "martial",
+   "ranged": false,
+   "damage": "1d8",
+   "type": "slashing",
+   "weight": 3,
+   "cost": "15 gp",
+   "properties": [
+    "versatile (1d10)"
+   ],
+   "mastery": "Sap",
+   "rules": "both"
+  },
+  {
+   "name": "Maul",
+   "category": "martial",
+   "ranged": false,
+   "damage": "2d6",
+   "type": "bludgeoning",
+   "weight": 10,
+   "cost": "10 gp",
+   "properties": [
+    "heavy",
+    "two-handed"
+   ],
+   "mastery": "Topple",
+   "rules": "both"
+  },
+  {
+   "name": "Morningstar",
+   "category": "martial",
+   "ranged": false,
+   "damage": "1d8",
+   "type": "piercing",
+   "weight": 4,
+   "cost": "15 gp",
+   "properties": [],
+   "mastery": "Sap",
+   "rules": "both"
+  },
+  {
+   "name": "Pike",
+   "category": "martial",
+   "ranged": false,
+   "damage": "1d10",
+   "type": "piercing",
+   "weight": 18,
+   "cost": "5 gp",
+   "properties": [
+    "heavy",
+    "reach",
+    "two-handed"
+   ],
+   "mastery": "Push",
+   "rules": "both"
+  },
+  {
+   "name": "Rapier",
+   "category": "martial",
+   "ranged": false,
+   "damage": "1d8",
+   "type": "piercing",
+   "weight": 2,
+   "cost": "25 gp",
+   "properties": [
+    "finesse"
+   ],
+   "mastery": "Vex",
+   "rules": "both"
+  },
+  {
+   "name": "Scimitar",
+   "category": "martial",
+   "ranged": false,
+   "damage": "1d6",
+   "type": "slashing",
+   "weight": 3,
+   "cost": "25 gp",
+   "properties": [
+    "finesse",
+    "light"
+   ],
+   "mastery": "Nick",
+   "rules": "both"
+  },
+  {
+   "name": "Shortsword",
+   "category": "martial",
+   "ranged": false,
+   "damage": "1d6",
+   "type": "piercing",
+   "weight": 2,
+   "cost": "10 gp",
+   "properties": [
+    "finesse",
+    "light"
+   ],
+   "mastery": "Vex",
+   "rules": "both"
+  },
+  {
+   "name": "Trident",
+   "category": "martial",
+   "ranged": false,
+   "damage": "1d6",
+   "type": "piercing",
+   "weight": 4,
+   "cost": "5 gp",
+   "properties": [
+    "thrown (20/60)",
+    "versatile (1d8)"
+   ],
+   "mastery": "Topple",
+   "rules": "both"
+  },
+  {
+   "name": "War Pick",
+   "category": "martial",
+   "ranged": false,
+   "damage": "1d8",
+   "type": "piercing",
+   "weight": 2,
+   "cost": "5 gp",
+   "properties": [],
+   "mastery": "Sap",
+   "rules": "both"
+  },
+  {
+   "name": "Warhammer",
+   "category": "martial",
+   "ranged": false,
+   "damage": "1d8",
+   "type": "bludgeoning",
+   "weight": 2,
+   "cost": "15 gp",
+   "properties": [
+    "versatile (1d10)"
+   ],
+   "mastery": "Push",
+   "rules": "both"
+  },
+  {
+   "name": "Whip",
+   "category": "martial",
+   "ranged": false,
+   "damage": "1d4",
+   "type": "slashing",
+   "weight": 3,
+   "cost": "2 gp",
+   "properties": [
+    "finesse",
+    "reach"
+   ],
+   "mastery": "Slow",
+   "rules": "both"
+  },
+  {
+   "name": "Blowgun",
+   "category": "martial",
+   "ranged": true,
+   "damage": "1",
+   "type": "piercing",
+   "weight": 1,
+   "cost": "10 gp",
+   "properties": [
+    "ammunition (25/100)",
+    "loading"
+   ],
+   "mastery": "Vex",
+   "rules": "both"
+  },
+  {
+   "name": "Hand Crossbow",
+   "category": "martial",
+   "ranged": true,
+   "damage": "1d6",
+   "type": "piercing",
+   "weight": 3,
+   "cost": "75 gp",
+   "properties": [
+    "ammunition (30/120)",
+    "light",
+    "loading"
+   ],
+   "mastery": "Vex",
+   "rules": "both"
+  },
+  {
+   "name": "Heavy Crossbow",
+   "category": "martial",
+   "ranged": true,
+   "damage": "1d10",
+   "type": "piercing",
+   "weight": 18,
+   "cost": "50 gp",
+   "properties": [
+    "ammunition (100/400)",
+    "heavy",
+    "loading",
+    "two-handed"
+   ],
+   "mastery": "Push",
+   "rules": "both"
+  },
+  {
+   "name": "Longbow",
+   "category": "martial",
+   "ranged": true,
+   "damage": "1d8",
+   "type": "piercing",
+   "weight": 2,
+   "cost": "50 gp",
+   "properties": [
+    "ammunition (150/600)",
+    "heavy",
+    "two-handed"
+   ],
+   "mastery": "Slow",
+   "rules": "both"
+  },
+  {
+   "name": "Net",
+   "category": "martial",
+   "ranged": true,
+   "damage": "",
+   "type": "",
+   "weight": 3,
+   "cost": "1 gp",
+   "properties": [
+    "special",
+    "thrown (5/15)"
+   ],
+   "mastery": "",
+   "rules": "2014"
+  },
+  {
+   "name": "Musket",
+   "category": "martial",
+   "ranged": true,
+   "damage": "1d12",
+   "type": "piercing",
+   "weight": 10,
+   "cost": "500 gp",
+   "properties": [
+    "ammunition (40/120)",
+    "loading",
+    "two-handed"
+   ],
+   "mastery": "Slow",
+   "rules": "2024"
+  },
+  {
+   "name": "Pistol",
+   "category": "martial",
+   "ranged": true,
+   "damage": "1d10",
+   "type": "piercing",
+   "weight": 3,
+   "cost": "250 gp",
+   "properties": [
+    "ammunition (30/90)",
+    "loading"
+   ],
+   "mastery": "Vex",
+   "rules": "2024"
+  }
+ ],
+ "armor": [
+  {
+   "name": "Padded Armor",
+   "type": "light",
+   "base": 11,
+   "dexMax": null,
+   "strength": 0,
+   "stealthDisadvantage": true,
+   "weight": 8,
+   "cost": "5 gp"
+  },
+  {
+   "name": "Leather Armor",
+   "type": "light",
+   "base": 11,
+   "dexMax": null,
+   "strength": 0,
+   "stealthDisadvantage": false,
+   "weight": 10,
+   "cost": "10 gp"
+  },
+  {
+   "name": "Studded Leather Armor",
+   "type": "light",
+   "base": 12,
+   "dexMax": null,
+   "strength": 0,
+   "stealthDisadvantage": false,
+   "weight": 13,
+   "cost": "45 gp"
+  },
+  {
+   "name": "Hide Armor",
+   "type": "medium",
+   "base": 12,
+   "dexMax": 2,
+   "strength": 0,
+   "stealthDisadvantage": false,
+   "weight": 12,
+   "cost": "10 gp"
+  },
+  {
+   "name": "Chain Shirt",
+   "type": "medium",
+   "base": 13,
+   "dexMax": 2,
+   "strength": 0,
+   "stealthDisadvantage": false,
+   "weight": 20,
+   "cost": "50 gp"
+  },
+  {
+   "name": "Scale Mail",
+   "type": "medium",
+   "base": 14,
+   "dexMax": 2,
+   "strength": 0,
+   "stealthDisadvantage": true,
+   "weight": 45,
+   "cost": "50 gp"
+  },
+  {
+   "name": "Breastplate",
+   "type": "medium",
+   "base": 14,
+   "dexMax": 2,
+   "strength": 0,
+   "stealthDisadvantage": false,
+   "weight": 20,
+   "cost": "400 gp"
+  },
+  {
+   "name": "Half Plate Armor",
+   "type": "medium",
+   "base": 15,
+   "dexMax": 2,
+   "strength": 0,
+   "stealthDisadvantage": true,
+   "weight": 40,
+   "cost": "750 gp"
+  },
+  {
+   "name": "Ring Mail",
+   "type": "heavy",
+   "base": 14,
+   "dexMax": 0,
+   "strength": 0,
+   "stealthDisadvantage": true,
+   "weight": 40,
+   "cost": "30 gp"
+  },
+  {
+   "name": "Chain Mail",
+   "type": "heavy",
+   "base": 16,
+   "dexMax": 0,
+   "strength": 13,
+   "stealthDisadvantage": true,
+   "weight": 55,
+   "cost": "75 gp"
+  },
+  {
+   "name": "Splint Armor",
+   "type": "heavy",
+   "base": 17,
+   "dexMax": 0,
+   "strength": 15,
+   "stealthDisadvantage": true,
+   "weight": 60,
+   "cost": "200 gp"
+  },
+  {
+   "name": "Plate Armor",
+   "type": "heavy",
+   "base": 18,
+   "dexMax": 0,
+   "strength": 15,
+   "stealthDisadvantage": true,
+   "weight": 65,
+   "cost": "1,500 gp"
+  }
+ ],
+ "shield": {
+  "name": "Shield",
+  "bonus": 2,
+  "weight": 6,
+  "cost": "10 gp"
+ },
+ "gear": [
+  {
+   "name": "Arrows (20)",
+   "weight": 1
+  },
+  {
+   "name": "Crossbow Bolts (20)",
+   "weight": 1.5
+  },
+  {
+   "name": "Sling Bullets (20)",
+   "weight": 1.5
+  },
+  {
+   "name": "Firearm Bullets (10)",
+   "weight": 2
+  },
+  {
+   "name": "Quiver",
+   "weight": 1
+  },
+  {
+   "name": "Backpack",
+   "weight": 5
+  },
+  {
+   "name": "Bedroll",
+   "weight": 7
+  },
+  {
+   "name": "Rope, hempen (50 feet)",
+   "weight": 10
+  },
+  {
+   "name": "Rations (1 day)",
+   "weight": 2
+  },
+  {
+   "name": "Torch",
+   "weight": 1
+  },
+  {
+   "name": "Tinderbox",
+   "weight": 1
+  },
+  {
+   "name": "Waterskin",
+   "weight": 5
+  },
+  {
+   "name": "Healer's Kit",
+   "weight": 3
+  },
+  {
+   "name": "Potion of Healing",
+   "weight": 0.5
+  },
+  {
+   "name": "Holy Symbol",
+   "weight": 1
+  },
+  {
+   "name": "Arcane Focus",
+   "weight": 1
+  },
+  {
+   "name": "Druidic Focus",
+   "weight": 1
+  },
+  {
+   "name": "Component Pouch",
+   "weight": 2
+  },
+  {
+   "name": "Spellbook",
+   "weight": 3
+  },
+  {
+   "name": "Thieves' Tools",
+   "weight": 1
+  },
+  {
+   "name": "Herbalism Kit",
+   "weight": 3
+  },
+  {
+   "name": "Tinker's Tools",
+   "weight": 10
+  },
+  {
+   "name": "Musical Instrument",
+   "weight": 3
+  },
+  {
+   "name": "Lantern, hooded",
+   "weight": 2
+  },
+  {
+   "name": "Oil (flask)",
+   "weight": 1
+  },
+  {
+   "name": "Crowbar",
+   "weight": 5
+  },
+  {
+   "name": "Grappling Hook",
+   "weight": 4
+  },
+  {
+   "name": "Climber's Kit",
+   "weight": 12
+  },
+  {
+   "name": "Disguise Kit",
+   "weight": 3
+  },
+  {
+   "name": "Robe",
+   "weight": 4
+  },
+  {
+   "name": "Burglar's Pack",
+   "weight": 44.5
+  },
+  {
+   "name": "Diplomat's Pack",
+   "weight": 39
+  },
+  {
+   "name": "Dungeoneer's Pack",
+   "weight": 61.5
+  },
+  {
+   "name": "Entertainer's Pack",
+   "weight": 38
+  },
+  {
+   "name": "Explorer's Pack",
+   "weight": 59
+  },
+  {
+   "name": "Priest's Pack",
+   "weight": 24
+  },
+  {
+   "name": "Scholar's Pack",
+   "weight": 10
+  },
+  {
+   "name": "Net",
+   "weight": 3
+  },
+  {
+   "name": "Book",
+   "weight": 5,
+   "cost": "25 gp"
+  },
+  {
+   "name": "Calligrapher's Supplies",
+   "weight": 5,
+   "cost": "10 gp"
+  },
+  {
+   "name": "Parchment (1 sheet)",
+   "weight": 0,
+   "cost": "1 sp"
+  },
+  {
+   "name": "Traveler's Clothes",
+   "weight": 4,
+   "cost": "2 gp"
+  },
+  {
+   "name": "Common Clothes",
+   "weight": 3,
+   "cost": "5 sp"
+  },
+  {
+   "name": "Pouch",
+   "weight": 1,
+   "cost": "5 sp"
+  },
+  {
+   "name": "Gaming Set",
+   "weight": 0,
+   "cost": "1 gp"
+  },
+  {
+   "name": "Vestments",
+   "weight": 4,
+   "cost": "1 gp"
+  },
+  {
+   "name": "Incense (1 stick)",
+   "weight": 0,
+   "cost": "1 cp"
+  }
+ ],
+ "classes": {
+  "barbarian": {
+   "hitDie": 12,
+   "saves": [
+    "str",
+    "con"
+   ],
+   "armor": [
+    "light",
+    "medium",
+    "shields"
+   ],
+   "weapons": [
+    "simple",
+    "martial"
+   ],
+   "skillCount": 2,
+   "skills": [
+    "animalHandling",
+    "athletics",
+    "intimidation",
+    "nature",
+    "perception",
+    "survival"
+   ],
+   "spellcasting": "",
+   "kit": [
+    "Greataxe",
+    "Handaxe",
+    "Handaxe",
+    "Handaxe",
+    "Handaxe",
+    "Explorer's Pack"
+   ],
+   "kitGold": 15,
+   "startingGold": 75,
+   "unarmored": "con"
+  },
+  "bard": {
+   "hitDie": 8,
+   "saves": [
+    "dex",
+    "cha"
+   ],
+   "armor": [
+    "light"
+   ],
+   "weapons": [
+    "simple",
+    "Hand Crossbow",
+    "Longsword",
+    "Rapier",
+    "Shortsword"
+   ],
+   "skillCount": 3,
+   "skills": [
+    "acrobatics",
+    "animalHandling",
+    "arcana",
+    "athletics",
+    "deception",
+    "history",
+    "insight",
+    "intimidation",
+    "investigation",
+    "medicine",
+    "nature",
+    "perception",
+    "performance",
+    "persuasion",
+    "religion",
+    "sleightOfHand",
+    "stealth",
+    "survival"
+   ],
+   "spellcasting": "cha",
+   "kit": [
+    "Leather Armor",
+    "Dagger",
+    "Dagger",
+    "Musical Instrument",
+    "Entertainer's Pack"
+   ],
+   "weapons2024": [
+    "simple"
+   ],
+   "kitGold": 19,
+   "startingGold": 90
+  },
+  "cleric": {
+   "hitDie": 8,
+   "saves": [
+    "wis",
+    "cha"
+   ],
+   "armor": [
+    "light",
+    "medium",
+    "shields"
+   ],
+   "weapons": [
+    "simple"
+   ],
+   "skillCount": 2,
+   "skills": [
+    "history",
+    "insight",
+    "medicine",
+    "persuasion",
+    "religion"
+   ],
+   "spellcasting": "wis",
+   "kit": [
+    "Chain Shirt",
+    "Shield",
+    "Mace",
+    "Holy Symbol",
+    "Priest's Pack"
+   ],
+   "kitGold": 7,
+   "startingGold": 110
+  },
+  "druid": {
+   "hitDie": 8,
+   "saves": [
+    "int",
+    "wis"
+   ],
+   "armor": [
+    "light",
+    "medium",
+    "shields"
+   ],
+   "weapons": [
+    "Club",
+    "Dagger",
+    "Dart",
+    "Javelin",
+    "Mace",
+    "Quarterstaff",
+    "Scimitar",
+    "Sickle",
+    "Sling",
+    "Spear"
+   ],
+   "skillCount": 2,
+   "skills": [
+    "arcana",
+    "animalHandling",
+    "insight",
+    "medicine",
+    "nature",
+    "perception",
+    "religion",
+    "survival"
+   ],
+   "spellcasting": "wis",
+   "kit": [
+    "Leather Armor",
+    "Shield",
+    "Sickle",
+    "Druidic Focus",
+    "Explorer's Pack",
+    "Herbalism Kit"
+   ],
+   "weapons2024": [
+    "simple"
+   ],
+   "kitGold": 9,
+   "startingGold": 50
+  },
+  "fighter": {
+   "hitDie": 10,
+   "saves": [
+    "str",
+    "con"
+   ],
+   "armor": [
+    "light",
+    "medium",
+    "heavy",
+    "shields"
+   ],
+   "weapons": [
+    "simple",
+    "martial"
+   ],
+   "skillCount": 2,
+   "skills": [
+    "acrobatics",
+    "animalHandling",
+    "athletics",
+    "history",
+    "insight",
+    "intimidation",
+    "perception",
+    "survival"
+   ],
+   "spellcasting": "",
+   "kit": [
+    "Chain Mail",
+    "Greatsword",
+    "Flail",
+    "Javelin",
+    "Javelin",
+    "Javelin",
+    "Javelin",
+    "Javelin",
+    "Javelin",
+    "Javelin",
+    "Javelin",
+    "Dungeoneer's Pack"
+   ],
+   "skills2024": [
+    "acrobatics",
+    "animalHandling",
+    "athletics",
+    "history",
+    "insight",
+    "intimidation",
+    "persuasion",
+    "perception",
+    "survival"
+   ],
+   "kitGold": 4,
+   "startingGold": 155
+  },
+  "monk": {
+   "hitDie": 8,
+   "saves": [
+    "str",
+    "dex"
+   ],
+   "armor": [],
+   "weapons": [
+    "simple",
+    "Shortsword"
+   ],
+   "skillCount": 2,
+   "skills": [
+    "acrobatics",
+    "athletics",
+    "history",
+    "insight",
+    "religion",
+    "stealth"
+   ],
+   "spellcasting": "",
+   "kit": [
+    "Spear",
+    "Dagger",
+    "Dagger",
+    "Dagger",
+    "Dagger",
+    "Dagger",
+    "Explorer's Pack",
+    "Musical Instrument"
+   ],
+   "weapons2024": [
+    "simple",
+    "martial:light"
+   ],
+   "kitGold": 11,
+   "startingGold": 50,
+   "unarmored": "wis"
+  },
+  "paladin": {
+   "hitDie": 10,
+   "saves": [
+    "wis",
+    "cha"
+   ],
+   "armor": [
+    "light",
+    "medium",
+    "heavy",
+    "shields"
+   ],
+   "weapons": [
+    "simple",
+    "martial"
+   ],
+   "skillCount": 2,
+   "skills": [
+    "athletics",
+    "insight",
+    "intimidation",
+    "medicine",
+    "persuasion",
+    "religion"
+   ],
+   "spellcasting": "cha",
+   "kit": [
+    "Chain Mail",
+    "Shield",
+    "Longsword",
+    "Javelin",
+    "Javelin",
+    "Javelin",
+    "Javelin",
+    "Javelin",
+    "Javelin",
+    "Holy Symbol",
+    "Priest's Pack"
+   ],
+   "kitGold": 9,
+   "startingGold": 150
+  },
+  "ranger": {
+   "hitDie": 10,
+   "saves": [
+    "str",
+    "dex"
+   ],
+   "armor": [
+    "light",
+    "medium",
+    "shields"
+   ],
+   "weapons": [
+    "simple",
+    "martial"
+   ],
+   "skillCount": 3,
+   "skills": [
+    "animalHandling",
+    "athletics",
+    "insight",
+    "investigation",
+    "nature",
+    "perception",
+    "stealth",
+    "survival"
+   ],
+   "spellcasting": "wis",
+   "kit": [
+    "Studded Leather Armor",
+    "Scimitar",
+    "Shortsword",
+    "Longbow",
+    "Arrows (20)",
+    "Quiver",
+    "Druidic Focus",
+    "Explorer's Pack"
+   ],
+   "kitGold": 7,
+   "startingGold": 150
+  },
+  "rogue": {
+   "hitDie": 8,
+   "saves": [
+    "dex",
+    "int"
+   ],
+   "armor": [
+    "light"
+   ],
+   "weapons": [
+    "simple",
+    "Hand Crossbow",
+    "Longsword",
+    "Rapier",
+    "Shortsword"
+   ],
+   "skillCount": 4,
+   "skills": [
+    "acrobatics",
+    "athletics",
+    "deception",
+    "insight",
+    "intimidation",
+    "investigation",
+    "perception",
+    "performance",
+    "persuasion",
+    "sleightOfHand",
+    "stealth"
+   ],
+   "spellcasting": "",
+   "kit": [
+    "Leather Armor",
+    "Dagger",
+    "Dagger",
+    "Shortsword",
+    "Shortbow",
+    "Arrows (20)",
+    "Quiver",
+    "Thieves' Tools",
+    "Burglar's Pack"
+   ],
+   "weapons2024": [
+    "simple",
+    "martial:finesse",
+    "martial:light"
+   ],
+   "kitGold": 8,
+   "startingGold": 100
+  },
+  "sorcerer": {
+   "hitDie": 6,
+   "saves": [
+    "con",
+    "cha"
+   ],
+   "armor": [],
+   "weapons": [
+    "Dagger",
+    "Dart",
+    "Sling",
+    "Quarterstaff",
+    "Light Crossbow"
+   ],
+   "skillCount": 2,
+   "skills": [
+    "arcana",
+    "deception",
+    "insight",
+    "intimidation",
+    "persuasion",
+    "religion"
+   ],
+   "spellcasting": "cha",
+   "kit": [
+    "Spear",
+    "Dagger",
+    "Dagger",
+    "Arcane Focus",
+    "Dungeoneer's Pack"
+   ],
+   "weapons2024": [
+    "simple"
+   ],
+   "kitGold": 28,
+   "startingGold": 50
+  },
+  "warlock": {
+   "hitDie": 8,
+   "saves": [
+    "wis",
+    "cha"
+   ],
+   "armor": [
+    "light"
+   ],
+   "weapons": [
+    "simple"
+   ],
+   "skillCount": 2,
+   "skills": [
+    "arcana",
+    "deception",
+    "history",
+    "intimidation",
+    "investigation",
+    "nature",
+    "religion"
+   ],
+   "spellcasting": "cha",
+   "kit": [
+    "Leather Armor",
+    "Sickle",
+    "Dagger",
+    "Dagger",
+    "Arcane Focus",
+    "Scholar's Pack"
+   ],
+   "kitGold": 15,
+   "startingGold": 100
+  },
+  "wizard": {
+   "hitDie": 6,
+   "saves": [
+    "int",
+    "wis"
+   ],
+   "armor": [],
+   "weapons": [
+    "Dagger",
+    "Dart",
+    "Sling",
+    "Quarterstaff",
+    "Light Crossbow"
+   ],
+   "skillCount": 2,
+   "skills": [
+    "arcana",
+    "history",
+    "insight",
+    "investigation",
+    "medicine",
+    "religion"
+   ],
+   "spellcasting": "int",
+   "kit": [
+    "Dagger",
+    "Dagger",
+    "Arcane Focus",
+    "Robe",
+    "Spellbook",
+    "Scholar's Pack"
+   ],
+   "weapons2024": [
+    "simple"
+   ],
+   "skills2024": [
+    "arcana",
+    "history",
+    "insight",
+    "investigation",
+    "medicine",
+    "nature",
+    "religion"
+   ],
+   "kitGold": 5,
+   "startingGold": 55
+  },
+  "artificer": {
+   "hitDie": 8,
+   "saves": [
+    "con",
+    "int"
+   ],
+   "armor": [
+    "light",
+    "medium",
+    "shields"
+   ],
+   "weapons": [
+    "simple"
+   ],
+   "skillCount": 2,
+   "skills": [
+    "arcana",
+    "history",
+    "investigation",
+    "medicine",
+    "nature",
+    "perception",
+    "sleightOfHand"
+   ],
+   "spellcasting": "int",
+   "kit": [
+    "Studded Leather Armor",
+    "Light Crossbow",
+    "Crossbow Bolts (20)",
+    "Dagger",
+    "Thieves' Tools",
+    "Dungeoneer's Pack"
+   ],
+   "kitGold": 10,
+   "startingGold": 150
+  }
+ },
+ "species": {
+  "2014": [
+   {
+    "name": "Dwarf (Hill)",
+    "speed": 25,
+    "bonus": {
+     "con": 2,
+     "wis": 1
+    },
+    "traits": [
+     "Darkvision",
+     "Dwarven Resilience",
+     "Dwarven Combat Training",
+     "Stonecunning",
+     "Dwarven Toughness"
+    ],
+    "size": "Medium",
+    "hpPerLevel": 1
+   },
+   {
+    "name": "Dwarf (Mountain)",
+    "speed": 25,
+    "bonus": {
+     "con": 2,
+     "str": 2
+    },
+    "traits": [
+     "Darkvision",
+     "Dwarven Resilience",
+     "Dwarven Combat Training",
+     "Stonecunning",
+     "Dwarven Armor Training"
+    ],
+    "size": "Medium",
+    "armor": [
+     "light",
+     "medium"
+    ]
+   },
+   {
+    "name": "Elf (High)",
+    "speed": 30,
+    "bonus": {
+     "dex": 2,
+     "int": 1
+    },
+    "traits": [
+     "Darkvision",
+     "Keen Senses",
+     "Fey Ancestry",
+     "Trance",
+     "Elf Weapon Training",
+     "Cantrip"
+    ],
+    "size": "Medium",
+    "skills": [
+     "perception"
+    ],
+    "weapons": [
+     "Longsword",
+     "Shortsword",
+     "Shortbow",
+     "Longbow"
+    ]
+   },
+   {
+    "name": "Elf (Wood)",
+    "speed": 35,
+    "bonus": {
+     "dex": 2,
+     "wis": 1
+    },
+    "traits": [
+     "Darkvision",
+     "Keen Senses",
+     "Fey Ancestry",
+     "Trance",
+     "Elf Weapon Training",
+     "Fleet of Foot",
+     "Mask of the Wild"
+    ],
+    "size": "Medium",
+    "skills": [
+     "perception"
+    ],
+    "weapons": [
+     "Longsword",
+     "Shortsword",
+     "Shortbow",
+     "Longbow"
+    ]
+   },
+   {
+    "name": "Halfling (Lightfoot)",
+    "speed": 25,
+    "bonus": {
+     "dex": 2,
+     "cha": 1
+    },
+    "traits": [
+     "Lucky",
+     "Brave",
+     "Halfling Nimbleness",
+     "Naturally Stealthy"
+    ],
+    "size": "Small"
+   },
+   {
+    "name": "Halfling (Stout)",
+    "speed": 25,
+    "bonus": {
+     "dex": 2,
+     "con": 1
+    },
+    "traits": [
+     "Lucky",
+     "Brave",
+     "Halfling Nimbleness",
+     "Stout Resilience"
+    ],
+    "size": "Small"
+   },
+   {
+    "name": "Human",
+    "speed": 30,
+    "bonus": {
+     "str": 1,
+     "dex": 1,
+     "con": 1,
+     "int": 1,
+     "wis": 1,
+     "cha": 1
+    },
+    "traits": [],
+    "size": "Medium"
+   },
+   {
+    "name": "Dragonborn",
+    "speed": 30,
+    "bonus": {
+     "str": 2,
+     "cha": 1
+    },
+    "traits": [
+     "Draconic Ancestry",
+     "Breath Weapon",
+     "Damage Resistance"
+    ],
+    "size": "Medium"
+   },
+   {
+    "name": "Gnome (Rock)",
+    "speed": 25,
+    "bonus": {
+     "int": 2,
+     "con": 1
+    },
+    "traits": [
+     "Darkvision",
+     "Gnome Cunning",
+     "Artificer's Lore",
+     "Tinker"
+    ],
+    "size": "Small"
+   },
+   {
+    "name": "Half-Elf",
+    "speed": 30,
+    "bonus": {
+     "cha": 2
+    },
+    "traits": [
+     "Darkvision",
+     "Fey Ancestry",
+     "Skill Versatility"
+    ],
+    "size": "Medium",
+    "choose": {
+     "points": [
+      1,
+      1
+     ],
+     "skills": 2
+    }
+   },
+   {
+    "name": "Half-Orc",
+    "speed": 30,
+    "bonus": {
+     "str": 2,
+     "con": 1
+    },
+    "traits": [
+     "Darkvision",
+     "Menacing",
+     "Relentless Endurance",
+     "Savage Attacks"
+    ],
+    "size": "Medium",
+    "skills": [
+     "intimidation"
+    ]
+   },
+   {
+    "name": "Tiefling",
+    "speed": 30,
+    "bonus": {
+     "cha": 2,
+     "int": 1
+    },
+    "traits": [
+     "Darkvision",
+     "Hellish Resistance",
+     "Infernal Legacy"
+    ],
+    "size": "Medium"
+   }
+  ],
+  "2024": [
+   {
+    "name": "Aasimar",
+    "speed": 30,
+    "bonus": {},
+    "traits": [
+     "Celestial Resistance",
+     "Darkvision",
+     "Healing Hands",
+     "Light Bearer",
+     "Celestial Revelation"
+    ],
+    "size": "Medium"
+   },
+   {
+    "name": "Dragonborn",
+    "speed": 30,
+    "bonus": {},
+    "traits": [
+     "Draconic Ancestry",
+     "Breath Weapon",
+     "Damage Resistance",
+     "Darkvision",
+     "Draconic Flight"
+    ],
+    "size": "Medium"
+   },
+   {
+    "name": "Dwarf",
+    "speed": 30,
+    "bonus": {},
+    "traits": [
+     "Darkvision",
+     "Dwarven Resilience",
+     "Dwarven Toughness",
+     "Stonecunning"
+    ],
+    "size": "Medium",
+    "hpPerLevel": 1
+   },
+   {
+    "name": "Elf",
+    "speed": 30,
+    "bonus": {},
+    "traits": [
+     "Darkvision",
+     "Elven Lineage",
+     "Fey Ancestry",
+     "Keen Senses",
+     "Trance"
+    ],
+    "size": "Medium",
+    "choose": {
+     "skillsFrom": [
+      "insight",
+      "perception",
+      "survival"
+     ],
+     "skills": 1
+    }
+   },
+   {
+    "name": "Gnome",
+    "speed": 30,
+    "bonus": {},
+    "traits": [
+     "Darkvision",
+     "Gnomish Cunning",
+     "Gnomish Lineage"
+    ],
+    "size": "Small"
+   },
+   {
+    "name": "Goliath",
+    "speed": 35,
+    "bonus": {},
+    "traits": [
+     "Giant Ancestry",
+     "Large Form",
+     "Powerful Build"
+    ],
+    "size": "Medium"
+   },
+   {
+    "name": "Halfling",
+    "speed": 30,
+    "bonus": {},
+    "traits": [
+     "Brave",
+     "Halfling Nimbleness",
+     "Luck",
+     "Naturally Stealthy"
+    ],
+    "size": "Small"
+   },
+   {
+    "name": "Human",
+    "speed": 30,
+    "bonus": {},
+    "traits": [
+     "Resourceful",
+     "Skillful",
+     "Versatile"
+    ],
+    "size": "Medium",
+    "choose": {
+     "skills": 1
+    }
+   },
+   {
+    "name": "Orc",
+    "speed": 30,
+    "bonus": {},
+    "traits": [
+     "Adrenaline Rush",
+     "Darkvision",
+     "Relentless Endurance"
+    ],
+    "size": "Medium"
+   },
+   {
+    "name": "Tiefling",
+    "speed": 30,
+    "bonus": {},
+    "traits": [
+     "Darkvision",
+     "Fiendish Legacy",
+     "Otherworldly Presence"
+    ],
+    "size": "Medium"
+   }
+  ]
+ },
+ "backgrounds": {
+  "2014": [
+   {
+    "name": "Acolyte",
+    "skills": [
+     "insight",
+     "religion"
+    ],
+    "tool": "",
+    "kit": [
+     "Holy Symbol",
+     "Book",
+     "Incense (1 stick)",
+     "Incense (1 stick)",
+     "Incense (1 stick)",
+     "Incense (1 stick)",
+     "Incense (1 stick)",
+     "Vestments",
+     "Common Clothes"
+    ],
+    "kitGold": 15
+   },
+   {
+    "name": "Charlatan",
+    "skills": [
+     "deception",
+     "sleightOfHand"
+    ],
+    "tool": "Disguise kit, forgery kit"
+   },
+   {
+    "name": "Criminal",
+    "skills": [
+     "deception",
+     "stealth"
+    ],
+    "tool": "Thieves' tools, a gaming set"
+   },
+   {
+    "name": "Entertainer",
+    "skills": [
+     "acrobatics",
+     "performance"
+    ],
+    "tool": "Disguise kit, a musical instrument"
+   },
+   {
+    "name": "Folk Hero",
+    "skills": [
+     "animalHandling",
+     "survival"
+    ],
+    "tool": "Artisan's tools, vehicles (land)"
+   },
+   {
+    "name": "Guild Artisan",
+    "skills": [
+     "insight",
+     "persuasion"
+    ],
+    "tool": "Artisan's tools"
+   },
+   {
+    "name": "Hermit",
+    "skills": [
+     "medicine",
+     "religion"
+    ],
+    "tool": "Herbalism kit"
+   },
+   {
+    "name": "Noble",
+    "skills": [
+     "history",
+     "persuasion"
+    ],
+    "tool": "A gaming set"
+   },
+   {
+    "name": "Outlander",
+    "skills": [
+     "athletics",
+     "survival"
+    ],
+    "tool": "A musical instrument"
+   },
+   {
+    "name": "Sage",
+    "skills": [
+     "arcana",
+     "history"
+    ],
+    "tool": ""
+   },
+   {
+    "name": "Sailor",
+    "skills": [
+     "athletics",
+     "perception"
+    ],
+    "tool": "Navigator's tools, vehicles (water)"
+   },
+   {
+    "name": "Soldier",
+    "skills": [
+     "athletics",
+     "intimidation"
+    ],
+    "tool": "A gaming set, vehicles (land)"
+   },
+   {
+    "name": "Urchin",
+    "skills": [
+     "sleightOfHand",
+     "stealth"
+    ],
+    "tool": "Disguise kit, thieves' tools"
+   }
+  ],
+  "2024": [
+   {
+    "name": "Acolyte",
+    "skills": [
+     "insight",
+     "religion"
+    ],
+    "tool": "Calligrapher's Supplies",
+    "abilities": [
+     "int",
+     "wis",
+     "cha"
+    ],
+    "feat": "Magic Initiate (Cleric)",
+    "kit": [
+     "Calligrapher's Supplies",
+     "Book",
+     "Holy Symbol",
+     "Parchment (1 sheet)",
+     "Parchment (1 sheet)",
+     "Parchment (1 sheet)",
+     "Parchment (1 sheet)",
+     "Parchment (1 sheet)",
+     "Parchment (1 sheet)",
+     "Parchment (1 sheet)",
+     "Parchment (1 sheet)",
+     "Parchment (1 sheet)",
+     "Parchment (1 sheet)",
+     "Robe"
+    ],
+    "kitGold": 8
+   },
+   {
+    "name": "Artisan",
+    "skills": [
+     "investigation",
+     "persuasion"
+    ],
+    "tool": "Artisan's Tools",
+    "abilities": [
+     "str",
+     "dex",
+     "int"
+    ],
+    "feat": "Crafter"
+   },
+   {
+    "name": "Charlatan",
+    "skills": [
+     "deception",
+     "sleightOfHand"
+    ],
+    "tool": "Forgery Kit",
+    "abilities": [
+     "dex",
+     "con",
+     "cha"
+    ],
+    "feat": "Skilled"
+   },
+   {
+    "name": "Criminal",
+    "skills": [
+     "sleightOfHand",
+     "stealth"
+    ],
+    "tool": "Thieves' Tools",
+    "abilities": [
+     "dex",
+     "con",
+     "int"
+    ],
+    "feat": "Alert",
+    "kit": [
+     "Dagger",
+     "Dagger",
+     "Thieves' Tools",
+     "Crowbar",
+     "Pouch",
+     "Pouch",
+     "Traveler's Clothes"
+    ],
+    "kitGold": 16
+   },
+   {
+    "name": "Entertainer",
+    "skills": [
+     "acrobatics",
+     "performance"
+    ],
+    "tool": "Musical Instrument",
+    "abilities": [
+     "str",
+     "dex",
+     "cha"
+    ],
+    "feat": "Musician"
+   },
+   {
+    "name": "Farmer",
+    "skills": [
+     "animalHandling",
+     "nature"
+    ],
+    "tool": "Carpenter's Tools",
+    "abilities": [
+     "str",
+     "con",
+     "wis"
+    ],
+    "feat": "Tough"
+   },
+   {
+    "name": "Guard",
+    "skills": [
+     "athletics",
+     "perception"
+    ],
+    "tool": "Gaming Set",
+    "abilities": [
+     "str",
+     "int",
+     "wis"
+    ],
+    "feat": "Alert"
+   },
+   {
+    "name": "Guide",
+    "skills": [
+     "stealth",
+     "survival"
+    ],
+    "tool": "Cartographer's Tools",
+    "abilities": [
+     "dex",
+     "con",
+     "wis"
+    ],
+    "feat": "Magic Initiate (Druid)"
+   },
+   {
+    "name": "Hermit",
+    "skills": [
+     "medicine",
+     "religion"
+    ],
+    "tool": "Herbalism Kit",
+    "abilities": [
+     "con",
+     "wis",
+     "cha"
+    ],
+    "feat": "Healer"
+   },
+   {
+    "name": "Merchant",
+    "skills": [
+     "animalHandling",
+     "persuasion"
+    ],
+    "tool": "Navigator's Tools",
+    "abilities": [
+     "con",
+     "int",
+     "cha"
+    ],
+    "feat": "Lucky"
+   },
+   {
+    "name": "Noble",
+    "skills": [
+     "history",
+     "persuasion"
+    ],
+    "tool": "Gaming Set",
+    "abilities": [
+     "str",
+     "int",
+     "cha"
+    ],
+    "feat": "Skilled"
+   },
+   {
+    "name": "Sage",
+    "skills": [
+     "arcana",
+     "history"
+    ],
+    "tool": "Calligrapher's Supplies",
+    "abilities": [
+     "con",
+     "int",
+     "wis"
+    ],
+    "feat": "Magic Initiate (Wizard)",
+    "kit": [
+     "Quarterstaff",
+     "Calligrapher's Supplies",
+     "Book",
+     "Parchment (1 sheet)",
+     "Parchment (1 sheet)",
+     "Parchment (1 sheet)",
+     "Parchment (1 sheet)",
+     "Parchment (1 sheet)",
+     "Parchment (1 sheet)",
+     "Parchment (1 sheet)",
+     "Parchment (1 sheet)",
+     "Robe"
+    ],
+    "kitGold": 8
+   },
+   {
+    "name": "Sailor",
+    "skills": [
+     "acrobatics",
+     "perception"
+    ],
+    "tool": "Navigator's Tools",
+    "abilities": [
+     "str",
+     "dex",
+     "wis"
+    ],
+    "feat": "Tavern Brawler"
+   },
+   {
+    "name": "Scribe",
+    "skills": [
+     "investigation",
+     "perception"
+    ],
+    "tool": "Calligrapher's Supplies",
+    "abilities": [
+     "dex",
+     "int",
+     "wis"
+    ],
+    "feat": "Skilled"
+   },
+   {
+    "name": "Soldier",
+    "skills": [
+     "athletics",
+     "intimidation"
+    ],
+    "tool": "Gaming Set",
+    "abilities": [
+     "str",
+     "dex",
+     "con"
+    ],
+    "feat": "Savage Attacker",
+    "kit": [
+     "Spear",
+     "Shortbow",
+     "Arrows (20)",
+     "Gaming Set",
+     "Healer's Kit",
+     "Quiver",
+     "Traveler's Clothes"
+    ],
+    "kitGold": 14
+   },
+   {
+    "name": "Wayfarer",
+    "skills": [
+     "insight",
+     "stealth"
+    ],
+    "tool": "Thieves' Tools",
+    "abilities": [
+     "dex",
+     "wis",
+     "cha"
+    ],
+    "feat": "Lucky"
+   }
+  ]
+ },
+ "standardArray": [
+  15,
+  14,
+  13,
+  12,
+  10,
+  8
+ ],
+ "pointBuy": {
+  "budget": 27,
+  "cost": {
+   "8": 0,
+   "9": 1,
+   "10": 2,
+   "11": 3,
+   "12": 4,
+   "13": 5,
+   "14": 7,
+   "15": 9
+  }
+ },
+ "guides": {
+  "2014": "https://rpgbot.net/dnd5/characters/classes/%s/",
+  "2024": "https://rpgbot.net/2024-dnd/classes/%s/"
+ },
+ "magicItems": [
+  {
+   "name": "Cloak of Protection",
+   "attunement": true,
+   "effect": {
+    "ac": 1,
+    "saves": 1
+   },
+   "weight": 1
+  },
+  {
+   "name": "Ring of Protection",
+   "attunement": true,
+   "effect": {
+    "ac": 1,
+    "saves": 1
+   },
+   "weight": 0
+  },
+  {
+   "name": "Bracers of Defense",
+   "attunement": true,
+   "effect": {
+    "unarmoredAc": 2
+   },
+   "weight": 1
+  },
+  {
+   "name": "Amulet of Health",
+   "attunement": true,
+   "effect": {
+    "score": {
+     "con": 19
+    }
+   },
+   "weight": 1
+  },
+  {
+   "name": "Gauntlets of Ogre Power",
+   "attunement": true,
+   "effect": {
+    "score": {
+     "str": 19
+    }
+   },
+   "weight": 2
+  },
+  {
+   "name": "Headband of Intellect",
+   "attunement": true,
+   "effect": {
+    "score": {
+     "int": 19
+    }
+   },
+   "weight": 1
+  },
+  {
+   "name": "Belt of Hill Giant Strength",
+   "attunement": true,
+   "effect": {
+    "score": {
+     "str": 21
+    }
+   },
+   "weight": 1
+  },
+  {
+   "name": "Belt of Stone Giant Strength",
+   "attunement": true,
+   "effect": {
+    "score": {
+     "str": 23
+    }
+   },
+   "weight": 1
+  },
+  {
+   "name": "Belt of Fire Giant Strength",
+   "attunement": true,
+   "effect": {
+    "score": {
+     "str": 25
+    }
+   },
+   "weight": 1
+  },
+  {
+   "name": "Belt of Cloud Giant Strength",
+   "attunement": true,
+   "effect": {
+    "score": {
+     "str": 27
+    }
+   },
+   "weight": 1
+  },
+  {
+   "name": "Belt of Storm Giant Strength",
+   "attunement": true,
+   "effect": {
+    "score": {
+     "str": 29
+    }
+   },
+   "weight": 1
+  },
+  {
+   "name": "Boots of Speed",
+   "attunement": true,
+   "effect": {},
+   "weight": 1
+  },
+  {
+   "name": "Boots of Elvenkind",
+   "attunement": false,
+   "effect": {},
+   "weight": 1
+  },
+  {
+   "name": "Cloak of Elvenkind",
+   "attunement": true,
+   "effect": {},
+   "weight": 1
+  },
+  {
+   "name": "Bag of Holding",
+   "attunement": false,
+   "effect": {},
+   "weight": 5
+  },
+  {
+   "name": "Immovable Rod",
+   "attunement": false,
+   "effect": {},
+   "weight": 2
+  },
+  {
+   "name": "Wand of Magic Missiles",
+   "attunement": false,
+   "effect": {},
+   "weight": 1
+  },
+  {
+   "name": "Wand of the War Mage, +1",
+   "attunement": true,
+   "effect": {
+    "spellAttack": 1
+   },
+   "weight": 1
+  },
+  {
+   "name": "Rod of the Pact Keeper, +1",
+   "attunement": true,
+   "effect": {
+    "spellAttack": 1,
+    "spellDc": 1
+   },
+   "weight": 2
+  },
+  {
+   "name": "Ioun Stone of Protection",
+   "attunement": true,
+   "effect": {
+    "ac": 1
+   },
+   "weight": 0
+  },
+  {
+   "name": "Stone of Good Luck (Luckstone)",
+   "attunement": true,
+   "effect": {
+    "saves": 1
+   },
+   "weight": 0
+  },
+  {
+   "name": "Potion of Healing",
+   "attunement": false,
+   "effect": {},
+   "weight": 0.5
+  },
+  {
+   "name": "Potion of Greater Healing",
+   "attunement": false,
+   "effect": {},
+   "weight": 0.5
+  },
+  {
+   "name": "Sending Stones",
+   "attunement": false,
+   "effect": {},
+   "weight": 0
+  },
+  {
+   "name": "Goggles of Night",
+   "attunement": false,
+   "effect": {},
+   "weight": 0
+  },
+  {
+   "name": "Gloves of Thievery",
+   "attunement": false,
+   "effect": {},
+   "weight": 0
+  },
+  {
+   "name": "Pearl of Power",
+   "attunement": true,
+   "effect": {},
+   "weight": 0
+  },
+  {
+   "name": "Necklace of Adaptation",
+   "attunement": true,
+   "effect": {},
+   "weight": 0
+  },
+  {
+   "name": "Winged Boots",
+   "attunement": true,
+   "effect": {},
+   "weight": 1
+  },
+  {
+   "name": "Ring of Free Action",
+   "attunement": true,
+   "effect": {},
+   "weight": 0
+  }
+ ],
+ "styles": [
+  {
+   "name": "Archery",
+   "effect": {
+    "rangedAttack": 2
+   }
+  },
+  {
+   "name": "Dueling",
+   "effect": {
+    "oneHandedDamage": 2
+   }
+  },
+  {
+   "name": "Thrown Weapon Fighting",
+   "effect": {
+    "thrownDamage": 2
+   }
+  },
+  {
+   "name": "Defense",
+   "effect": {
+    "armoredAc": 1
+   }
+  }
+ ],
+ "feats": [
+  {
+   "name": "Actor"
+  },
+  {
+   "name": "Alert",
+   "initiative": true
+  },
+  {
+   "name": "Athlete"
+  },
+  {
+   "name": "Charger"
+  },
+  {
+   "name": "Chef"
+  },
+  {
+   "name": "Crafter"
+  },
+  {
+   "name": "Crossbow Expert"
+  },
+  {
+   "name": "Crusher"
+  },
+  {
+   "name": "Defensive Duelist"
+  },
+  {
+   "name": "Dual Wielder"
+  },
+  {
+   "name": "Durable"
+  },
+  {
+   "name": "Elemental Adept"
+  },
+  {
+   "name": "Fey Touched"
+  },
+  {
+   "name": "Grappler"
+  },
+  {
+   "name": "Great Weapon Master"
+  },
+  {
+   "name": "Healer"
+  },
+  {
+   "name": "Heavily Armored",
+   "armor": [
+    "heavy"
+   ]
+  },
+  {
+   "name": "Heavy Armor Master"
+  },
+  {
+   "name": "Inspiring Leader"
+  },
+  {
+   "name": "Keen Mind"
+  },
+  {
+   "name": "Lightly Armored",
+   "armor": [
+    "light"
+   ],
+   "armor2024": [
+    "light",
+    "shields"
+   ]
+  },
+  {
+   "name": "Lucky"
+  },
+  {
+   "name": "Mage Slayer"
+  },
+  {
+   "name": "Magic Initiate"
+  },
+  {
+   "name": "Martial Adept"
+  },
+  {
+   "name": "Martial Weapon Training",
+   "weapons": [
+    "martial"
+   ],
+   "armor": [
+    "shields"
+   ],
+   "rules": "2024"
+  },
+  {
+   "name": "Medium Armor Master",
+   "dexMax": 3
+  },
+  {
+   "name": "Mobile",
+   "speed": 10,
+   "rules": "2014"
+  },
+  {
+   "name": "Moderately Armored",
+   "armor": [
+    "medium",
+    "shields"
+   ]
+  },
+  {
+   "name": "Mounted Combatant"
+  },
+  {
+   "name": "Musician"
+  },
+  {
+   "name": "Observant",
+   "passive": 5,
+   "rules": "2014"
+  },
+  {
+   "name": "Observant",
+   "rules": "2024"
+  },
+  {
+   "name": "Piercer"
+  },
+  {
+   "name": "Poisoner"
+  },
+  {
+   "name": "Polearm Master"
+  },
+  {
+   "name": "Resilient",
+   "saveChoice": true
+  },
+  {
+   "name": "Ritual Caster"
+  },
+  {
+   "name": "Savage Attacker"
+  },
+  {
+   "name": "Sentinel"
+  },
+  {
+   "name": "Shadow Touched"
+  },
+  {
+   "name": "Sharpshooter"
+  },
+  {
+   "name": "Shield Master"
+  },
+  {
+   "name": "Skill Expert"
+  },
+  {
+   "name": "Skilled"
+  },
+  {
+   "name": "Slasher"
+  },
+  {
+   "name": "Speedy",
+   "speed": 10,
+   "rules": "2024"
+  },
+  {
+   "name": "Spell Sniper"
+  },
+  {
+   "name": "Tavern Brawler"
+  },
+  {
+   "name": "Telekinetic"
+  },
+  {
+   "name": "Telepathic"
+  },
+  {
+   "name": "Tough",
+   "hpPerLevel": 2
+  },
+  {
+   "name": "War Caster"
+  },
+  {
+   "name": "Weapon Master",
+   "rules": "2014"
+  }
+ ]
+}

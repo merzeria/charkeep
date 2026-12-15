@@ -1,0 +1,109 @@
+# Omasheet
+
+![Omasheet showing a fighter's weapons, armor and gear, with Armor Class and carried weight beside them](docs/screenshot.png)
+
+Make D&D 5e characters, keep what they carry, and level them up one step at a time, with everything written to a PDF sheet. Omasheet works on the characters kept by the Omasheet panel in the Omarchy bar, which handles dice, hit points and XP at the table; the app takes what needs choices.
+
+## A new character
+
+N makes one without D&D Beyond, by the 2014 or the 2024 rules, chosen per character:
+
+- **Name and class**, with the rules and milestone or XP levelling, and a link to rpgbot.net's guide to the class.
+- **Species** and **background**, or another by name, looked up on the [D&D 5e Wiki](https://dnd-5e.fandom.com) with Enter: a Giff or a Haunted One comes with its speed, size, traits, training, skills and belongings. One the wiki doesn't have can still be your own. The 2014 species give their increases, the 2024 backgrounds theirs (+2 and +1, or +1 to all three), and each its skills, tools and origin feat.
+- **Ability scores**: the standard array, point buy (27 points), or 4d6 drop the lowest, rolled once from the system's random source. ← → move a score.
+- **Skills** from the class's list, beside those the background and species give.
+- **Starting equipment**: the class's kit (the 2024 Player's Handbook's) or its gold, and the background's belongings (for the SRD's backgrounds) or its gold.
+- **Spells**, for classes that cast at level 1.
+- **Review**, then it's made, ready to print with S.
+
+## What they carry
+
+E opens the character's equipment, and A adds to it from the SRD's weapons, armor, gear and magic items, the D&D 5e Wiki's 700 magic items (type two letters to see them), or anything typed by name, a homebrew weapon with its own damage included. A magic item from the wiki knows whether it needs attunement, and simple bonuses on its page (+1 to AC and saving throws, a spell attack bonus, Constitution 19) count once it's attuned.
+
+- **Weapons** show their attack bonus and damage as the character uses them: Finesse takes the better of Strength and Dexterity, proficiency follows the class and species (P overrides it), +1 to +3 weapons, Archery and Dueling, Mastery in the 2024 rules, and an Unarmed Strike with a monk's die.
+- **Armor Class** from the armor worn, its Dexterity limit, a shield, Unarmored Defense, Defense, magic items such as a Ring of Protection, and anything else as a bonus, with each part listed. Warnings come for armor the character isn't trained in, too little Strength, and Stealth disadvantage.
+- **Gear and coins**, counted and weighed against what the character can carry.
+- **Magic items** with attunement, up to three; attuned items that set a score or add to saves count.
+
+W writes the attacks, Armor Class, coins, gear and attuned items to the sheet.
+
+## Bonuses and traits
+
+B opens what the rules can't know about a character, for homebrew, a species from another book (Giff, say), or a feat Omasheet has no numbers for:
+
+- **Bonuses** to hit point maximum, Armor Class, initiative, speed, saving throws, Passive Perception, attack and damage rolls, and spell save DC and attack. ← → changes the highlighted one, Del sets it back to none.
+- **Feats**, picked from a list or typed. Those with numbers count: Tough adds its hit points for every level, Alert, Mobile and Speedy, Observant, Resilient (Wisdom), Medium Armor Master, and the armor and weapon training feats.
+- **Proficiencies**: skills, expertise, saving throws, armor, weapons, tools and languages.
+- **Traits**, as text, which go on the printable sheet with the character's features.
+
+For a character with a sheet, the sheet's own hit points, saves, skills and speed stay the sheet's; the bonuses count in its attacks and Armor Class.
+
+## A printable sheet
+
+S makes a fresh copy of the official fillable sheet (downloaded once from Wizards of the Coast and checked) filled with the character: scores, saves and skills ticked, attacks, equipment, features, proficiencies, spells and slots. It goes in `~/Documents/Omasheet/`, never over an existing file, and becomes the sheet of a character who had none. A D&D Beyond export can be copied onto it too, to print on the plain sheet.
+
+## Levelling up
+
+A level-up goes through:
+
+- **Hit points**: the average, or one roll (from the system's random source) that stands once it's made.
+- **Ability or feat**, at an Ability Score Improvement: +2 to one score or +1 to two, or a feat from the wiki's list (the 2024 rules' General feats, Epic Boons from level 19), with the +1 most 2024 feats bring. A raised score carries through to everything that uses it: the modifier, saves, skills, passives, initiative, spell save DC and attack, the attack and damage of weapons that use it, and hit points for Constitution.
+- **Subclass**, when its level comes, or once for a character whose subclass Omasheet doesn't know yet. Pick from the wikis' list, look one up by name, or paste a link to its page on dnd5e.wikidot.com, dnd2024.wikidot.com, dandwiki.com or dnd-5e.fandom.com (such as `https://dnd-5e.fandom.com/wiki/Fighter#Rune_Knight`). Its features arrive at their levels from then on.
+- **Spells**, for casters (Eldritch Knights and Arcane Tricksters too): the class's list, up to the highest level the new slots reach, with the class table's counts as a guide.
+- **Review**: everything that changes, before anything is written.
+
+Writing a level updates the class and level, proficiency bonus and everything proficient, maximum hit points and hit dice, spell slots, the chosen spells (on the official sheet's lines for their level, or in a D&D Beyond export's spell table), and adds the new features with links to their pages. The previous file is kept beside the sheet as `<name>.pdf.bak`. Anything Omasheet can't decide for the player, such as Armor Class after a Dexterity increase, is listed when it's done.
+
+It works with the official fillable 5e sheet and with D&D Beyond's PDF exports. Characters without a sheet level up in the character list only. G opens rpgbot.net's guide to the character's class, for what to pick.
+
+## Shortcuts
+
+| Key | Action |
+| --- | --- |
+| Space | Level up, then go on to the next step |
+| Esc | Go back a step, or leave a search field |
+| ↑ ↓ | Choose a character, or move through a list |
+| Enter | Pick what's highlighted in a list |
+| ← → | Lower or raise the highlighted value |
+| A / R | Average or rolled hit points; on the Equipment and Bonuses pages A adds, in the builder R rolls |
+| F | Switch between ability scores and a feat |
+| / | Search the list |
+| N | Make a new character |
+| E | Equipment, and back |
+| B | Bonuses, feats, proficiencies and traits |
+| Del | Remove the highlighted item |
+| P | Proficient with the highlighted weapon, or not |
+| T | Attune to the highlighted magic item, or end it |
+| Shift ← → | Change coins by 10 |
+| W | Write equipment to the sheet |
+| S | Make a fresh printable sheet |
+| G | Open rpgbot.net's guide to the class |
+| O | Open the character's sheet |
+| ? | Show or hide the shortcuts |
+| Q | Quit (asks first in the middle of a level-up or a new character) |
+
+## Where things come from
+
+- Characters: `~/.local/share/omasheet/characters.json`, shared with the [Omasheet bar plugin](https://github.com/merzeria/omasheet-plugin); either can change it and the other follows. `OMASHEET_STORE=<file> omasheet` uses another list, to try things on made-up characters.
+- Class tables, subclasses, feats and spells: [dnd5e.wikidot.com](https://dnd5e.wikidot.com) for the 2014 rules and [dnd2024.wikidot.com](https://dnd2024.wikidot.com) for 2024, and a subclass's features from a page there or on [dandwiki.com](https://www.dandwiki.com) (homebrew). Only names, levels and table values are used, with links to the pages, and they're kept for 30 days in `~/.cache/omasheet`.
+- Species, backgrounds, magic items and the 2014 books' subclasses beyond those: [the D&D 5e Wiki on Fandom](https://dnd-5e.fandom.com), read through its MediaWiki API and kept for 30 days in `~/.cache/omasheet`. Only names, numbers and short facts are used, with a link to the page.
+- Weapons, armor, gear, magic items, feats, species, backgrounds and kits: `src/rules.json`, from the System Reference Document 5.1 and 5.2 by Wizards of the Coast, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- The blank sheet: [the official fillable 5e character sheet](https://media.wizards.com/2016/dnd/downloads/5E_CharacterSheet_Fillable.pdf), cached in `~/.cache/omasheet`.
+- Class guides: [rpgbot.net](https://rpgbot.net), opened in the browser.
+- Reading and writing sheets needs Python 3 and pypdf (`omarchy pkg add python-pypdf`); `src/sheet.py`, compiled into the app, does it.
+
+`omasheet <id>` opens with that character selected; the bar plugin's level-up box has a button for it.
+
+## Building
+
+It builds on Arch and Omarchy with Qt 6:
+
+```bash
+omarchy pkg add base-devel cmake qt6-base qt6-declarative qt6-svg qt6-wayland python-pypdf
+git clone https://github.com/merzeria/omasheet.git && cd omasheet
+bin/build
+bin/test
+cmake --install build --prefix ~/.local   # adds it to the app launcher
+```
+
+`bin/test` runs the app's tests offscreen, including a level-up, a new character and equipment driven through the window with the keyboard, and `tests/test_sheet.py` for the sheet and wiki handling.

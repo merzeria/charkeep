@@ -1,0 +1,713 @@
+#include "backend.h"
+#include "character.h"
+
+#include <QDesktopServices>
+#include <QDir>
+#include <QEventLoopLocker>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QProcess>
+#include <QRandomGenerator>
+#include <QRegularExpression>
+#include <QSaveFile>
+#include <QStandardPaths>
+#include <QUrl>
+#include <memory>
+
+namespace {
+
+const int kXpForLevel[20] = {0,     300,    900,    2700,   6500,   14000,  23000,  34000,  48000,  64000,
+                             85000, 100000, 120000, 140000, 165000, 195000, 225000, 265000, 305000, 355000};
+const QStringList kAbilities{"str", "dex", "con", "int", "wis", "cha"};
+const int kMaxCharacters = 50;
+
+// sheet.py is compiled into the binary and runs from the cache, rewritten
+// only when this build's copy differs from the one there.
+QStringList bundledHelper() {
+    QFile source(":/sheet.py");
+    if (!source.open(QIODevice::ReadOnly))
+        return {};
+    const QByteArray code = source.readAll();
+    const QString directory = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+    const QString path = directory + "/sheet.py";
+    QFile existing(path);
+    if (!existing.open(QIODevice::ReadOnly) || existing.readAll() != code) {
+        existing.close();
+        QDir().mkpath(directory);
+        QSaveFile out(path);
+        out.setDirectWriteFallback(false);
+        if (!out.open(QIODevice::WriteOnly) || out.write(code) != code.size() || !out.commit())
+            return {};
+    }
+    return {"python3", "-I", path};
+}
+
+int levelOf(const QVariantMap &c) {
+    return c.value("milestone").toBool() ? qBound(1, c.value("level").toInt(), 20)
+                                         : Backend::levelForXp(c.value("xp").toInt());
+}
+
+int sheetLevelOf(const QVariantMap &c) {
+    return c.contains("sheetLevel") ? qBound(1, c.value("sheetLevel").toInt(), 20) : levelOf(c);
+}
+
+// Eldritch Knights and Arcane Tricksters cast from the wizard's list with a
+// third of a caster's slots, which their class table doesn't show.
+bool thirdCaster(const QString &subclass) {
+    return subclass.compare("Eldritch Knight", Qt::CaseInsensitive) == 0
+           || subclass.compare("Arcane Trickster", Qt::CaseInsensitive) == 0;
+}
+
+QString signedNumber(int n) {
+    return n >= 0 ? QStringLiteral("+%1").arg(n) : QString::number(n);
+}
+
+} // namespace
+
+Backend::Backend(const QString &storePath, const QStringList &helper, QObject *parent)
+    : QObject(parent), m_storePath(storePath.isEmpty() ? defaultStorePath() : storePath),
+      m_helper(helper.isEmpty() ? bundledHelper() : helper) {
+    // The bar plugin writes the store too; follow it, once its write settles.
+    m_reload.setSingleShot(true);
+    m_reload.setInterval(150);
+    connect(&m_reload, &QTimer::timeout, this, &Backend::load);
+    connect(&m_watcher, &QFileSystemWatcher::fileChanged, &m_reload, qOverload<>(&QTimer::start));
+    connect(&m_watcher, &QFileSystemWatcher::directoryChanged, &m_reload, qOverload<>(&QTimer::start));
+    load();
+}
+
+QString Backend::defaultStorePath() {
+    // OMASHEET_STORE points the app at another list, to try it on made-up
+    // characters without touching the real ones.
+    const QString other = qEnvironmentVariable("OMASHEET_STORE");
+    if (!other.isEmpty())
+        return other;
+    return QDir::homePath() + "/.local/share/omasheet/characters.json";
+}
+
+int Backend::levelForXp(int xp) {
+    int level = 1;
+    for (int i = 1; i < 20; ++i)
+        if (xp >= kXpForLevel[i])
+            level = i + 1;
+    return level;
+}
+
+int Backend::xpForLevel(int level) {
+    return kXpForLevel[qBound(1, level, 20) - 1];
+}
+
+// ---------------------------------------------------------------- the store
+
+void Backend::watch() {
+    // A write replaces the file, which drops it from the watcher, so it is
+    // added again each time; the nearest folder that exists catches the store
+    // appearing for the first time.
+    if (!m_watcher.files().isEmpty())
+        m_watcher.removePaths(m_watcher.files());
+    if (!m_watcher.directories().isEmpty())
+        m_watcher.removePaths(m_watcher.directories());
+    if (QFileInfo::exists(m_storePath))
+        m_watcher.addPath(m_storePath);
+    QString folder = QFileInfo(m_storePath).absolutePath();
+    while (!QFileInfo::exists(folder) && folder != "/")
+        folder = QFileInfo(folder).absolutePath();
+    m_watcher.addPath(folder);
+}
+
+void Backend::load() {
+    watch();
+    const QString keep = character().value("id").toString();
+    static const QRegularExpression validId("^[a-z0-9-]{1,40}$");
+    QVariantList list;
+    QFile file(m_storePath);
+    m_storeMissing = !file.exists();
+    if (file.open(QIODevice::ReadOnly)) {
+        const QJsonArray array = QJsonDocument::fromJson(file.readAll()).object().value("characters").toArray();
+        for (const QJsonValue &value : array) {
+            QVariantMap c = value.toObject().toVariantMap();
+            if (!validId.match(c.value("id").toString()).hasMatch() || c.value("name").toString().trimmed().isEmpty())
+                continue;
+            c["levelNow"] = levelOf(c);
+            c["sheetLevel"] = sheetLevelOf(c);
+            c["due"] = levelOf(c) > sheetLevelOf(c);
+            list << c;
+            if (list.size() >= kMaxCharacters)
+                break;
+        }
+    }
+    m_characters = list;
+    m_current = list.isEmpty() ? -1 : 0;
+    for (int i = 0; i < list.size(); ++i)
+        if (list[i].toMap().value("id").toString() == keep)
+            m_current = i;
+    emit charactersChanged();
+    emit currentChanged();
+    if (m_leveling && character().value("id").toString() != m_levelingId)
+        cancelLevelUp();
+}
+
+bool Backend::saveCharacter(const QString &id, const std::function<void(QJsonObject &)> &change) {
+    // Read again right before writing, so what the plugin wrote meanwhile
+    // stays, as do the fields this app doesn't know.
+    QFile file(m_storePath);
+    if (!file.open(QIODevice::ReadOnly)) {
+        fail("store");
+        return false;
+    }
+    QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
+    file.close();
+    QJsonArray list = root.value("characters").toArray();
+    bool found = false;
+    for (int i = 0; i < list.size() && !found; ++i) {
+        QJsonObject c = list[i].toObject();
+        if (c.value("id").toString() == id) {
+            change(c);
+            list[i] = c;
+            found = true;
+        }
+    }
+    if (!found) {
+        fail("store");
+        return false;
+    }
+    root["characters"] = list;
+    const QByteArray data = QJsonDocument(root).toJson(QJsonDocument::Indented);
+    QSaveFile out(m_storePath);
+    out.setDirectWriteFallback(false);
+    if (!out.open(QIODevice::WriteOnly) || out.write(data) != data.size() || !out.commit()) {
+        fail("store");
+        return false;
+    }
+    return true;
+}
+
+void Backend::setCurrent(int index) {
+    if (index < 0 || index >= m_characters.size() || index == m_current || m_leveling)
+        return;
+    m_current = index;
+    dismissResult();
+    emit currentChanged();
+}
+
+void Backend::selectId(const QString &id) {
+    for (int i = 0; i < m_characters.size(); ++i)
+        if (m_characters[i].toMap().value("id").toString() == id)
+            setCurrent(i);
+}
+
+QVariantMap Backend::character() const {
+    return m_characters.value(m_current).toMap();
+}
+
+int Backend::targetLevel() const {
+    const QVariantMap c = character();
+    if (c.isEmpty())
+        return 0;
+    const int sheet = sheetLevelOf(c);
+    if (sheet >= 20)
+        return 0;
+    // One level at a time, so each level's choices are its own. A milestone
+    // character levels when the table says so.
+    if (levelOf(c) > sheet || c.value("milestone").toBool())
+        return sheet + 1;
+    return 0;
+}
+
+int Backend::xpNeeded() const {
+    const QVariantMap c = character();
+    if (c.isEmpty() || c.value("milestone").toBool() || sheetLevelOf(c) >= 20)
+        return 0;
+    return qMax(0, xpForLevel(sheetLevelOf(c) + 1) - c.value("xp").toInt());
+}
+
+QString Backend::rules() const {
+    return character().value("rules").toString() == "2024" ? "2024" : "2014";
+}
+
+// ---------------------------------------------------------------- the helper
+
+void Backend::run(const QString &job, const QStringList &args, std::function<void(const QJsonObject &)> done,
+                  bool always, bool quiet) {
+    if (m_helper.isEmpty()) {
+        fail("python");
+        return;
+    }
+    auto *process = new QProcess(this);
+    // Closing the window mid-write still lets the write finish.
+    auto locker = std::make_shared<QEventLoopLocker>();
+    const int session = m_session;
+    setLoading(job, true);
+    connect(process, &QProcess::finished, this,
+            [this, process, job, session, always, quiet, done, locker](int, QProcess::ExitStatus status) {
+                process->deleteLater();
+                const QJsonObject reply = QJsonDocument::fromJson(process->readAllStandardOutput().trimmed()).object();
+                const bool ok = status == QProcess::NormalExit && reply.value("ok").toBool();
+                // The error is recorded before the job stops loading, so a
+                // caller watching the loading list sees why.
+                if (!ok && !quiet && (always || session == m_session))
+                    fail(reply.isEmpty() || status != QProcess::NormalExit ? QStringLiteral("helper") : reply.value("error").toString());
+                if (!ok && quiet)
+                    m_quietError = reply.value("error").toString();
+                setLoading(job, false);
+                if (ok && (always || session == m_session))
+                    done(reply);
+            });
+    connect(process, &QProcess::errorOccurred, this, [this, process, job](QProcess::ProcessError error) {
+        if (error != QProcess::FailedToStart)
+            return;
+        process->deleteLater();
+        setLoading(job, false);
+        fail("python");
+    });
+    process->start(m_helper.first(), m_helper.mid(1) + args);
+}
+
+void Backend::setLoading(const QString &job, bool on) {
+    if (on)
+        m_loading << job;
+    else
+        m_loading.removeOne(job);
+    emit loadingChanged();
+    emit wizardChanged();
+}
+
+void Backend::fail(const QString &code) {
+    m_error = code.isEmpty() ? QStringLiteral("helper") : code;
+    emit errorChanged();
+}
+
+void Backend::clearError() {
+    if (m_error.isEmpty())
+        return;
+    m_error.clear();
+    emit errorChanged();
+}
+
+// ---------------------------------------------------------------- the level-up
+
+void Backend::startLevelUp() {
+    const QVariantMap c = character();
+    const int to = targetLevel();
+    if (c.isEmpty() || to == 0 || m_leveling)
+        return;
+    ++m_session;
+    m_leveling = true;
+    m_levelingId = c.value("id").toString();
+    m_from = sheetLevelOf(c);
+    m_to = to;
+    m_plan.clear();
+    m_steps.clear();
+    m_step = 0;
+    m_choices = {{"asiMode", "scores"}};
+    m_subclasses.clear();
+    m_feats.clear();
+    m_spells.clear();
+    m_spellsFor.clear();
+    m_result.clear();
+    clearError();
+    emit resultChanged();
+    emit listsChanged();
+    emit wizardChanged();
+    const QString pdf = c.value("pdf").toString();
+    run("plan",
+        {"plan", pdf.isEmpty() ? "-" : pdf, "--class", c.value("className").toString(), "--rules", rules(), "--from",
+         QString::number(m_from), "--to", QString::number(m_to)},
+        [this](const QJsonObject &reply) { planArrived(reply.value("plan").toObject().toVariantMap()); });
+}
+
+void Backend::cancelLevelUp() {
+    ++m_session;
+    m_leveling = false;
+    m_plan.clear();
+    m_steps.clear();
+    m_step = 0;
+    m_choices.clear();
+    emit wizardChanged();
+}
+
+void Backend::planArrived(const QVariantMap &plan) {
+    m_plan = plan;
+    // Without a sheet, the scores are the ones the plugin last read.
+    if (m_plan.value("abilities").toMap().isEmpty()) {
+        QVariantMap scores;
+        const QVariantMap abilities = character().value("stats").toMap().value("abilities").toMap();
+        for (const QString &a : kAbilities) {
+            const QVariant score = abilities.value(a).toMap().value("score");
+            if (score.isValid() && !score.isNull())
+                scores[a] = score.toInt();
+        }
+        m_plan["abilities"] = scores;
+    }
+    // Without a sheet to read them from, Constitution and what adds to
+    // each level's hit points come from the character list.
+    if (character().value("pdf").toString().isEmpty() && m_plan.value("hitDie").toInt() > 0) {
+        const QJsonObject c = QJsonObject::fromVariantMap(character());
+        const QJsonObject derived = Character::derive(c);
+        const int con = derived.value("abilities").toObject().value("con").toObject().value("mod").toInt();
+        const int extra = Character::hpPerLevel(c);
+        const int die = m_plan.value("hitDie").toInt();
+        const int gained = std::max(0, m_plan.value("to").toInt() - m_plan.value("from").toInt());
+        m_plan["conMod"] = con;
+        m_plan["conKnown"] = true;
+        m_plan["hpExtraPerLevel"] = extra;
+        m_plan["hpAverage"] = std::max(1, die / 2 + 1 + con + extra) * gained;
+    }
+    updateSteps();
+    const QString className = character().value("className").toString();
+    if (m_steps.contains("asi"))
+        run("feats", {"feats", "-", "--rules", rules()}, [this](const QJsonObject &reply) {
+            m_feats = reply.value("feats").toArray().toVariantList();
+            emit listsChanged();
+        });
+    if (m_steps.contains("subclass"))
+        run("subclasses", {"subclasses", className, "--rules", rules()}, [this](const QJsonObject &reply) {
+            m_subclasses = reply.value("subclasses").toArray().toVariantList();
+            emit listsChanged();
+        });
+    fetchSpells();
+    emit wizardChanged();
+}
+
+void Backend::updateSteps() {
+    const QString was = stepName();
+    QStringList steps;
+    if (m_plan.value("hitDie").toInt() > 0)
+        steps << "hp";
+    for (const QVariant &reminder : m_plan.value("reminders").toList()) {
+        const QVariantMap r = reminder.toMap();
+        if (r.value("kind") == "asi" && r.value("level").toInt() == m_to && !steps.contains("asi"))
+            steps << "asi";
+    }
+    // A subclass picked earlier, but never told to the app, is asked for
+    // once, so its later features arrive with their levels.
+    const int subclassLevel = m_plan.value("subclassLevel").toInt();
+    const bool known = !character().value("subclass").toMap().value("name").toString().isEmpty();
+    if (!known && subclassLevel > 0 && m_to >= subclassLevel)
+        steps << "subclass";
+    if (!spellList().isEmpty() && spellMax() > 0)
+        steps << "spells";
+    steps << "review";
+    m_steps = steps;
+    m_step = qMax(0, int(steps.indexOf(was)));
+}
+
+QString Backend::subclassName() const {
+    const QString chosen = m_choices.value("subclass").toMap().value("name").toString();
+    return chosen.isEmpty() ? character().value("subclass").toMap().value("name").toString() : chosen;
+}
+
+QString Backend::spellList() const {
+    const QString list = m_plan.value("spellList").toString();
+    return list.isEmpty() && thirdCaster(subclassName()) ? QStringLiteral("wizard") : list;
+}
+
+int Backend::spellMax() const {
+    const int max = m_plan.value("spellMax").toInt();
+    if (max > 0 || !thirdCaster(subclassName()))
+        return max;
+    return m_to < 3 ? 0 : m_to < 7 ? 1 : m_to < 13 ? 2 : m_to < 19 ? 3 : 4;
+}
+
+void Backend::fetchSpells() {
+    const QString list = spellList();
+    if (list.isEmpty() || m_spellsFor == list + rules())
+        return;
+    m_spellsFor = list + rules();
+    run("spells", {"spells", list, "--rules", rules()}, [this](const QJsonObject &reply) {
+        m_spells = reply.value("spells").toArray().toVariantList();
+        emit listsChanged();
+    });
+}
+
+int Backend::pointsLeft() const {
+    const int budget = m_choices.value("asiMode").toString() == "feat" ? 1 : 2;
+    int used = 0;
+    const QVariantMap asi = m_choices.value("asi").toMap();
+    for (auto it = asi.cbegin(); it != asi.cend(); ++it)
+        used += it.value().toInt();
+    return budget - used;
+}
+
+bool Backend::canGoOn() const {
+    if (!m_leveling || m_loading.contains("plan") || m_plan.isEmpty())
+        return false;
+    const QString step = stepName();
+    if (step == "hp")
+        return m_choices.contains("hp");
+    if (step == "asi") {
+        if (m_choices.value("asiMode").toString() == "feat")
+            return !m_choices.value("feat").toMap().value("name").toString().isEmpty();
+        if (pointsLeft() == 0)
+            return true;
+        // Every score already at 20 leaves nothing to spend.
+        const QVariantMap scores = m_plan.value("abilities").toMap();
+        const QVariantMap asi = m_choices.value("asi").toMap();
+        for (const QString &a : kAbilities)
+            if (!scores.contains(a) || scores.value(a).toInt() + asi.value(a).toInt() < 20)
+                return false;
+        return true;
+    }
+    if (step == "subclass")
+        return m_choices.contains("subclass") && !m_loading.contains("features");
+    if (step == "review")
+        return !m_loading.contains("write");
+    return true;
+}
+
+void Backend::next() {
+    if (!canGoOn())
+        return;
+    if (m_step < m_steps.size() - 1) {
+        ++m_step;
+        clearError();
+        emit wizardChanged();
+    } else {
+        write();
+    }
+}
+
+void Backend::back() {
+    if (!m_leveling || m_loading.contains("write"))
+        return;
+    if (m_step == 0) {
+        cancelLevelUp();
+        return;
+    }
+    --m_step;
+    emit wizardChanged();
+}
+
+void Backend::chooseHp(const QString &how) {
+    if (!m_leveling || m_plan.value("hitDie").toInt() <= 0)
+        return;
+    // A roll stands once it's made: rolling first and then taking the
+    // average when it came up low isn't how the table plays it.
+    if (m_choices.value("hp").toMap().value("how") == "roll")
+        return;
+    const int die = m_plan.value("hitDie").toInt();
+    const int bonus = m_plan.value("conMod").toInt() + m_plan.value("hpExtraPerLevel").toInt();
+    QVariantMap hp;
+    if (how == "average") {
+        hp = {{"how", "average"}, {"gain", m_plan.value("hpAverage").toInt()}};
+    } else if (how == "roll") {
+        // The operating system's random source, as unpredictable as it gets.
+        const int face = int(QRandomGenerator::system()->bounded(1, die + 1));
+        hp = {{"how", "roll"},
+              {"face", face},
+              {"gain", qMax(1, face + bonus)},
+              {"dice", QStringLiteral("1d%1%2").arg(die).arg(bonus ? signedNumber(bonus) : QString())}};
+    } else {
+        return;
+    }
+    m_choices["hp"] = hp;
+    emit wizardChanged();
+}
+
+void Backend::setAsiMode(const QString &mode) {
+    if (!m_leveling || (mode != "scores" && mode != "feat") || m_choices.value("asiMode") == mode)
+        return;
+    m_choices["asiMode"] = mode;
+    m_choices.remove("asi");
+    if (mode == "scores")
+        m_choices.remove("feat");
+    emit wizardChanged();
+}
+
+void Backend::changeAbility(const QString &ability, int delta) {
+    if (!m_leveling || !kAbilities.contains(ability) || (delta != 1 && delta != -1))
+        return;
+    QVariantMap asi = m_choices.value("asi").toMap();
+    const int n = asi.value(ability).toInt() + delta;
+    const QVariantMap scores = m_plan.value("abilities").toMap();
+    if (n < 0 || (delta > 0 && pointsLeft() <= 0)
+        || (delta > 0 && scores.contains(ability) && scores.value(ability).toInt() + n > 20))
+        return;
+    if (n == 0)
+        asi.remove(ability);
+    else
+        asi[ability] = n;
+    m_choices["asi"] = asi;
+    emit wizardChanged();
+}
+
+void Backend::chooseFeat(const QVariantMap &feat) {
+    const QString name = feat.value("name").toString().simplified().left(60);
+    if (!m_leveling || name.isEmpty())
+        return;
+    if (m_choices.value("feat").toMap().value("name").toString() == name)
+        m_choices.remove("feat");
+    else
+        m_choices["feat"] = QVariantMap{{"name", name}, {"url", feat.value("url").toString()},
+                                        {"category", feat.value("category").toString()}};
+    emit wizardChanged();
+}
+
+void Backend::chooseSubclass(const QString &nameOrLink) {
+    const QString target = nameOrLink.trimmed().left(200);
+    if (!m_leveling || target.isEmpty())
+        return;
+    clearError();
+    run("features",
+        {"features", target, "--class", character().value("className").toString(), "--rules", rules()},
+        [this](const QJsonObject &reply) {
+            QVariantMap subclass = reply.value("subclass").toObject().toVariantMap();
+            const int level = m_plan.value("subclassLevel").toInt();
+            // Chosen at this very level, rather than told to the app late.
+            subclass["new"] = m_from < level && m_to >= level;
+            m_choices["subclass"] = subclass;
+            updateSteps();
+            fetchSpells();
+            emit wizardChanged();
+        });
+}
+
+void Backend::toggleSpell(const QVariantMap &spell) {
+    const QString name = spell.value("name").toString();
+    if (!m_leveling || name.isEmpty())
+        return;
+    QVariantList chosen = m_choices.value("spells").toList();
+    for (int i = 0; i < chosen.size(); ++i) {
+        if (chosen[i].toMap().value("name").toString() == name) {
+            chosen.removeAt(i);
+            m_choices["spells"] = chosen;
+            emit wizardChanged();
+            return;
+        }
+    }
+    if (chosen.size() >= 30 || spell.value("level").toInt() > spellMax())
+        return;
+    chosen << spell;
+    m_choices["spells"] = chosen;
+    emit wizardChanged();
+}
+
+void Backend::write() {
+    if (!m_leveling || m_loading.contains("write") || stepName() != "review" || !canGoOn())
+        return;
+    const QVariantMap c = character();
+    const QString pdf = c.value("pdf").toString();
+    const int gain = m_choices.value("hp").toMap().value("gain").toInt();
+
+    QJsonObject choices;
+    const QVariantMap asi = m_choices.value("asi").toMap();
+    if (!asi.isEmpty())
+        choices["asi"] = QJsonObject::fromVariantMap(asi);
+    if (m_choices.value("asiMode") == "feat" && m_choices.contains("feat"))
+        choices["feat"] = QJsonObject::fromVariantMap(m_choices.value("feat").toMap());
+    if (m_choices.contains("subclass"))
+        choices["subclass"] = QJsonObject::fromVariantMap(m_choices.value("subclass").toMap());
+    if (!m_choices.value("spells").toList().isEmpty())
+        choices["spells"] = QJsonArray::fromVariantList(m_choices.value("spells").toList());
+
+    if (pdf.isEmpty()) {
+        finish(c, {}, {QStringLiteral("no-sheet")});
+        return;
+    }
+    QStringList args{"levelup",  pdf,     "--class", c.value("className").toString(),
+                     "--rules",  rules(), "--from",  QString::number(m_from),
+                     "--to",     QString::number(m_to), "--hp-gain", QString::number(gain)};
+    if (c.value("milestone").toBool())
+        args << "--milestone";
+    else
+        args << "--xp" << QString::number(c.value("xp").toInt());
+    const QVariantMap hp = c.value("hp").toMap();
+    if (hp.value("max").toInt() > 0)
+        args << "--hp-current" << QString::number(qBound(0, hp.value("current").toInt() + gain, 9999)) << "--hp-temp"
+             << QString::number(qBound(0, hp.value("temp").toInt(), 9999));
+    args << "--choices" << QString::fromUtf8(QJsonDocument(choices).toJson(QJsonDocument::Compact));
+    run("write", args, [this, c](const QJsonObject &reply) {
+        finish(c, reply.value("written").toObject().toVariantMap(), reply.value("notes").toArray().toVariantList());
+    });
+}
+
+void Backend::finish(const QVariantMap &c, const QVariantMap &written, const QVariantList &notes) {
+    const QString id = c.value("id").toString();
+    const QString pdf = c.value("pdf").toString();
+    const int to = m_to;
+    const int gain = m_choices.value("hp").toMap().value("gain").toInt();
+    const QVariantMap subclass = m_choices.value("subclass").toMap();
+    const QString feat = m_choices.value("asiMode") == "feat" ? m_choices.value("feat").toMap().value("name").toString()
+                                                              : QString();
+    const QVariantList spells = m_choices.value("spells").toList();
+
+    const bool saved = saveCharacter(id, [&](QJsonObject &o) {
+        o["sheetLevel"] = to;
+        if (o.value("milestone").toBool() && o.value("level").toInt() < to)
+            o["level"] = to;
+        if (!subclass.isEmpty())
+            o["subclass"] = QJsonObject{{"name", subclass.value("name").toString()},
+                                        {"url", subclass.value("url").toString()}};
+        if (!feat.isEmpty()) {
+            QJsonArray feats = o.value("feats").toArray();
+            if (feats.size() < 40)
+                feats.append(feat);
+            o["feats"] = feats;
+        }
+        QJsonArray known = o.value("spells").toArray();
+        for (const QVariant &spell : spells) {
+            const QString name = spell.toMap().value("name").toString();
+            if (!known.contains(name) && known.size() < 200)
+                known.append(name);
+        }
+        if (!known.isEmpty())
+            o["spells"] = known;
+        QJsonObject hp = o.value("hp").toObject();
+        if (hp.value("max").toInt() > 0) {
+            // Tough counts this level and the ones before it; a sheet gets that
+            // from sheet.py, and its number is read back below.
+            const int toughness = pdf.isEmpty() && !feat.isEmpty()
+                                      ? Character::hpPerLevelOfFeat(feat, o.value("rules").toString()) * to
+                                      : 0;
+            hp["max"] = hp.value("max").toInt() + gain + toughness;
+            hp["current"] = hp.value("current").toInt() + gain + toughness;
+            o["hp"] = hp;
+        }
+    });
+
+    m_result = {{"ok", saved},  {"name", c.value("name")}, {"level", to},
+                {"notes", notes}, {"pdf", pdf},            {"written", written.size()}};
+    m_leveling = false;
+    ++m_session;
+    m_steps.clear();
+    m_choices.clear();
+    emit resultChanged();
+    emit wizardChanged();
+    load();
+
+    // The numbers the plugin rolls with, read back from the sheet just
+    // written: an ability increase or a feat can change any of them.
+    if (!pdf.isEmpty() && saved)
+        run(
+            "stats", {"stats", pdf},
+            [this, id](const QJsonObject &reply) {
+                const QJsonObject stats = reply.value("stats").toObject();
+                saveCharacter(id, [&](QJsonObject &o) {
+                    o["stats"] = stats;
+                    const int max = stats.value("maxHp").toInt();
+                    QJsonObject hp = o.value("hp").toObject();
+                    if (max > 0 && hp.value("max").toInt() > 0) {
+                        hp["current"] = qBound(0, hp.value("current").toInt() + max - hp.value("max").toInt(), max);
+                        hp["max"] = max;
+                        o["hp"] = hp;
+                    }
+                });
+                load();
+            },
+            true);
+}
+
+void Backend::openSheet() {
+    const QString pdf = character().value("pdf").toString();
+    if (!pdf.isEmpty() && QFileInfo::exists(pdf))
+        QDesktopServices::openUrl(QUrl::fromLocalFile(pdf));
+}
+
+void Backend::dismissResult() {
+    if (m_result.isEmpty())
+        return;
+    m_result.clear();
+    emit resultChanged();
+}

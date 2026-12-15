@@ -1,0 +1,22 @@
+<RCC>
+    <qresource prefix="/">
+        <file alias="Main.qml">Main.qml</file>
+        <file alias="Overview.qml">Overview.qml</file>
+        <file alias="Wizard.qml">Wizard.qml</file>
+        <file alias="ChoiceCard.qml">ChoiceCard.qml</file>
+        <file alias="Pill.qml">Pill.qml</file>
+        <file alias="StepHp.qml">StepHp.qml</file>
+        <file alias="StepAbilities.qml">StepAbilities.qml</file>
+        <file alias="StepSubclass.qml">StepSubclass.qml</file>
+        <file alias="StepSpells.qml">StepSpells.qml</file>
+        <file alias="StepReview.qml">StepReview.qml</file>
+        <file alias="Equipment.qml">Equipment.qml</file>
+        <file alias="AddPicker.qml">AddPicker.qml</file>
+        <file alias="Builder.qml">Builder.qml</file>
+        <file alias="omasheet.svg">../share/omasheet.svg</file>
+        <file alias="sheet.py">sheet.py</file>
+        <file alias="rules.json">rules.json</file>
+        <file alias="i18n/en.json">i18n/en.json</file>
+        <file alias="i18n/da.json">i18n/da.json</file>
+    </qresource>
+</RCC>

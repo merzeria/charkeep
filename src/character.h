@@ -1,0 +1,60 @@
+#pragma once
+
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QString>
+
+// The rules that turn what a character is and carries into the numbers on
+// a sheet: ability modifiers, saves, skills, Armor Class, attacks, carried
+// weight. They read the SRD data compiled into the app (rules.json), and
+// what Omasheet keeps about the character in the shared list:
+//
+//   build      what a character is: species, background, ability scores,
+//              proficiencies, fighting styles (made by the builder, or only
+//              the parts set by hand for a character read from a sheet)
+//   equipment  weapons, armor and shield, gear, coins, magic items
+//   stats      what the bar plugin last read from the character's sheet
+//
+// derive() returns the object sheet.py writes ("values"), and the window
+// shows the same numbers.
+namespace Character {
+
+const QJsonObject &rules();
+
+QString slug(const QString &className);
+QJsonObject classData(const QString &className);
+QString rulesOf(const QJsonObject &c);
+int levelOf(const QJsonObject &c);
+int profBonus(int level);
+int modifier(int score);
+
+// The weapon, armor or magic item with this name in the character's rules,
+// or an empty object.
+QJsonObject weapon(const QString &name, const QString &rules);
+QJsonObject armor(const QString &name);
+QJsonObject magicItem(const QString &name);
+QJsonObject gear(const QString &name);
+
+// Whether the character is proficient with this weapon by class, species,
+// or what was added by hand.
+bool proficientWith(const QJsonObject &c, const QJsonObject &weapon);
+
+// Everything the sheet shows that follows from the character's data.
+QJsonObject derive(const QJsonObject &c);
+
+// Hit points every level adds beyond the die and Constitution: Dwarven
+// Toughness, Tough. And what one feat adds a level, for when it's taken.
+int hpPerLevel(const QJsonObject &c);
+// A magic item's effect as read from a page, kept to what's sane.
+QJsonObject checkedEffect(const QJsonObject &effect);
+int hpPerLevelOfFeat(const QString &feat, const QString &rules);
+
+// The class's starting kit as equipment, with the kit's gold.
+QJsonObject kit(const QString &className, const QString &rules);
+// Weapons, armor and gear from a list of names, such as a background's.
+QJsonObject kitOf(const QJsonArray &names, const QString &rules);
+
+// "+3" or "-1".
+QString signedText(int n);
+
+}

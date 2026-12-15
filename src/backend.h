@@ -1,0 +1,201 @@
+#pragma once
+
+#include <QFileSystemWatcher>
+#include <QJsonObject>
+#include <QObject>
+#include <QStringList>
+#include <QTimer>
+#include <QVariant>
+#include <functional>
+
+// The characters the Omasheet bar plugin keeps, and a level-up for one of
+// them: the plan from the class table on the wiki, the player's choices one
+// step at a time, and the write to the character's sheet through sheet.py.
+class Backend : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QVariantList characters READ characters NOTIFY charactersChanged)
+    Q_PROPERTY(int current READ current WRITE setCurrent NOTIFY currentChanged)
+    Q_PROPERTY(QVariantMap character READ character NOTIFY currentChanged)
+    Q_PROPERTY(int targetLevel READ targetLevel NOTIFY currentChanged)
+    Q_PROPERTY(int xpNeeded READ xpNeeded NOTIFY currentChanged)
+    Q_PROPERTY(bool storeMissing READ storeMissing NOTIFY charactersChanged)
+
+    Q_PROPERTY(bool leveling READ leveling NOTIFY wizardChanged)
+    Q_PROPERTY(QVariantMap plan READ plan NOTIFY wizardChanged)
+    Q_PROPERTY(QStringList steps READ steps NOTIFY wizardChanged)
+    Q_PROPERTY(int step READ step NOTIFY wizardChanged)
+    Q_PROPERTY(QString stepName READ stepName NOTIFY wizardChanged)
+    Q_PROPERTY(QVariantMap choices READ choices NOTIFY wizardChanged)
+    Q_PROPERTY(int pointsLeft READ pointsLeft NOTIFY wizardChanged)
+    Q_PROPERTY(int spellMax READ spellMax NOTIFY wizardChanged)
+    Q_PROPERTY(bool canGoOn READ canGoOn NOTIFY wizardChanged)
+    Q_PROPERTY(QVariantList subclasses READ subclasses NOTIFY listsChanged)
+    Q_PROPERTY(QVariantList feats READ feats NOTIFY listsChanged)
+    Q_PROPERTY(QVariantList spells READ spells NOTIFY listsChanged)
+    Q_PROPERTY(QStringList loading READ loading NOTIFY loadingChanged)
+    Q_PROPERTY(QVariantMap result READ result NOTIFY resultChanged)
+    Q_PROPERTY(QString error READ error NOTIFY errorChanged)
+
+    // The current character's numbers, from its build, equipment and sheet.
+    Q_PROPERTY(QVariantMap derived READ derived NOTIFY currentChanged)
+    Q_PROPERTY(QVariantMap catalog READ catalog CONSTANT)
+    Q_PROPERTY(QString guideUrl READ guideUrl NOTIFY currentChanged)
+    // What a sheet write or a new character just did, until dismissed.
+    Q_PROPERTY(QVariantMap notice READ notice NOTIFY noticeChanged)
+    // The D&D 5e Wiki's magic items, once asked for.
+    Q_PROPERTY(QVariantList wikiItems READ wikiItems NOTIFY wikiItemsChanged)
+
+public:
+    // Tests pass a temp store and a fake helper; the app uses the plugin's
+    // store and the sheet.py compiled into it.
+    explicit Backend(const QString &storePath = {}, const QStringList &helper = {}, QObject *parent = nullptr);
+
+    static QString defaultStorePath();
+    static int levelForXp(int xp);
+    static int xpForLevel(int level);
+
+    QVariantList characters() const { return m_characters; }
+    int current() const { return m_current; }
+    void setCurrent(int index);
+    QVariantMap character() const;
+    int targetLevel() const;
+    int xpNeeded() const;
+    bool storeMissing() const { return m_storeMissing; }
+
+    bool leveling() const { return m_leveling; }
+    QVariantMap plan() const { return m_plan; }
+    QStringList steps() const { return m_steps; }
+    int step() const { return m_step; }
+    QString stepName() const { return m_steps.value(m_step); }
+    QVariantMap choices() const { return m_choices; }
+    int pointsLeft() const;
+    int spellMax() const;
+    bool canGoOn() const;
+    QVariantList subclasses() const { return m_subclasses; }
+    QVariantList feats() const { return m_feats; }
+    QVariantList spells() const { return m_spells; }
+    QStringList loading() const { return m_loading; }
+    QVariantList wikiItems() const { return m_wikiItems; }
+    // Why the last quiet job failed, for its caller to say.
+    QString quietError() const { return m_quietError; }
+    QVariantMap result() const { return m_result; }
+    QString error() const { return m_error; }
+    QVariantMap derived() const;
+    QVariantMap catalog() const;
+    QString guideUrl() const;
+    QVariantMap notice() const { return m_notice; }
+    // Where fresh sheets are saved: ~/Documents/Omasheet.
+    void setSheetFolder(const QString &folder) { m_sheetFolder = folder; }
+    static QString guideFor(const QString &className, const QString &rules);
+    // sheet.py for others, such as the builder: `done` gets a good reply,
+    // and a failure shows in the window.
+    // `quiet` jobs fail without the window's error banner: what they bring
+    // is optional, and the caller says so itself where it matters.
+    void runHelper(const QString &job, const QStringList &args, std::function<void(const QJsonObject &)> done,
+                   bool quiet = false) {
+        run(job, args, std::move(done), true, quiet);
+    }
+
+    Q_INVOKABLE void selectId(const QString &id);
+    Q_INVOKABLE void startLevelUp();
+    Q_INVOKABLE void cancelLevelUp();
+    Q_INVOKABLE void next();
+    Q_INVOKABLE void back();
+    Q_INVOKABLE void chooseHp(const QString &how);
+    Q_INVOKABLE void setAsiMode(const QString &mode);
+    Q_INVOKABLE void changeAbility(const QString &ability, int delta);
+    Q_INVOKABLE void chooseFeat(const QVariantMap &feat);
+    Q_INVOKABLE void chooseSubclass(const QString &nameOrLink);
+    Q_INVOKABLE void toggleSpell(const QVariantMap &spell);
+    Q_INVOKABLE void write();
+    Q_INVOKABLE void openSheet();
+    Q_INVOKABLE void dismissResult();
+    Q_INVOKABLE void clearError();
+
+    // Equipment, saved to the list at once. `entry` has a kind (weapon,
+    // armor, shield, gear, magic) and a name; a custom weapon or item brings
+    // its own numbers.
+    Q_INVOKABLE void addEquipment(const QVariantMap &entry);
+    // kind: weapon, armor, shield, item, magic; what: magic (by amount),
+    // proficient (toggles), qty (by amount), attune (toggles), remove.
+    Q_INVOKABLE void changeEquipment(const QString &kind, int index, const QString &what, int amount = 0);
+    Q_INVOKABLE void setCoin(const QString &coin, int value);
+    Q_INVOKABLE void changeAcBonus(int amount);
+    // Bonuses, feats, proficiencies and traits added by hand.
+    Q_INVOKABLE void loadWikiItems();
+    Q_INVOKABLE void addWikiItem(const QString &name);
+    Q_INVOKABLE void changeBonus(const QString &key, int amount);
+    Q_INVOKABLE void addExtra(const QVariantMap &entry);
+    Q_INVOKABLE void removeExtra(const QString &kind, int index);
+    Q_INVOKABLE void toggleStyle(const QString &name);
+    Q_INVOKABLE void writeEquipment();
+    Q_INVOKABLE void makeSheet();
+    Q_INVOKABLE void openGuide();
+    Q_INVOKABLE void openNoticeFile();
+    Q_INVOKABLE void dismissNotice();
+    // A character from the builder; returns its id, or "" when it couldn't
+    // be saved.
+    Q_INVOKABLE QString addCharacter(const QVariantMap &character);
+
+signals:
+    void charactersChanged();
+    void currentChanged();
+    void wizardChanged();
+    void listsChanged();
+    void loadingChanged();
+    void wikiItemsChanged();
+    void resultChanged();
+    void errorChanged();
+    void noticeChanged();
+
+private:
+    void load();
+    void watch();
+    bool saveCharacter(const QString &id, const std::function<void(QJsonObject &)> &change);
+    // Runs sheet.py with these arguments; `done` gets its reply when it
+    // succeeds. A reply for a level-up that has since been cancelled is
+    // dropped unless `always` is set.
+    void run(const QString &job, const QStringList &args, std::function<void(const QJsonObject &)> done,
+             bool always = false, bool quiet = false);
+    void setLoading(const QString &job, bool on);
+    void fail(const QString &code);
+    void planArrived(const QVariantMap &plan);
+    void updateSteps();
+    void fetchSpells();
+    QString rules() const;
+    QString subclassName() const;
+    QString spellList() const;
+    void finish(const QVariantMap &character, const QVariantMap &written, const QVariantList &notes);
+    bool editEquipment(const std::function<bool(QJsonObject &equipment, QJsonObject &character)> &change);
+    void setNotice(const QVariantMap &notice);
+    void storeStats(const QString &id, const QJsonObject &stats);
+
+    QString m_storePath;
+    QStringList m_helper;
+    QFileSystemWatcher m_watcher;
+    QTimer m_reload;
+    QVariantList m_characters;
+    int m_current = -1;
+    bool m_storeMissing = false;
+
+    int m_session = 0;
+    bool m_leveling = false;
+    QString m_levelingId;
+    int m_from = 0;
+    int m_to = 0;
+    QVariantMap m_plan;
+    QStringList m_steps;
+    int m_step = 0;
+    QVariantMap m_choices;
+    QVariantList m_subclasses;
+    QVariantList m_feats;
+    QVariantList m_spells;
+    QString m_spellsFor;
+    QStringList m_loading;
+    QVariantList m_wikiItems;
+    QString m_quietError;
+    QVariantMap m_result;
+    QString m_error;
+    QVariantMap m_notice;
+    QString m_sheetFolder;
+};

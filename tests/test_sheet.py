@@ -1,0 +1,388 @@
+"""Tests for src/sheet.py's wiki parsing and level-up arithmetic. They use
+small HTML samples in the shape of each wiki and fields made in memory, so
+they need neither the network nor a PDF."""
+
+import os
+import sys
+import unittest
+
+# Importing sheet.py would leave a __pycache__ in the source tree.
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+import sheet  # noqa: E402
+
+WIKIDOT_SUBCLASS = """<div class="page-title page-header"><span>Fighter: Gunslinger (HB)</span></div>
+<div id="page-content"><p>Source: D&amp;D Beyond</p>
+<h3><span>Firearm Proficiency</span></h3><p>Starting when you choose this archetype at 3rd level, you gain...</p>
+<h3><span>Firearm Properties</span></h3><p>Reload. The weapon can be fired a number of times.</p>
+<h3><span>Quickdraw</span></h3><p>When you reach 7th level, you add your proficiency bonus...</p>
+</div><div id="page-info">page revision</div><h3>Menu at 5th level</h3>"""
+
+WIKIDOT_2024 = """<div id="page-content"><h3>Level 3: Combat Superiority</h3><p>Your experience...</p>
+<h3>Level 10: Improved Combat Superiority</h3><p>Your Superiority Die becomes a d12.</p></div>"""
+
+DANDWIKI = """<title>Gunslinger (5e Subclass) - D&amp;D Wiki</title>
+<div id="mw-content-text"><h3>Gunslinger</h3><p>For a renegade few, battle sounds different.</p>
+<dl><dt>Grit</dt><dd>At 3rd level, as a bonus action you can gain advantage...</dd>
+<dt>Dead Shot</dt><dd>Also at 7th level, when you score a critical hit...</dd></dl>
+</div><div class="printfooter">Retrieved</div><h3>Navigation at 2nd level</h3>"""
+
+CLASS_PAGE = """<a href="http://dnd5e.wikidot.com/fighter:battle-master">Battle Master</a>
+<a href="http://dnd5e.wikidot.com/fighter:brute-ua">Brute</a>
+<a href="/fighter:main">Fighter</a><a href="/fighter:battle-master">Battle Master</a>
+<a href="/wizard:evoker">Evoker</a>"""
+
+FEATS_2024 = """<h1><span>Origin Feats</span></h1><table><tr><td><a href="/feat:alert">Alert</a></td></tr></table>
+<h1><span>General Feats</span></h1><table><tr><td><a href="/feat:actor">Actor</a></td></tr></table>
+<a href="/feat:alert">Alert</a>"""
+
+SPELLS = """<table class="wiki-content-table"><tr><th>Spell Name</th><th>School</th><th>Casting Time</th>
+<th>Range</th><th>Duration</th><th>Components</th></tr>
+<tr><td><a href="/spell:fire-bolt">Fire Bolt</a></td><td>Evocation</td><td>1 Action</td><td>120 Feet</td>
+<td>Instantaneous</td><td>V, S</td></tr></table>
+<table class="wiki-content-table"><tr><th>Name</th><th>School</th><th>Spell lists</th><th>Casting Time</th>
+<th>Range</th><th>Components</th><th>Duration</th></tr>
+<tr><td>Shield</td><td>Abjuration</td><td>Sorcerer, Wizard</td><td>Reaction</td><td>Self</td><td>V, S</td>
+<td>1 round</td></tr></table>"""
+
+
+def fields(**values):
+    """Text fields in a row, far enough apart that none reads as another's
+    proficiency marker."""
+    return {name: sheet.Field(name, value, 0, [i * 100, 0, i * 100 + 50, 10], "/Tx")
+            for i, (name, value) in enumerate(values.items())}
+
+
+def plan(prof_from=2, prof_to=2, level_to=4):
+    return {"profFrom": prof_from, "profTo": prof_to, "to": level_to}
+
+
+# The D&D 5e Wiki's pages arrive as wikitext in an API reply.
+def fandom_reply(title, text, categories=()):
+    import json
+    return json.dumps({"parse": {"title": title, "wikitext": {"*": text},
+                                 "categories": [{"*": c} for c in categories]}})
+
+
+FANDOM_SPECIES = """From [[Astral Adventurer's Guide]], page 12.
+== Traits ==
+'''''Ability Score Increase.''''' When determining your character's ability scores, increase one score by 2 and increase a different score by 1.
+'''''Size.''''' You are Medium.
+'''''Speed.''''' Your walking speed is 30 feet, and you have a swimming speed equal to your walking speed.
+'''''Firearms Mastery.''''' You have proficiency with all firearms and ignore the loading property.
+'''''Hippo Build.''''' You count as one size larger when determining your carrying capacity.
+=== Hill Giff ===
+'''''Ability Score Increase.''''' Your Wisdom score increases by 1.
+'''''Toughness.''''' Your hit point maximum increases by 1, and it increases by 1 every time you gain a level.
+= Unearthed Arcana =
+'''''Damage Dealer.''''' Not this one.
+"""
+
+FANDOM_BACKGROUND = """== Overview ==
+* '''Skill Proficiencies:''' [[Arcana]], History
+* '''Languages:''' Two of your choice
+* '''Equipment:''' A bottle of black ink, a quill, a small knife, a letter from a dead colleague posing a question you have not yet been able to answer, a set of common clothes, and a pouch containing 10 gp
+"""
+
+FANDOM_CLASS = """== Martial Archetype ==
+* [[#Champion|Champion]] (Player's Handbook, page 72)
+* [[#Rune Knight|Rune Knight]] (Tasha's Cauldron of Everything, page 44)
+== Champion ==
+=== Improved Critical ===
+Beginning when you choose this archetype at 3rd level, your weapon attacks score a critical hit on a roll of 19 or 20.
+=== Survivor ===
+At 18th level, you attain the pinnacle of resilience in battle.
+== Rune Knight ==
+=== Rune Carver ===
+At 3rd level, you can use magic runes.
+== Extra Attack ==
+Beginning at 5th level, you can attack twice.
+"""
+
+
+class Wiki(unittest.TestCase):
+    def test_features_from_wikidot(self):
+        found = sheet.parse_features(WIKIDOT_SUBCLASS)
+        self.assertEqual(found["title"], "Fighter: Gunslinger (HB)")
+        self.assertEqual([(f["level"], f["name"]) for f in found["features"]],
+                         [(3, "Firearm Proficiency"), (7, "Quickdraw")])
+
+    def test_features_named_by_level(self):
+        found = sheet.parse_features(WIKIDOT_2024)
+        self.assertEqual([(f["level"], f["name"]) for f in found["features"]],
+                         [(3, "Combat Superiority"), (10, "Improved Combat Superiority")])
+
+    def test_features_from_dandwiki(self):
+        found = sheet.parse_features(DANDWIKI)
+        self.assertEqual([(f["level"], f["name"]) for f in found["features"]], [(3, "Grit"), (7, "Dead Shot")])
+        self.assertEqual(sheet.subclass_name(found["title"], "Fighter"), "Gunslinger")
+        self.assertEqual(sheet.subclass_name("Fighter: Gunslinger (HB)", "Fighter"), "Gunslinger")
+
+    def test_subclass_links(self):
+        found = sheet.parse_subclass_links(CLASS_PAGE, "dnd5e.wikidot.com", "fighter")
+        self.assertEqual([(f["name"], f["ua"]) for f in found], [("Battle Master", False), ("Brute", True)])
+        self.assertEqual(found[0]["url"], "https://dnd5e.wikidot.com/fighter:battle-master")
+
+    def test_feats(self):
+        found = sheet.parse_feats(FEATS_2024)
+        self.assertEqual([(f["name"], f["category"]) for f in found], [("Alert", "Origin Feats"), ("Actor", "General Feats")])
+
+    def test_spells(self):
+        found = sheet.parse_spells(SPELLS)
+        self.assertEqual([(s["name"], s["level"], s["time"], s["duration"]) for s in found],
+                         [("Fire Bolt", 0, "1 Action", "Instantaneous"), ("Shield", 1, "Reaction", "1 round")])
+
+    def test_only_wiki_links(self):
+        self.assertEqual(sheet.source_url("dnd5e.wikidot.com/fighter:gunslinger"),
+                         "https://dnd5e.wikidot.com/fighter:gunslinger")
+        self.assertEqual(sheet.source_url("http://dandwiki.com/wiki/Gunslinger_(5e_Subclass)"),
+                         "https://www.dandwiki.com/wiki/Gunslinger_(5e_Subclass)")
+        for bad in ["https://example.com/x", "https://dnd5e.wikidot.com/../etc", "https://dnd5e.wikidot.com/x?y=1",
+                    "https://dnd5e.wikidot.com.evil.com/x", "file:///etc/passwd", ""]:
+            self.assertIsNone(sheet.source_url(bad), bad)
+
+
+class Choices(unittest.TestCase):
+    def test_checked_and_cut(self):
+        choices = sheet.parse_choices('{"asi": {"dex": 2, "xyz": 1}, "feat": {"name": "Tough\\u0000", "url": "https://evil.com/"},'
+                                      ' "spells": [{"name": "Shield", "level": 99}]}')
+        self.assertEqual(choices["asi"], {"dex": 2})
+        self.assertEqual(choices["feat"], {"name": "Tough", "url": ""})
+        self.assertEqual(choices["spells"][0]["level"], 9)
+
+    def test_too_many_points(self):
+        with self.assertRaises(ValueError):
+            sheet.parse_choices('{"asi": {"dex": 2, "con": 1}}')
+
+
+class Abilities(unittest.TestCase):
+    def test_dexterity_carries_through(self):
+        f = fields(**{"DEX": "18", "DEXmod ": "+4", "STR": "12", "ST Dexterity": "+4", "Stealth": "+4",
+                      "Init": "+4", "Wpn Name": "Rapier", "Wpn1 AtkBonus": "+6", "Wpn1 Damage": "1d8+4 Piercing",
+                      "Wpn Name 2": "Club", "Wpn2 AtkBonus": "+3", "Wpn2 Damage": "1d4+1"})
+        values = {}
+        notes = sheet.ability_values(f, plan(), {"dex": 2}, values)
+        self.assertEqual(values["DEX"], "20")
+        self.assertEqual(values["DEXmod "], "+5")
+        self.assertEqual(values["ST Dexterity"], "+5")
+        self.assertEqual(values["Stealth"], "+5")
+        self.assertEqual(values["Init"], "+5")
+        self.assertEqual(values["Wpn1 AtkBonus"], "+7")
+        self.assertEqual(values["Wpn1 Damage"], "1d8+5 Piercing")
+        self.assertNotIn("Wpn2 AtkBonus", values)
+        self.assertIn("ac", notes)
+
+    def test_odd_score_changes_no_modifier(self):
+        f = fields(INT="16", INTmod="+3", Arcana="+5")
+        values = {}
+        sheet.ability_values(f, plan(), {"int": 1}, values)
+        self.assertEqual(values, {"INT": "17", "INTmod": "+3"})
+
+    def test_capped_at_twenty(self):
+        f = fields(STR="19", STRmod="+4")
+        values = {}
+        sheet.ability_values(f, plan(), {"str": 2}, values)
+        self.assertEqual(values["STR"], "20")
+
+    def test_constitution_counts_every_level(self):
+        f = fields(CON="15", CONmod="+2", MaxHP="36")
+        values = {"MaxHP": "46"}
+        sheet.ability_values(f, plan(level_to=4), {"con": 1}, values)
+        self.assertEqual(values["MaxHP"], "50")
+
+    def test_same_modifier_is_the_players_call(self):
+        f = fields(STR="14", DEX="14", **{"Wpn Name": "Dagger", "Wpn1 AtkBonus": "+4"})
+        values = {}
+        notes = sheet.ability_values(f, plan(), {"dex": 2}, values)
+        self.assertNotIn("Wpn1 AtkBonus", values)
+        self.assertIn("weapon:Dagger", notes)
+
+    def test_spellcasting_follows_its_ability(self):
+        f = fields(WIS="15", spellCastingAbility0="WIS", spellSaveDC0="12", spellAtkBonus0="+4")
+        values = {}
+        sheet.ability_values(f, plan(), {"wis": 1}, values)
+        self.assertEqual(values["spellSaveDC0"], "13")
+        self.assertEqual(values["spellAtkBonus0"], "+5")
+
+
+class Spells(unittest.TestCase):
+    def test_beyond_table_no_room_for_a_heading(self):
+        # Six rows hold the four there and two new spells, but not the new
+        # 1st-level heading as well, so nothing is written.
+        names = ["=== CANTRIPS ===", "Light", "=== 2nd LEVEL ===", "Hold Person", "", ""]
+        f = fields(**{"SpellName%d" % i: n for i, n in enumerate(names)})
+        values = {}
+        notes = sheet.spell_values(f, [{"name": "Shield", "level": 1}, {"name": "Mage Hand", "level": 0}], values, "Wizard")
+        self.assertEqual(notes, ["spells-full"])
+        self.assertEqual(values, {})
+
+    def test_beyond_table_full(self):
+        f = fields(**{"SpellName0": "=== CANTRIPS ===", "SpellName1": "Light"})
+        self.assertEqual(sheet.spell_values(f, [{"name": "Shield", "level": 1}], {}, "Wizard"), ["spells-full"])
+
+    def test_beyond_table_fills(self):
+        names = ["=== CANTRIPS ===", "Light", "=== 2nd LEVEL ===", "Hold Person", "", "", "", ""]
+        f = fields(**{"SpellName%d" % i: n for i, n in enumerate(names)})
+        values = {}
+        sheet.spell_values(f, [{"name": "Shield", "level": 1}, {"name": "Mage Hand", "level": 0}], values, "Wizard")
+        rows = [values.get("SpellName%d" % i, names[i]) for i in range(len(names))]
+        self.assertEqual(rows, ["=== CANTRIPS ===", "Light", "Mage Hand", "=== 1st LEVEL ===", "Shield",
+                                "=== 2nd LEVEL ===", "Hold Person", ""])
+
+    def test_known_spell_skipped(self):
+        names = ["=== CANTRIPS ===", "Light", ""]
+        f = fields(**{"SpellName%d" % i: n for i, n in enumerate(names)})
+        values = {}
+        sheet.spell_values(f, [{"name": "light", "level": 0}], values, "Wizard")
+        self.assertEqual(values, {})
+
+
+def sheet_fields(*names):
+    """Named fields; the damage boxes wide unless they say otherwise."""
+    return {name: sheet.Field(name, "", 0, [0, i * 20, 120, i * 20 + 10], "/Tx") for i, name in enumerate(names)}
+
+
+class Equipment(unittest.TestCase):
+    DATA = {"ac": 17, "coins": {"gp": 41, "cp": 3},
+            "attacks": [{"name": "Pistol", "bonus": "+6", "damage": "1d10+4 piercing", "notes": "Loading"},
+                        {"name": "Dagger", "bonus": "+6", "damage": "1d4+4 piercing"},
+                        {"name": "Unarmed Strike", "bonus": "+4", "damage": "3 bludgeoning"}],
+            "items": [{"name": "Rations (1 day)", "qty": 5, "weight": 2}, {"name": "Rope", "qty": 1, "weight": 10}],
+            "attuned": ["Cloak of Protection"], "weightCarried": 20, "capacity": 270, "pushDragLift": 540}
+
+    def test_beyond_sheet(self):
+        f = sheet_fields("Wpn Name", "Wpn1 AtkBonus", "Wpn1 Damage", "Wpn Notes 1", "Wpn Name 2", "Wpn2 AtkBonus  ",
+                         "Wpn2 Damage  ", "AC", "GP", "CP", "Eq Name0", "Eq Qty0", "Eq Weight0", "Eq Name1",
+                         "Eq Qty1", "Eq Weight1", "Attuned Name1", "Attuned Name2", "Weight Carried", "Encumbered")
+        values = {}
+        notes = sheet.equipment_values(f, self.DATA, values)
+        self.assertEqual(values["Wpn Name"], "Pistol")
+        self.assertEqual(values["Wpn Notes 1"], "Loading")
+        self.assertEqual(values["Wpn2 Damage  "], "1d4+4 piercing")
+        self.assertEqual(values["AC"], "17")
+        self.assertEqual((values["GP"], values["CP"]), ("41", "3"))
+        self.assertEqual((values["Eq Name0"], values["Eq Qty0"], values["Eq Weight0"]), ("Rations (1 day)", "5", "10 lb."))
+        self.assertEqual((values["Attuned Name1"], values["Attuned Name2"]), ("Cloak of Protection", ""))
+        self.assertEqual(values["Encumbered"], "270 lb.")
+        # The unarmed strike had no row, and no box to go in.
+        self.assertEqual(notes, ["attacks-full"])
+
+    def test_official_sheet(self):
+        f = sheet_fields("Wpn Name", "Wpn1 AtkBonus", "Wpn1 Damage", "AttacksSpellcasting", "Equipment")
+        f["Wpn1 Damage"].rect = [0, 0, 60, 10]
+        values = {}
+        notes = sheet.equipment_values(f, self.DATA, values)
+        # A narrow damage box gets short damage types; what doesn't fit a row
+        # goes in the attacks box, and gear is a list.
+        self.assertEqual(values["Wpn1 Damage"], "1d10+4 P")
+        self.assertIn("Dagger  +6  1d4+4 piercing", values["AttacksSpellcasting"])
+        self.assertEqual(values["Equipment"], "Rations (1 day) ×5\nRope")
+        self.assertEqual(notes, [])
+
+    def test_values_are_checked(self):
+        with self.assertRaises(ValueError):
+            sheet.parse_values("[1, 2]")
+        with self.assertRaises(ValueError):
+            sheet.parse_values("{" + " " * (300 * 1024) + "}")
+        values = {}
+        sheet.equipment_values(sheet_fields("Wpn Name", "AC", "GP"),
+                               {"attacks": [{"name": {"x": 1}}, "junk"], "ac": "17; rm", "coins": {"gp": -5}}, values)
+        self.assertEqual(values, {"Wpn Name": "", "GP": "0"})
+
+    def test_long_lines_wrap(self):
+        text = sheet.wrap_text("* Second Wind • As a Bonus Action you regain hit points.\n\n  | 2 / Long Rest", 80, 7)
+        self.assertTrue(all(len(line) <= 21 for line in text.split("\n")))
+        self.assertIn("  | 2 / Long Rest", text)
+
+
+class FreshSheet(unittest.TestCase):
+    def test_text_carried_from_beyond(self):
+        source = sheet_fields("PersonalityTraits ", "AGE", "FeaturesTraits1", "FeaturesTraits2", "SpellName0",
+                              "SpellName1", "SpellName2", "SpellName3")
+        source["PersonalityTraits "].value = "Loud"
+        source["AGE"].value = "44"
+        source["FeaturesTraits1"].value = "Second Wind"
+        source["FeaturesTraits2"].value = "Action Surge"
+        # PDF pages count up from the bottom: the first box is the higher one.
+        source["FeaturesTraits1"].rect = [0, 700, 120, 710]
+        source["SpellName0"].value = "=== CANTRIPS ==="
+        source["SpellName1"].value = "Fire Bolt"
+        source["SpellName2"].value = "=== 1st LEVEL ==="
+        source["SpellName3"].value = "Shield"
+        blank = sheet_fields("PersonalityTraits", "Age", "Features and Traits")
+        values = {}
+        spells = sheet.carried_values(source, blank, {}, values)
+        self.assertEqual(values["PersonalityTraits"], "Loud")
+        self.assertEqual(values["Age"], "44")
+        self.assertEqual(values["Features and Traits"], "Second Wind\n\nAction Surge")
+        self.assertEqual([(s["name"], s["level"]) for s in spells], [("Fire Bolt", 0), ("Shield", 1)])
+
+    def test_scores_and_ticks(self):
+        f = sheet_fields("STR", "STRmod", "ST Strength", "Athletics", "ProfBonus")
+        f["ST Strength"].rect = [40, 200, 60, 210]
+        f["Box"] = sheet.Field("Check Box 11", "", 0, [30, 200, 36, 209], "/Btn")
+        f = {v.name: v for v in f.values()}
+        values = {}
+        sheet.character_values(f, {"prof": 2, "abilities": {"str": {"score": 16, "mod": 3}},
+                                   "saves": {"str": {"value": 5, "prof": 1}},
+                                   "skills": {"athletics": {"value": 5, "prof": 1}}}, values)
+        self.assertEqual((values["STR"], values["STRmod"], values["ProfBonus"]), ("16", "+3", "+2"))
+        self.assertEqual(values["ST Strength"], "+5")
+        self.assertEqual(values["Check Box 11"], "/Yes")
+        self.assertEqual(values["Athletics"], "+5")
+
+
+class Fandom(unittest.TestCase):
+    def test_species(self):
+        species = sheet.parse_species(sheet.fandom_page(fandom_reply("Giff (Race)", FANDOM_SPECIES)))
+        self.assertEqual(species["name"], "Giff")
+        self.assertEqual(species["traits"], ["Firearms Mastery", "Hippo Build"])
+        self.assertTrue(species["flexible"])
+        self.assertNotIn("bonus", species)  # the Hill Giff's +1 Wisdom is another version
+        self.assertNotIn("hpPerLevel", species)
+        self.assertEqual(species["speed"], 30)
+        self.assertEqual(species["speeds"], ["swimming 30"])
+        self.assertEqual(species["weapons"], ["firearms"])
+        self.assertTrue(species["carryLarger"])
+        self.assertEqual(species["url"], "https://dnd-5e.fandom.com/wiki/Giff_(Race)")
+
+    def test_background(self):
+        bg = sheet.parse_background(sheet.fandom_page(fandom_reply("Sage (Background)", FANDOM_BACKGROUND)))
+        self.assertEqual(bg["name"], "Sage")
+        self.assertEqual(bg["skills"], ["arcana", "history"])
+        self.assertEqual(bg["kitGold"], 10)
+        self.assertEqual(bg["kit"][:3], ["Black ink", "Quill", "Small knife"])
+        self.assertTrue(bg["kit"][3].endswith("…") and len(bg["kit"][3]) <= 61)
+        self.assertEqual(bg["kit"][-1], "Common clothes")
+        self.assertEqual(bg["languages"], "Two of your choice")
+
+    def test_subclasses(self):
+        data = sheet.parse_class_page(fandom_reply("Fighter", FANDOM_CLASS))
+        self.assertEqual([s["name"] for s in data["subclasses"]], ["Champion", "Rune Knight"])
+        self.assertEqual(data["subclasses"][0]["features"],
+                         [{"level": 3, "name": "Improved Critical"}, {"level": 18, "name": "Survivor"}])
+
+    def test_magic_items(self):
+        self.assertEqual(sheet.magic_effect("you gain a +1 bonus to AC and saving throws while you wear it."),
+                         {"ac": 1, "saves": 1})
+        self.assertEqual(sheet.magic_effect("Your Constitution score is 19 while you wear this amulet."),
+                         {"score": {"con": 19}})
+        self.assertEqual(sheet.magic_effect("you gain a +2 bonus to spell attack rolls and to the saving throw DCs of your warlock spells"),
+                         {"spellAttack": 2, "spellDc": 2})
+        self.assertEqual(sheet.magic_effect("It glows."), {})
+        item = sheet.parse_magic_item(fandom_reply("Cloak of Protection",
+                                                   "''Wondrous item, uncommon (requires attunement)''\n\nYou gain a +1 bonus to AC and saving throws.",
+                                                   ["Magic_Items", "Uncommon", "Attunement"]))
+        self.assertTrue(item["attunement"])
+        self.assertEqual(item["rarity"], "Uncommon")
+        self.assertEqual(item["effect"], {"ac": 1, "saves": 1})
+
+    def test_links(self):
+        self.assertEqual(sheet.source_url("https://dnd-5e.fandom.com/wiki/Fighter#Rune_Knight"),
+                         "https://dnd-5e.fandom.com/wiki/Fighter#Rune_Knight")
+        self.assertIsNone(sheet.source_url("https://dnd-5e.fandom.com/wiki/../../etc"))
+        self.assertIsNone(sheet.source_url("https://evil.example/wiki/Fighter"))
+        self.assertIn("page=Giff+%28Race%29", sheet.fandom_api(action="parse", page="Giff (Race)"))
+
+if __name__ == "__main__":
+    unittest.main()

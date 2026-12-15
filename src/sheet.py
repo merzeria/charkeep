@@ -1,0 +1,2133 @@
+#!/usr/bin/env python3
+"""Read, level up, and update a D&D 5e character sheet PDF.
+
+  sheet.py read    <pdf>
+  sheet.py stats   <pdf>
+  sheet.py write   <pdf> --level N [--xp N | --milestone] [--class NAME]
+                   [--hp-current N --hp-temp N]
+  sheet.py plan    <pdf> --class NAME --rules 2014|2024 --from N --to N
+  sheet.py levelup <pdf> --class NAME --rules 2014|2024 --from N --to N
+                   [--hp-gain N] [--xp N | --milestone] [--choices JSON]
+  sheet.py subclasses <class> --rules 2014|2024
+  sheet.py features   <link or name> --class NAME --rules 2014|2024
+  sheet.py feats      - --rules 2014|2024
+  sheet.py spells     <spell list> --rules 2014|2024
+  sheet.py apply   <pdf> --values JSON
+  sheet.py fill    <new pdf> --values JSON [--from <pdf>]
+
+Prints one line of JSON and exits 0; failures are {"ok": false, "error": code}.
+
+Works with the official fillable 5e sheet and with D&D Beyond exports (whose
+fields sit on the pages without a form dictionary). A sheet whose XP reads
+"Milestone" is a milestone character: its XP field is left alone.
+
+A level-up takes each new level's features, class columns and spell slots
+from the class table on the community wiki (dnd5e.wikidot.com for the 2014
+rules, dnd2024.wikidot.com for 2024), fetched only when a level-up needs a
+class it has not seen and then kept in ~/.cache/omasheet. Only
+feature names and table values are used, with a link to the page. Hit dice,
+hit points and proficiency come from the rules themselves, so a level-up
+still works offline, without the feature names.
+
+The lists a level-up chooses from (subclasses, feats, spells) come from the
+same wikis, and a subclass's features from its page there or on dandwiki.com,
+the homebrew wiki, by name or by a link to one of those three sites. The
+D&D 5e Wiki on Fandom (dnd-5e.fandom.com) adds the 2014 books' subclasses,
+and answers `species <name>`, `background <name>`, `items -` (every magic
+item, and whether it needs attunement) and `item <name>`. Choices
+(--choices) are an object with any of: "asi" ({"dex": 2}), "feat" ({"name",
+"url"}), "subclass" ({"name", "url", "features": [{"level", "name"}]}), and
+"spells" ([{"name", "level", "time", "range", "duration", "components"}]).
+An ability increase carries through to everything that follows from it.
+
+A plan or a wiki list for a character without a sheet takes "-" as the PDF,
+and a plan for a new character goes --from 0 --to 1.
+
+`apply` writes a character's equipment to its sheet: attacks, Armor Class,
+coins, inventory, attuned items and carried weight. `fill` makes a fresh
+sheet from the official blank one (downloaded once from Wizards of the Coast,
+checked against its known hash, and kept in the cache) with everything in
+--values, and the text Omasheet doesn't keep (features, personality,
+backstory, spells) carried over from the --from sheet. --values is the
+object Omasheet derives from a character; see apply_values().
+
+Before a write the previous file is kept beside it as <name>.pdf.bak, and the
+new file replaces the old one in a single rename.
+"""
+
+import hashlib
+import html
+import json
+import os
+import re
+import shutil
+import sys
+import tempfile
+import time
+import urllib.parse
+import urllib.request
+
+MAX_PDF_BYTES = 50 * 1024 * 1024
+MAX_PAGE_BYTES = 3 * 1024 * 1024
+FETCH_TIMEOUT = 10
+CACHE_DAYS = 30
+CACHE_DIR = os.path.join(os.path.expanduser("~"), ".cache", "omasheet")
+
+HIT_DIE = {
+    "artificer": 8, "barbarian": 12, "bard": 8, "cleric": 8, "druid": 8,
+    "fighter": 10, "monk": 8, "paladin": 10, "ranger": 10, "rogue": 8,
+    "sorcerer": 6, "warlock": 8, "wizard": 6,
+}
+
+# The only pages ever fetched: a fixed host per ruleset, a fixed list of classes.
+WIKI = {
+    "2014": "https://dnd5e.wikidot.com/%s",
+    "2024": "https://dnd2024.wikidot.com/%s:main",
+}
+WIKI_CLASSES = {
+    "2014": set(HIT_DIE),
+    "2024": set(HIT_DIE) - {"artificer"},
+}
+
+# Pages a user may point a subclass or feat at.
+SOURCE_HOSTS = {"dnd5e.wikidot.com": "dnd5e.wikidot.com", "dnd2024.wikidot.com": "dnd2024.wikidot.com",
+                "www.dandwiki.com": "www.dandwiki.com", "dandwiki.com": "www.dandwiki.com"}
+SPELL_LISTS = {
+    "2014": "https://dnd5e.wikidot.com/spells:%s",
+    "2024": "https://dnd2024.wikidot.com/%s:spell-list",
+}
+SPELL_CLASSES = {
+    "2014": {"artificer", "bard", "cleric", "druid", "paladin", "ranger", "sorcerer", "warlock", "wizard"},
+    "2024": {"bard", "cleric", "druid", "paladin", "ranger", "sorcerer", "warlock", "wizard"},
+}
+FEAT_PAGES = {"2014": "https://dnd5e.wikidot.com/", "2024": "https://dnd2024.wikidot.com/feat:all"}
+SPELL_LEVEL_NAMES = ["CANTRIPS", "1st LEVEL", "2nd LEVEL", "3rd LEVEL", "4th LEVEL", "5th LEVEL",
+                     "6th LEVEL", "7th LEVEL", "8th LEVEL", "9th LEVEL"]
+ABILITY_NAMES = {"str": "Strength", "dex": "Dexterity", "con": "Constitution",
+                 "int": "Intelligence", "wis": "Wisdom", "cha": "Charisma"}
+# The ability behind each skill, by normalised field name.
+SKILL_ABILITY = {"acrobatics": "dex", "animal": "wis", "animalhandling": "wis", "arcana": "int",
+                 "athletics": "str", "deception": "cha", "history": "int", "insight": "wis",
+                 "intimidation": "cha", "investigation": "int", "medicine": "wis", "nature": "int",
+                 "perception": "wis", "performance": "cha", "persuasion": "cha", "religion": "int",
+                 "sleightofhand": "dex", "stealth": "dex", "survival": "wis"}
+
+SUBCLASS_FEATURES = re.compile(
+    r"subclass|archetype|tradition|primal path|bard college|divine domain|druid circle|"
+    r"sacred oath|conclave|sorcerous origin|otherworldly patron|artificer specialist",
+    re.I)
+SPELL_COLUMNS = re.compile(r"cantrips|spells known|prepared spells|invocations", re.I)
+SLOT_COLUMNS = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th"]
+
+# Normalised (lowercase, letters and digits only) field names to look for.
+CANDIDATES = {
+    "xp": ["xp", "experience", "experiencepoints", "exp"],
+    "classLevel": ["classlevel", "classandlevel", "classlvl", "classlevels"],
+    "prof": ["profbonus", "proficiencybonus", "proficiency"],
+    "name": ["charactername", "name", "charname", "character"],
+    "conMod": ["conmod", "constitutionmod", "constitutionmodifier"],
+    "maxHp": ["maxhp", "hpmax", "hitpointmaximum", "maxhitpoints"],
+    "hdTotal": ["hdtotal", "hitdicetotal", "total"],
+}
+
+SAVES = ["strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"]
+SKILLS = ["acrobatics", "animal", "animalhandling", "arcana", "athletics", "deception",
+          "history", "insight", "intimidation", "investigation", "medicine", "nature",
+          "perception", "performance", "persuasion", "religion", "sleightofhand",
+          "stealth", "survival"]
+# Feats and traits on the sheet that add hit points every level.
+HP_PER_LEVEL = [
+    (re.compile(r"\bTough\b"), 2, "Tough"),
+    (re.compile(r"Dwarven Toughness", re.I), 1, "Dwarven Toughness"),
+    (re.compile(r"Draconic Resilience", re.I), 1, "Draconic Resilience"),
+]
+
+# Passive scores and the skill each follows. The official sheet has one,
+# D&D Beyond prints three.
+PASSIVES = {"passive": "perception", "passive1": "perception",
+            "passive2": "insight", "passive3": "investigation"}
+
+
+def out(payload):
+    print(json.dumps(payload))
+    return 0
+
+
+def fail(code, message=""):
+    return out({"ok": False, "error": code, "message": str(message)[:300]})
+
+
+def norm(name):
+    return re.sub(r"[^a-z0-9]", "", str(name).lower())
+
+
+def clean(text, limit=120):
+    text = re.sub(r"[\x00-\x1f\x7f]+", " ", str(text or ""))
+    return re.sub(r"\s+", " ", text).strip()[:limit]
+
+
+def prof_bonus(level):
+    return 2 + (max(1, min(20, level)) - 1) // 4
+
+
+def parse_int(text):
+    m = re.match(r"^\s*([+-]?)\s*(\d{1,4})\s*$", str(text or ""))
+    if not m:
+        return None
+    return -int(m.group(2)) if m.group(1) == "-" else int(m.group(2))
+
+
+def signed(n):
+    return "+%d" % n if n >= 0 else "%d" % n
+
+
+# ---------------------------------------------------------------- PDF fields
+
+class Field:
+    def __init__(self, name, value, page, rect, kind):
+        self.name = name
+        self.value = value
+        self.page = page
+        self.rect = rect
+        self.kind = kind
+
+
+def collect_fields(reader):
+    """Every named widget, read off the pages, so a sheet with a form and a
+    D&D Beyond export without one look the same."""
+    fields = {}
+    for index, page in enumerate(reader.pages):
+        annots = page.get("/Annots")
+        annots = annots.get_object() if annots is not None else []
+        for ref in annots:
+            annot = ref.get_object()
+            if annot.get("/Subtype") != "/Widget":
+                continue
+            parent = annot["/Parent"].get_object() if "/Parent" in annot else None
+            name = annot.get("/T") if "/T" in annot else (parent.get("/T") if parent is not None else None)
+            if name is None:
+                continue
+            name = str(name)
+            if name in fields:
+                continue
+            value = annot.get("/V")
+            if value is None and parent is not None:
+                value = parent.get("/V")
+            kind = annot.get("/FT") or (parent.get("/FT") if parent is not None else None)
+            try:
+                rect = [float(v) for v in annot.get("/Rect", [0, 0, 0, 0])]
+            except (TypeError, ValueError):
+                rect = [0, 0, 0, 0]
+            fields[name] = Field(name, "" if value is None else str(value).strip(), index, rect, str(kind))
+    return fields
+
+
+def find_roles(fields):
+    by_norm = {}
+    for name in fields:
+        by_norm.setdefault(norm(name), name)
+    found = {}
+    for role, options in CANDIDATES.items():
+        for option in options:
+            if option in by_norm:
+                found[role] = by_norm[option]
+                break
+    return found
+
+
+def split_class_level(text):
+    """'Fighter 3' -> ('Fighter', 3). Multiclass text keeps its level as None."""
+    text = (text or "").strip()
+    if "/" in text:
+        return text, None
+    m = re.match(r"^(.*?)[\s:,-]*(\d{1,2})\s*$", text)
+    if m:
+        return m.group(1).strip(), int(m.group(2))
+    return text, None
+
+
+def detect_rules(fields):
+    for f in fields.values():
+        if "2024" in f.value:
+            return "2024"
+    return ""
+
+
+def open_pdf(path):
+    try:
+        import pypdf  # noqa: F401
+    except ImportError:
+        return None, fail("missing-pypdf", "Install python-pypdf")
+    from pypdf import PdfReader
+
+    if not os.path.isfile(path):
+        return None, fail("not-found", path)
+    if os.path.getsize(path) > MAX_PDF_BYTES:
+        return None, fail("too-big", path)
+    try:
+        reader = PdfReader(path)
+        fields = collect_fields(reader)
+    except Exception as error:  # a broken or encrypted PDF
+        return None, fail("unreadable", error)
+    if not fields:
+        return None, fail("no-form", "This PDF has no fillable fields")
+    return (reader, fields), None
+
+
+def proficiency_of(fields, target):
+    """How proficient the save or skill in `target` is, from the marker just
+    left of it on the same line: a ticked box, or D&D Beyond's P, E or H.
+    Returns 0, 0.5, 1 or 2."""
+    best = None
+    for f in fields.values():
+        if f.page != target.page or f is target:
+            continue
+        if not re.search(r"prof|check ?box", f.name, re.I):
+            continue
+        dx = target.rect[0] - f.rect[0]
+        dy = abs(target.rect[1] - f.rect[1])
+        if 0 < dx <= 40 and dy <= 6 and (best is None or dx < best[0]):
+            best = (dx, f)
+    if best is None:
+        return 0
+    marker = best[1]
+    value = marker.value.strip()
+    if marker.kind == "/Btn":
+        return 0 if value in ("", "/Off", "Off", "None") else 1
+    upper = value.upper()
+    if upper == "E":
+        return 2
+    if upper == "H":
+        return 0.5
+    return 1 if value else 0
+
+
+# ---------------------------------------------------------------- the wiki
+
+def class_slug(class_name):
+    words = re.findall(r"[a-z]+", (class_name or "").lower())
+    return words[0] if words else ""
+
+
+def fetch_page(url):
+    request = urllib.request.Request(url, headers={"User-Agent": "omasheet/1.0"})
+    with urllib.request.urlopen(request, timeout=FETCH_TIMEOUT) as response:
+        data = response.read(MAX_PAGE_BYTES + 1)
+    if len(data) > MAX_PAGE_BYTES:
+        raise ValueError("page too large")
+    return data.decode("utf-8", errors="replace")
+
+
+def cell_text(cell):
+    return clean(html.unescape(re.sub(r"<[^>]+>", " ", cell)))
+
+
+def parse_class_table(page):
+    """The class's level table: header names, and one row per level 1-20."""
+    for table in re.findall(r'<table class="wiki-content-table">(.*?)</table>', page, re.S):
+        rows = [[cell_text(c) for c in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", row, re.S)]
+                for row in re.findall(r"<tr>(.*?)</tr>", table, re.S)]
+        header_at = next((i for i, r in enumerate(rows)
+                          if r and r[0].lower() == "level" and any("proficiency" in c.lower() for c in r)), None)
+        if header_at is None:
+            continue
+        header = rows[header_at][:20]
+        levels = {}
+        for row in rows[header_at + 1:]:
+            m = re.match(r"^(\d{1,2})", row[0] if row else "")
+            if not m or not 1 <= int(m.group(1)) <= 20 or len(row) != len(header):
+                continue
+            levels[int(m.group(1))] = dict(zip(header, row))
+        if len(levels) >= 15:
+            return {"header": header, "levels": {str(k): v for k, v in levels.items()}}
+    return None
+
+
+def cached(name, url, parse, produce=None):
+    """What `parse` makes of the page at `url`, kept in the cache as `name`
+    and fetched again once it is old. Returns (data, error). `produce`, when
+    given, makes the data itself instead, for what takes several requests."""
+    path = os.path.join(CACHE_DIR, name)
+    old = None
+    try:
+        with open(path, encoding="utf-8") as handle:
+            old = json.load(handle)
+        if time.time() - os.path.getmtime(path) < CACHE_DAYS * 86400:
+            return old, ""
+    except (OSError, ValueError):
+        old = None
+    try:
+        data = produce() if produce else parse(fetch_page(url))
+    except Exception:
+        data = None
+    if not data:
+        # Offline, a missing page, or the wiki changed its layout: an old
+        # copy still serves.
+        return old, "" if old else "wiki-unavailable"
+    os.makedirs(CACHE_DIR, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=CACHE_DIR, suffix=".json")
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        json.dump(data, handle)
+    os.replace(tmp, path)
+    return data, ""
+
+
+def cache_name(kind, url):
+    return "%s-%s.json" % (kind, hashlib.sha1(url.encode("utf-8")).hexdigest()[:16])
+
+
+def class_table(rules, slug):
+    """The cached table, fetched when missing or old. Returns (table, url, error)."""
+    if slug not in WIKI_CLASSES.get(rules, ()):
+        return None, "", "unknown-class"
+    url = WIKI[rules] % slug
+    table, error = cached("wiki-%s-%s.json" % (rules, slug), url, parse_class_table)
+    return table, url, error
+
+
+def source_url(text):
+    """The page a user's link points at, when it is on one of the wikis;
+    otherwise None. Only https, no query, no climbing out of the path."""
+    f = FANDOM_LINK.match(text or "")
+    if f:
+        return fandom_url(urllib.parse.unquote(f.group(1)), urllib.parse.unquote(f.group(2) or ""))
+    m = re.match(r"^\s*(?:https?://)?([a-z0-9.]+)(/[A-Za-z0-9_:().,'%/-]{1,160})\s*$", text or "")
+    if not m or m.group(1) not in SOURCE_HOSTS or ".." in m.group(2) or "//" in m.group(2):
+        return None
+    return "https://%s%s" % (SOURCE_HOSTS[m.group(1)], m.group(2))
+
+
+def page_body(page):
+    """The article itself, without the site's menus around it."""
+    for start, end in (('id="page-content"', 'id="page-info"'), ('id="mw-content-text"', 'class="printfooter"')):
+        a = page.find(start)
+        if a >= 0:
+            b = page.find(end, a)
+            return page[a:b if b > 0 else len(page)]
+    return page
+
+
+def page_title(page):
+    m = (re.search(r'<div class="page-title[^"]*">\s*<span>(.*?)</span>', page, re.S)
+         or re.search(r"<title>(.*?)</title>", page, re.S))
+    title = clean(html.unescape(re.sub(r"<[^>]+>", "", m.group(1))) if m else "", 100)
+    return re.sub(r"\s+-\s+(D&D Wiki|DND 5th Edition)\s*$", "", title)
+
+
+FEATURE_TAG = re.compile(r"<(h[2-4]|dt)\b[^>]*>(.*?)</\1>", re.S)
+LEVEL_TEXT = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)[ -]level\b|\blevel (\d{1,2})\b", re.I)
+
+
+def parse_features(page):
+    """A subclass page's features and the level each comes at: every heading
+    (or dandwiki's bold terms) whose name or first lines name a level."""
+    body = page_body(page)
+    tags = list(FEATURE_TAG.finditer(body))
+    found, seen = [], set()
+    for i, m in enumerate(tags):
+        name = clean(html.unescape(re.sub(r"<[^>]+>", "", m.group(2))), 80)
+        end = tags[i + 1].start() if i + 1 < len(tags) else len(body)
+        text = clean(html.unescape(re.sub(r"<[^>]+>", " ", body[m.end():min(end, m.end() + 1500)])), 300)
+        named = re.match(r"^level (\d{1,2})\s*:\s*(.+)$", name, re.I)
+        if named:
+            level, name = int(named.group(1)), named.group(2)
+        else:
+            said = LEVEL_TEXT.search(text)
+            if not said:
+                continue
+            level = int(said.group(1) or said.group(2))
+        if not 1 <= level <= 20 or not name or name.lower() in seen or re.match(r"^(table|contents)\b", name, re.I):
+            continue
+        seen.add(name.lower())
+        found.append({"level": level, "name": name})
+    found.sort(key=lambda f: f["level"])
+    title = page_title(page)
+    if not found:
+        return None
+    return {"title": title, "features": found[:40]}
+
+
+def subclass_name(title, class_name):
+    """'Fighter: Gunslinger (HB)' -> 'Gunslinger'; 'Gunslinger (5e Subclass)' -> 'Gunslinger'."""
+    name = re.sub(r"^%s\s*:\s*" % re.escape(class_name), "", title, flags=re.I)
+    name = re.sub(r"\s*\((HB|5e Subclass|5e Archetype|UA)\)\s*", " ", name, flags=re.I)
+    return clean(name, 60)
+
+
+def parse_subclass_links(page, host, slug):
+    found, seen = [], set()
+    pattern = r'href="(?:https?://%s)?/%s:([a-z0-9-]{1,60})"[^>]*>([^<]{1,80})</a>' % (re.escape(host), re.escape(slug))
+    for sub, name in re.findall(pattern, page):
+        if sub in ("main", "spell-list") or sub in seen:
+            continue
+        seen.add(sub)
+        found.append({"name": clean(html.unescape(name), 60), "url": "https://%s/%s:%s" % (host, slug, sub),
+                      "ua": bool(re.search(r"(^|-)ua(-|$)", sub))})
+    return found[:80] or None
+
+
+def parse_feats(page):
+    """Feat names and links; the 2024 wiki also groups them by category."""
+    found, seen, category = [], set(), ""
+    for m in re.finditer(r'<h1[^>]*>(.*?)</h1>|<a href="(?:https?://[a-z0-9.]+)?/feat:([a-z0-9-]{1,60})"[^>]*>([^<]{1,80})</a>', page, re.S):
+        if m.group(1) is not None:
+            category = clean(html.unescape(re.sub(r"<[^>]+>", "", m.group(1))), 40)
+            continue
+        if m.group(2) in seen:
+            continue
+        seen.add(m.group(2))
+        found.append({"name": clean(html.unescape(m.group(3)), 60), "category": category if category.lower().endswith(" feats") else "",
+                      "slug": m.group(2)})
+    return found[:400] or None
+
+
+def parse_spells(page):
+    """A class's spell list: one table per spell level, cantrips first."""
+    spells = []
+    tables = re.findall(r'<table class="wiki-content-table">(.*?)</table>', page, re.S)
+    for level, table in enumerate(tables[:10]):
+        rows = [[cell_text(c) for c in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", row, re.S)]
+                for row in re.findall(r"<tr[^>]*>(.*?)</tr>", table, re.S)]
+        if not rows:
+            continue
+        header = [h.lower() for h in rows[0]]
+
+        def col(row, *names):
+            for n in names:
+                if n in header and header.index(n) < len(row):
+                    return row[header.index(n)]
+            return ""
+
+        for row in rows[1:]:
+            name = col(row, "spell name", "name")
+            if not name:
+                continue
+            spells.append({"name": clean(name, 60), "level": level, "school": clean(col(row, "school"), 30),
+                           "time": clean(col(row, "casting time"), 30), "range": clean(col(row, "range"), 30),
+                           "duration": clean(col(row, "duration"), 40), "components": clean(col(row, "components"), 30)})
+    return spells[:800] or None
+
+
+def wiki_subclasses(slug, rules):
+    """The subclasses of a class on the wiki for its rules, then the other
+    ruleset's, which many tables mix in."""
+    if slug not in WIKI_CLASSES["2014"]:
+        return [], "unknown-class"
+    found, names, errors = [], set(), []
+    for r in [rules] + [x for x in WIKI if x != rules]:
+        if slug not in WIKI_CLASSES[r]:
+            continue
+        url = WIKI[r] % slug
+        host = re.match(r"https://([^/]+)", url).group(1)
+        links, error = cached("subclasses-%s-%s.json" % (r, slug), url, lambda page: parse_subclass_links(page, host, slug))
+        errors.append(error)
+        for link in links or []:
+            if link["name"].lower() not in names:
+                names.add(link["name"].lower())
+                found.append(dict(link, rules=r))
+    # The D&D 5e Wiki has the 2014 books' subclasses the wikidot lists may not.
+    fandom, error = fandom_class(slug)
+    errors.append(error)
+    for sub in (fandom or {}).get("subclasses", []):
+        if sub["name"].lower() not in names:
+            names.add(sub["name"].lower())
+            found.append({"name": sub["name"], "url": fandom_url(fandom["title"], sub["name"]), "ua": False,
+                          "rules": "2014"})
+    return found, "" if found else next((e for e in errors if e), "wiki-unavailable")
+
+
+def wiki_features(target, class_name, rules):
+    """A subclass's features from a link, or from its name looked up on the
+    wikis (dnd5e.wikidot.com keeps official subclasses that aren't in a book's
+    list, such as the Gunslinger, at <class>:<name>)."""
+    url = source_url(target) if "/" in (target or "") else None
+    if "/" in (target or "") and not url:
+        return None, "bad-link"
+    slug = class_slug(class_name)
+    if url and url.startswith(FANDOM):
+        # A link to a subclass's section on a class page of the D&D 5e Wiki.
+        section = urllib.parse.unquote(url.partition("#")[2]).replace("_", " ")
+        found = fandom_subclass(class_name, section) if section else None
+        return (found, "") if found else (None, "no-such-page")
+    if url:
+        candidates = [url]
+    else:
+        page = re.sub(r"[^a-z0-9]+", "-", (target or "").lower()).strip("-")[:60]
+        if not page or slug not in WIKI_CLASSES["2014"]:
+            return None, "no-such-page"
+        hosts = {"2014": "https://dnd5e.wikidot.com/%s:%s", "2024": "https://dnd2024.wikidot.com/%s:%s"}
+        candidates = [hosts[r] % (slug, page) for r in [rules] + [x for x in hosts if x != rules]]
+    for candidate in candidates:
+        data, error = cached(cache_name("features", candidate), candidate, parse_features)
+        if data:
+            title = data.get("title", "")
+            homebrew = "(HB)" in title or ("dandwiki.com" in candidate and "5e_SRD" not in candidate)
+            return {"name": subclass_name(title, class_name) or clean(target, 60), "url": candidate,
+                    "homebrew": homebrew, "features": data["features"]}, ""
+    if not url:
+        found = fandom_subclass(class_name, target)
+        if found:
+            return found, ""
+    return None, "no-such-page"
+
+
+# ---------------------------------------------------------------- the D&D 5e Wiki on Fandom
+#
+# dnd-5e.fandom.com keeps the 2014 books' species, backgrounds, subclasses and
+# magic items, from Xanathar's to the Astral Adventurer's Guide. It runs
+# MediaWiki, so pages come as wikitext through its API rather than as HTML to
+# pick apart. Only names, numbers and short facts are kept, with a link.
+
+FANDOM = "https://dnd-5e.fandom.com"
+FANDOM_LINK = re.compile(r"^\s*(?:https?://)?dnd-5e\.fandom\.com/wiki/([A-Za-z0-9_%()'.,:-]{1,100})"
+                         r"(?:#([A-Za-z0-9_%()'.,:-]{1,100}))?\s*$")
+ABILITY_KEYS = {"strength": "str", "dexterity": "dex", "constitution": "con",
+                "intelligence": "int", "wisdom": "wis", "charisma": "cha"}
+SKILL_NAMES = {"acrobatics": "acrobatics", "animal handling": "animalHandling", "arcana": "arcana",
+               "athletics": "athletics", "deception": "deception", "history": "history", "insight": "insight",
+               "intimidation": "intimidation", "investigation": "investigation", "medicine": "medicine",
+               "nature": "nature", "perception": "perception", "performance": "performance",
+               "persuasion": "persuasion", "religion": "religion", "sleight of hand": "sleightOfHand",
+               "stealth": "stealth", "survival": "survival"}
+RARITIES = ("Common", "Uncommon", "Rare", "Very Rare", "Legendary", "Artifact")
+# A species' trait, bold and italic in wikitext: five quote marks each side.
+BOLD_TERM = re.compile("'{5}\\s*([^'\\n]{1,60}?)\\.?\\s*'{5}")
+
+
+def fandom_url(title, section=""):
+    def part(text):
+        return urllib.parse.quote(clean(text, 100).replace(" ", "_"), safe="()'.,:-_")
+    return "%s/wiki/%s%s" % (FANDOM, part(title), ("#" + part(section)) if section else "")
+
+
+def fandom_api(**params):
+    params["format"] = "json"
+    return FANDOM + "/api.php?" + urllib.parse.urlencode(params)
+
+
+def fandom_page(text):
+    """The title, wikitext and categories of an API parse reply, or None."""
+    data = json.loads(text).get("parse")
+    if not isinstance(data, dict):
+        return None
+    return {"title": clean(data.get("title"), 100), "text": str((data.get("wikitext") or {}).get("*") or "")[:MAX_PAGE_BYTES],
+            "categories": [clean(c.get("*"), 60).replace("_", " ") for c in data.get("categories") or [] if isinstance(c, dict)]}
+
+
+def wiki_text(text):
+    """Wikitext as plain text: links to their words, no templates or markup."""
+    text = re.sub(r"<ref[^>]*>.*?</ref>|<sup>.*?</sup>|<!--.*?-->", "", text, flags=re.S)
+    for _ in range(3):
+        text = re.sub(r"\{\{[^{}]*\}\}", "", text)
+    text = re.sub(r"\[\[(?:[^|\]]*\|)?([^\]]*)\]\]", r"\1", text)
+    text = re.sub(r"\[https?://\S+ ([^\]]*)\]", r"\1", text)
+    text = re.sub(r"'{2,}", "", text)
+    return html.unescape(re.sub(r"<[^>]+>", "", text))
+
+
+def first_version(text):
+    """A page's first version of its rules: later ones (a playtest, another
+    book) start under a top-level heading."""
+    m = re.search(r"^=[^=].*=\s*$", text, re.M)
+    return text[:m.start()] if m else text
+
+
+def bold_terms(text):
+    """Bold and italic paragraph names, as (name, text) pairs."""
+    parts = BOLD_TERM.split(text)
+    return [(clean(wiki_text(parts[i]), 60).rstrip("."), wiki_text(parts[i + 1]).strip()) for i in range(1, len(parts) - 1, 2)]
+
+
+def parse_species(page):
+    """Speed, size, ability increases, proficiencies and traits of a species."""
+    text = first_version(page["text"])
+    terms = bold_terms(text)
+    if not terms:
+        return None
+    # A subrace or another book's version starts over with its own ability
+    # increases or speed; the first version ends there.
+    starts = [m.start() for m in BOLD_TERM.finditer(text)]
+    seen = set()
+    for i, (name, _) in enumerate(terms):
+        key = name.lower()
+        if key in seen and key in ("ability score increase", "ability score increases", "speed", "size"):
+            terms, text = terms[:i], text[:starts[i]]
+            break
+        seen.add(key)
+    plain = wiki_text(text)
+    species = {"name": re.sub(r"\s*\((Race|Species)\)\s*$", "", page["title"]), "traits": [], "skills": [],
+               "weapons": [], "armor": [], "url": fandom_url(page["title"])}
+    skip = {"ability score increase", "ability score increases", "creature type", "size", "speed", "languages",
+            "age", "alignment", "subrace", "subraces", "life span"}
+    for name, body in terms:
+        if name.lower() not in skip and name not in species["traits"]:
+            species["traits"].append(clean(name, 60))
+        if name.lower().startswith("ability score increase"):
+            fixed = {}
+            for ability, n in re.findall(r"your (strength|dexterity|constitution|intelligence|wisdom|charisma) score "
+                                         r"increases by (\d)", body, re.I):
+                fixed[ABILITY_KEYS[ability.lower()]] = int(n)
+            if fixed:
+                species["bonus"] = fixed
+            elif re.search(r"increase one (ability )?score by 2", body, re.I):
+                species["flexible"] = True
+        if name.lower() == "size":
+            sizes = re.findall(r"\b(Tiny|Small|Medium|Large)\b", body)
+            species["size"] = "Medium" if "Medium" in sizes else sizes[0] if sizes else "Medium"
+    m = re.search(r"walking speed is (\d{2,3}) feet", plain, re.I)
+    species["speed"] = int(m.group(1)) if m else 30
+    other = re.findall(r"(swimming|climbing|flying|burrowing) speed (?:equal to your walking speed|of (\d{2,3}) feet)", plain, re.I)
+    species["speeds"] = ["%s %s" % (kind.lower(), feet or species["speed"]) for kind, feet in other][:4]
+    if re.search(r"proficiency with (all )?firearms", plain, re.I):
+        species["weapons"].append("firearms")
+    for listed in re.findall(r"proficiency with the ([a-z ,]+?)\.", plain, re.I):
+        for w in re.split(r",\s*(?:and\s+)?|\s+and\s+", listed):
+            w = clean(w, 40).lower()
+            if w and len(species["weapons"]) < 12 and w not in species["weapons"]:
+                species["weapons"].append(w)
+    for kind in re.findall(r"proficiency with (light|medium|heavy)(?: and (light|medium|heavy))? armor", plain, re.I):
+        species["armor"] += [k.lower() for k in kind if k]
+    for skill in re.findall(r"proficiency in the ([A-Za-z ]{4,20}?) skill", plain, re.I):
+        key = SKILL_NAMES.get(skill.lower())
+        if key and key not in species["skills"]:
+            species["skills"].append(key)
+    if re.search(r"one size larger when determining your carrying capacity", plain, re.I):
+        species["carryLarger"] = True
+    if re.search(r"hit point maximum increases by 1, and it increases by 1 every time you gain a level", plain, re.I):
+        species["hpPerLevel"] = 1
+    species["traits"] = species["traits"][:20]
+    return species
+
+
+def parse_background(page):
+    """Skills, tools, languages and belongings of a background."""
+    plain = wiki_text(first_version(page["text"]))
+
+    def line(label):
+        m = re.search(r"^\*?\s*%s\s*:?\s*(.+)$" % label, plain, re.I | re.M)
+        return clean(m.group(1), 300).lstrip(": ") if m else ""
+
+    skills = [SKILL_NAMES[s.strip().lower()] for s in re.split(r",\s*|\s+and\s+", line("Skill Proficiencies?"))
+              if s.strip().lower() in SKILL_NAMES]
+    equipment = line("Equipment")
+    if not skills and not equipment:
+        return None
+    gold = re.findall(r"(\d{1,3}) gp", equipment)
+    items = []
+    for piece in re.split(r",\s*(?:and\s+)?|\s+and\s+", re.sub(r"\(.*?\)", "", equipment)):
+        piece = re.sub(r"^(a|an|one|some)\s+((?:set|bottle|pouch|vial|pair) of\s+)?", "", clean(piece, 80), flags=re.I).rstrip(".")
+        if not piece or re.search(r"\bgp\b|containing", piece, re.I) or re.search(r"\bof$", piece) or len(piece) < 3:
+            continue
+        piece = shorten(piece, 60)
+        items.append(piece[:1].upper() + piece[1:])
+    return {"name": re.sub(r"\s*\(Background\)\s*$", "", page["title"]), "skills": skills[:4],
+            "tool": shorten(line("Tool Proficienc(?:y|ies)"), 120), "languages": shorten(line("Languages?"), 120),
+            "kit": items[:15], "kitGold": int(gold[-1]) if gold else 0, "url": fandom_url(page["title"])}
+
+
+def shorten(text, limit):
+    """Text cut at a word, with an ellipsis, when it's longer than limit."""
+    return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0].rstrip(",;") + "…"
+
+
+def wiki_lookup(kind, name):
+    """A species or background by name: '<name> (Race)' and the like first,
+    then the name alone. Returns (data, error)."""
+    name = clean(name, 60)
+    if not name:
+        return None, "no-such-page"
+    titles = {"species": ["%s (Race)" % name, "%s (Species)" % name, name],
+              "background": ["%s (Background)" % name, name]}[kind]
+    parse = parse_species if kind == "species" else parse_background
+    error = "no-such-page"
+    for title in titles:
+        url = fandom_api(action="parse", prop="wikitext|categories", redirects="1", page=title)
+
+        def read(text):
+            # A page that isn't there is remembered too, so it isn't asked
+            # for again every time.
+            page = fandom_page(text)
+            return (parse(page) or {"missing": True}) if page and page["text"] else {"missing": True}
+
+        data, error = cached(cache_name("fandom-" + kind, url), url, read)
+        if data and not data.get("missing"):
+            return data, ""
+        if error:
+            return None, error
+    return None, "no-such-page"
+
+
+def parse_class_page(text):
+    """A class page's subclasses, each with its features and their levels:
+    every subclass is a level-two section, its features level-three ones."""
+    page = fandom_page(text)
+    if not page:
+        return None
+    wikitext = page["text"]
+    listed = [clean(n, 60) for n in re.findall(r"^\*\s*\[\[#([^|\]]{1,60})\|", wikitext, re.M)]
+    sections = re.split(r"^==\s*([^=\n]{1,80}?)\s*==\s*$", wikitext, flags=re.M)
+    found = []
+    for i in range(1, len(sections) - 1, 2):
+        name = clean(wiki_text(sections[i]), 60)
+        if name not in listed:
+            continue
+        features, seen = [], set()
+        parts = re.split(r"^===\s*([^=\n]{1,80}?)\s*===\s*$", sections[i + 1], flags=re.M)
+        for j in range(1, len(parts) - 1, 2):
+            feature = clean(wiki_text(parts[j]), 80)
+            said = LEVEL_TEXT.search(wiki_text(parts[j + 1])[:400])
+            if not said or feature.lower() in seen:
+                continue
+            level = int(said.group(1) or said.group(2))
+            if 1 <= level <= 20:
+                seen.add(feature.lower())
+                features.append({"level": level, "name": feature})
+        if features:
+            features.sort(key=lambda f: f["level"])
+            found.append({"name": name, "features": features[:40]})
+    return {"subclasses": found[:60]} if found else None
+
+
+def fandom_class(class_name):
+    slug = class_slug(class_name)
+    if slug not in WIKI_CLASSES["2014"]:
+        return None, "unknown-class"
+    title = slug.capitalize()
+    url = fandom_api(action="parse", prop="wikitext", page=title)
+    data, error = cached("fandom-class-%s.json" % slug, url, parse_class_page)
+    return (dict(data, title=title) if data else None), error
+
+
+def fandom_subclass(class_name, name):
+    data, _ = fandom_class(class_name)
+    for sub in (data or {}).get("subclasses", []):
+        if sub["name"].lower() == clean(name, 60).lower():
+            return {"name": sub["name"], "url": fandom_url(data["title"], sub["name"]), "homebrew": False,
+                    "features": sub["features"]}
+    return None
+
+
+def magic_effect(text):
+    """The numbers a magic item adds that Omasheet can count."""
+    plain = wiki_text(text)
+    effect = {}
+    m = re.search(r"\+(\d) bonus to (?:AC|Armor Class) and saving throws", plain, re.I)
+    if m:
+        effect["ac"] = effect["saves"] = int(m.group(1))
+    else:
+        m = re.search(r"\+(\d) bonus to (?:your )?(?:AC|Armor Class)\b", plain, re.I)
+        if m:
+            effect["ac"] = int(m.group(1))
+        m = re.search(r"\+(\d) bonus to (?:all )?saving throws", plain, re.I)
+        if m:
+            effect["saves"] = int(m.group(1))
+    m = re.search(r"\+(\d) bonus to spell attack rolls( and (?:to )?(?:your |the )?(?:spell )?(?:saving throw |save )DCs?)?", plain, re.I)
+    if m:
+        effect["spellAttack"] = int(m.group(1))
+        if m.group(2):
+            effect["spellDc"] = int(m.group(1))
+    for ability, n in re.findall(r"your (Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) score is (\d{2})", plain, re.I):
+        effect.setdefault("score", {})[ABILITY_KEYS[ability.lower()]] = int(n)
+    return effect
+
+
+def parse_magic_item(text):
+    page = fandom_page(text)
+    if not page or not page["text"]:
+        return None
+    body = first_version(page["text"])
+    m = re.search(r"''([^'\n]{3,160}?(?:common|uncommon|rare|legendary|artifact|varies)[^'\n]{0,80}?)''", body, re.I)
+    kind = clean(wiki_text(m.group(1)), 120).rstrip(".") if m else ""
+    rarity = next((r for r in reversed(RARITIES) if r in page["categories"]), "")
+    if "Magic Items" not in page["categories"] and not kind:
+        return None
+    return {"name": page["title"], "type": kind, "rarity": rarity,
+            "attunement": "Attunement" in page["categories"] or "requires attunement" in kind.lower(),
+            "effect": magic_effect(body), "url": fandom_url(page["title"])}
+
+
+def category_titles(category, limit=4000):
+    """Every page in a category, five hundred a request."""
+    titles, more = [], {}
+    while len(titles) < limit:
+        url = fandom_api(action="query", list="categorymembers", cmtitle="Category:" + category,
+                         cmlimit="500", cmnamespace="0", **more)
+        data = json.loads(fetch_page(url))
+        titles += [clean(m.get("title"), 100) for m in data.get("query", {}).get("categorymembers", [])]
+        cont = data.get("continue", {}).get("cmcontinue")
+        if not cont:
+            break
+        more = {"cmcontinue": cont}
+    return titles
+
+
+def fandom_items():
+    """The wiki's magic items by name, and whether each needs attunement."""
+    def produce():
+        names = category_titles("Magic Items")
+        attune = set(category_titles("Attunement"))
+        return [{"name": n, "attunement": n in attune} for n in names if n] or None
+    return cached("fandom-magic-items.json", "", None, produce)
+
+
+def fandom_item(name):
+    url = fandom_api(action="parse", prop="wikitext|categories", redirects="1", page=clean(name, 100))
+    data, error = cached(cache_name("fandom-item", url), url, parse_magic_item)
+    return (data, "") if data else (None, error or "no-such-page")
+
+
+# ---------------------------------------------------------------- level-ups
+
+def make_plan(fields, class_name, rules, level_from, level_to):
+    slug = class_slug(class_name)
+    roles = find_roles(fields)
+    con_mod = parse_int(fields[roles["conMod"]].value) if "conMod" in roles else None
+    hit_die = HIT_DIE.get(slug)
+    gained = max(0, level_to - level_from)
+    text = "\n".join(f.value for f in fields.values() if f.kind == "/Tx")
+    extra = [(n, why) for pattern, n, why in HP_PER_LEVEL if pattern.search(text)]
+    extra_per_level = sum(n for n, _ in extra)
+
+    plan = {
+        "rules": rules, "className": class_name, "from": level_from, "to": level_to,
+        "hitDie": hit_die, "conMod": con_mod if con_mod is not None else 0,
+        "conKnown": con_mod is not None,
+        "profFrom": prof_bonus(level_from), "profTo": prof_bonus(level_to),
+        "levels": [], "slots": None, "reminders": [], "url": "", "wiki": "",
+        "hpExtraPerLevel": extra_per_level, "hpExtraFrom": [why for _, why in extra],
+        "subclassLevel": 0, "spellList": slug if slug in SPELL_CLASSES.get(rules, ()) else "", "spellMax": 0,
+        "abilities": {a: v for a, v in ability_scores(fields).items()},
+    }
+    if hit_die:
+        bonus = plan["conMod"] + extra_per_level
+        per_level = max(1, hit_die // 2 + 1 + bonus)
+        plan["hpAverage"] = per_level * gained
+        plan["hpRoll"] = "%dd%d%s" % (gained, hit_die,
+                                      ("+%d" % (bonus * gained)) if bonus > 0
+                                      else ("-%d" % (-bonus * gained)) if bonus < 0 else "")
+    if plan["profTo"] > plan["profFrom"]:
+        plan["reminders"].append({"kind": "prof", "from": plan["profFrom"], "to": plan["profTo"]})
+
+    table, url, error = class_table(rules, slug) if gained else (None, "", "")
+    plan["url"] = url
+    plan["wiki"] = error
+    if not table:
+        return plan
+
+    rows = table["levels"]
+    header = table["header"]
+    feature_col = next((h for h in header if "feature" in h.lower()), None)
+    skip = {"level", "proficiency bonus"} | ({feature_col.lower()} if feature_col else set())
+    # The level a subclass is chosen at, so one picked late still counts.
+    plan["subclassLevel"] = next((n for n in range(1, 21) if SUBCLASS_FEATURES.search(rows.get(str(n), {}).get(feature_col, ""))), 0)
+    for level in range(level_from + 1, level_to + 1):
+        row, before = rows.get(str(level), {}), rows.get(str(level - 1), {})
+        names = [clean(n, 80) for n in re.split(r",\s*", row.get(feature_col, "")) if n.strip() and n.strip() != "-"]
+        changes = []
+        for col in header:
+            if col.lower() in skip or col in SLOT_COLUMNS:
+                continue
+            if row.get(col, "") != before.get(col, ""):
+                changes.append({"name": clean(col, 40), "from": clean(before.get(col, ""), 20), "to": clean(row.get(col, ""), 20)})
+        plan["levels"].append({"level": level, "features": names[:12], "changes": changes[:8]})
+        joined = " ".join(names)
+        if "ability score improvement" in joined.lower():
+            plan["reminders"].append({"kind": "asi", "level": level})
+        if SUBCLASS_FEATURES.search(joined):
+            plan["reminders"].append({"kind": "subclass", "level": level})
+        if "epic boon" in joined.lower():
+            plan["reminders"].append({"kind": "boon", "level": level})
+        for change in changes:
+            if SPELL_COLUMNS.search(change["name"]):
+                plan["reminders"].append({"kind": "spells", "level": level, "name": change["name"],
+                                          "from": change["from"], "to": change["to"]})
+
+    last = rows.get(str(level_to), {})
+    if any(col in header for col in SLOT_COLUMNS):
+        plan["slots"] = [parse_int(last.get(col, "")) or 0 for col in SLOT_COLUMNS]
+        plan["spellMax"] = max([i + 1 for i, n in enumerate(plan["slots"]) if n] or [0])
+    # A warlock's pact slots are one column: "Slot Level" reads "3rd".
+    slot_level = next((h for h in header if h.lower() == "slot level"), None)
+    if slot_level:
+        m = re.match(r"^(\d)", last.get(slot_level, ""))
+        plan["spellMax"] = int(m.group(1)) if m else 0
+    return plan
+
+
+def level_up_values(fields, plan, hp_gain, values=None, choices=None):
+    """The field values a level-up changes, and notes on what it left alone.
+    Adds to `values`, so the effects of a choice made with it stack."""
+    roles = find_roles(fields)
+    values = {} if values is None else values
+    notes = []
+    delta = plan["profTo"] - plan["profFrom"]
+    half = plan["profTo"] // 2 - plan["profFrom"] // 2
+
+    def bump(field, amount, sign):
+        n = parse_int(values.get(field.name, field.value))
+        if n is None or amount == 0:
+            return
+        values[field.name] = signed(n + amount) if sign else str(n + amount)
+
+    if hp_gain and "maxHp" in roles:
+        n = parse_int(values.get(roles["maxHp"], fields[roles["maxHp"]].value))
+        if n is not None:
+            values[roles["maxHp"]] = str(n + hp_gain)
+        else:
+            notes.append("hp")
+
+    if plan["hitDie"] and "hdTotal" in roles:
+        current = fields[roles["hdTotal"]].value
+        if current == "" or re.match(r"^\d+\s*d\s*\d+$", current):
+            values[roles["hdTotal"]] = "%dd%d" % (plan["to"], plan["hitDie"])
+
+    if delta:
+        skill_prof = {}
+        for f in fields.values():
+            n = norm(f.name)
+            if n.startswith("st") and n[2:] in SAVES:
+                bump(f, delta * proficiency_of(fields, f), True)
+            elif n in SKILLS:
+                level = proficiency_of(fields, f)
+                skill_prof[n] = level
+                bump(f, half if level == 0.5 else int(delta * level), True)
+        for f in fields.values():
+            n = norm(f.name)
+            if n in PASSIVES:
+                level = skill_prof.get(PASSIVES[n], 0)
+                bump(f, half if level == 0.5 else int(delta * level), False)
+            elif re.match(r"^spellsavedc\d*$", n):
+                bump(f, delta, False)
+            elif re.match(r"^spellatkbonus\d*$", n) or re.match(r"^wpn\d*atkbonus$", n):
+                bump(f, delta, True)
+
+    if plan["slots"] is not None:
+        slot_fields = {}
+        for f in fields.values():
+            m = re.match(r"^slotstotal(\d+)$", norm(f.name))
+            if m and 19 <= int(m.group(1)) <= 27:
+                slot_fields[int(m.group(1)) - 18] = f.name
+        if slot_fields:
+            for spell_level, name in slot_fields.items():
+                count = plan["slots"][spell_level - 1]
+                values[name] = str(count) if count else ""
+        elif any(plan["slots"]):
+            notes.append("slots")
+
+    choices = choices or {}
+    if choices.get("asi"):
+        notes += ability_values(fields, plan, choices["asi"], values)
+    feat = (choices.get("feat") or {}).get("name", "")
+    tough = {"Tough": 2}.get(feat, 0)
+    if tough and "maxHp" in roles:
+        # Tough counts every level, the ones before it too.
+        n = parse_int(values.get(roles["maxHp"], fields[roles["maxHp"]].value))
+        if n is not None:
+            values[roles["maxHp"]] = str(n + tough * plan["to"])
+    if choices.get("spells"):
+        notes += spell_values(fields, choices["spells"], values, plan["className"])
+
+    block = feature_block(plan, choices)
+    if block:
+        target = features_field(fields)
+        if target:
+            current = fields[target].value
+            values[target] = (current + "\n\n" + block) if current else block
+        else:
+            notes.append("features")
+    return values, notes
+
+
+def feature_block(plan, choices=None):
+    choices = choices or {}
+    subclass = choices.get("subclass") or {}
+    lines = []
+    for level in range(plan["from"] + 1, plan["to"] + 1):
+        entry = next((e for e in plan["levels"] if e["level"] == level), {"features": [], "changes": []})
+        gained = [f["name"] for f in subclass.get("features", []) if f.get("level") == level]
+        if not entry["features"] and not gained and level != plan["to"]:
+            continue
+        lines.append("=== LEVEL %d %s (%s rules) ===" % (level, plan["className"].upper(), plan["rules"]))
+        lines += ["* " + name for name in entry["features"]]
+        lines += ["* %s: %s" % (subclass.get("name", ""), name) for name in gained]
+        if entry["changes"]:
+            lines.append(" · ".join("%s: %s" % (c["name"], c["to"]) for c in entry["changes"]))
+    if subclass.get("name") and subclass.get("new"):
+        lines.append("Subclass: %s" % subclass["name"])
+    if choices.get("asi") and not (choices.get("feat") or {}).get("name"):
+        lines.append("Ability Score Improvement: " + ", ".join(
+            "%s +%d" % (ABILITY_NAMES[a], n) for a, n in choices["asi"].items()))
+    if (choices.get("feat") or {}).get("name"):
+        bonus = ", ".join("%s +%d" % (ABILITY_NAMES[a], n) for a, n in (choices.get("asi") or {}).items())
+        lines.append("Feat: %s%s" % (choices["feat"]["name"], " (%s)" % bonus if bonus else ""))
+    if choices.get("spells"):
+        lines.append("Spells learned: " + ", ".join(sp["name"] for sp in choices["spells"]))
+    if plan["slots"] is not None and any(plan["slots"]):
+        lines.append("Spell slots: " + " / ".join(str(n) for n in plan["slots"] if n))
+    links = [plan["url"], subclass.get("url", ""), (choices.get("feat") or {}).get("url", "")]
+    lines += [link for link in links if link]
+    return "\n".join(lines) if len(lines) > 0 else ""
+
+
+# ---------------------------------------------------------------- choices
+
+def ability_scores(fields):
+    """Each ability's score and modifier on the sheet."""
+    by_norm = {}
+    for f in fields.values():
+        by_norm.setdefault(norm(f.name), f)
+    scores = {}
+    for a in ABILITIES:
+        score = parse_int(by_norm[a].value) if a in by_norm else None
+        if score is not None:
+            scores[a] = score
+    return scores
+
+
+def ability_values(fields, plan, increases, values):
+    """Raise ability scores and carry each new modifier into the saves,
+    skills, passives, initiative, spellcasting, weapons and hit points that
+    use it. Returns notes on what it could not decide for the player."""
+    notes = []
+    by_norm = {}
+    for f in fields.values():
+        by_norm.setdefault(norm(f.name), f)
+
+    def now(field):
+        return values.get(field.name, field.value)
+
+    def bump(field, amount, sign=True):
+        n = parse_int(now(field))
+        if n is not None and amount:
+            values[field.name] = signed(n + amount) if sign else str(n + amount)
+
+    old_mod, changed = {}, {}
+    for a in ABILITIES:
+        score = parse_int(by_norm[a].value) if a in by_norm else None
+        old_mod[a] = (score - 10) // 2 if score is not None else None
+        n = increases.get(a, 0)
+        if not n:
+            continue
+        if score is None:
+            notes.append("ability-" + a)
+            continue
+        new = min(20, score + n)
+        values[by_norm[a].name] = str(new)
+        delta = (new - 10) // 2 - old_mod[a]
+        if a + "mod" in by_norm:
+            values[by_norm[a + "mod"].name] = signed((new - 10) // 2)
+        if delta:
+            changed[a] = delta
+
+    for f in fields.values():
+        n = norm(f.name)
+        if n.startswith("st") and n[2:] in SAVES:
+            bump(f, changed.get(ABILITIES[SAVES.index(n[2:])], 0))
+        elif n in SKILL_ABILITY:
+            bump(f, changed.get(SKILL_ABILITY[n], 0))
+        elif n in PASSIVES:
+            bump(f, changed.get(SKILL_ABILITY[PASSIVES[n]], 0), False)
+        elif n in ("init", "initiative"):
+            bump(f, changed.get("dex", 0))
+
+    # Spellcasting follows the ability named on the sheet.
+    casting = next((f.value for f in fields.values() if norm(f.name).startswith("spellcastingability") and f.value), "")
+    cast = next((a for a in ABILITIES if casting.lower().startswith(a)), None)
+    if cast and changed.get(cast):
+        for f in fields.values():
+            if re.match(r"^spellsavedc\d*$", norm(f.name)):
+                bump(f, changed[cast], False)
+            elif re.match(r"^spellatkbonus\d*$", norm(f.name)):
+                bump(f, changed[cast])
+
+    # A weapon follows Strength or Dexterity: the one whose modifier and the
+    # old proficiency bonus add up to its attack bonus. When both do, it's the
+    # player's call.
+    if changed.get("str") or changed.get("dex"):
+        for f in fields.values():
+            m = re.match(r"^wpn(\d*)atkbonus$", norm(f.name))
+            if not m:
+                continue
+            atk = parse_int(f.value)
+            if atk is None:
+                continue
+            uses = [a for a in ("str", "dex") if old_mod[a] is not None and old_mod[a] + plan["profFrom"] == atk]
+            if len(uses) != 1:
+                if any(changed.get(a) for a in ("str", "dex")):
+                    # The first weapon's name field has no number.
+                    name = by_norm.get("wpnname%s" % m.group(1)) or (by_norm.get("wpnname") if m.group(1) in ("", "1") else None)
+                    notes.append("weapon:" + (name.value if name else "?"))
+                continue
+            delta = changed.get(uses[0], 0)
+            if not delta:
+                continue
+            bump(f, delta)
+            damage = by_norm.get("wpn%sdamage" % m.group(1))
+            if damage:
+                dm = re.match(r"^(\d+d\d+)\s*([+-]\s*\d+)?(.*)$", now(damage))
+                if dm and int((dm.group(2) or "+0").replace(" ", "")) == old_mod[uses[0]]:
+                    new_mod = old_mod[uses[0]] + delta
+                    values[damage.name] = "%s%s%s" % (dm.group(1), signed(new_mod) if new_mod else "", dm.group(3))
+
+    if changed.get("con"):
+        roles = find_roles(fields)
+        if "maxHp" in roles:
+            bump(fields[roles["maxHp"]], changed["con"] * plan["to"], False)
+    if changed.get("dex"):
+        notes.append("ac")
+    return notes
+
+
+def official_spell_lines(fields):
+    """The official sheet's spell lines, by spell level: the lines under each
+    level's slot box, cantrips above the first."""
+    slots = {}
+    for f in fields.values():
+        m = re.match(r"^slotstotal(\d+)$", norm(f.name))
+        if m and 19 <= int(m.group(1)) <= 27:
+            slots[int(m.group(1)) - 18] = f
+    groups = {}
+    for f in fields.values():
+        if not re.match(r"^spells\d+$", norm(f.name)):
+            continue
+        column = [(lvl, s) for lvl, s in slots.items() if s.page == f.page and abs(s.rect[0] - f.rect[0]) < 40]
+        above = [(lvl, s) for lvl, s in column if s.rect[1] > f.rect[1]]
+        if above:
+            level = min(above, key=lambda t: t[1].rect[1] - f.rect[1])[0]
+        elif column:
+            level = 0
+        else:
+            continue
+        groups.setdefault(level, []).append(f)
+    for lines in groups.values():
+        lines.sort(key=lambda f: -f.rect[1])
+    return groups
+
+
+SPELL_TABLE = ["spellname", "prepared", "source", "savehit", "castingtime", "range", "duration",
+               "components", "notes", "spellsource"]
+
+
+def spell_values(fields, spells, values, class_name):
+    """Write new spells onto the sheet: on the official sheet's lines for
+    their level, or into D&D Beyond's spell table under the level's heading."""
+    notes = []
+    groups = official_spell_lines(fields)
+    if groups:
+        for spell in spells:
+            lines = groups.get(spell["level"], [])
+            if any(values.get(f.name, f.value).lower() == spell["name"].lower() for f in lines):
+                continue
+            free = next((f for f in lines if not values.get(f.name, f.value)), None)
+            if free is None:
+                notes.append("spell-full:" + spell["name"])
+            else:
+                values[free.name] = spell["name"]
+        return notes
+
+    cells = {}
+    for f in fields.values():
+        m = re.match(r"^(%s)(\d+)$" % "|".join(SPELL_TABLE), norm(f.name))
+        if m:
+            cells[(m.group(1), int(m.group(2)))] = f
+    size = 0
+    while ("spellname", size) in cells:
+        size += 1
+    if not size:
+        return ["spells"]
+    rows = [{c: cells[(c, i)].value if (c, i) in cells else "" for c in SPELL_TABLE} for i in range(size)]
+
+    def heading_level(row):
+        m = re.match(r"^=+\s*(.+?)\s*=+$", row["spellname"])
+        if not m:
+            return None
+        if "cantrip" in m.group(1).lower():
+            return 0
+        d = re.match(r"^(\d)", m.group(1))
+        return int(d.group(1)) if d else None
+
+    for spell in sorted(spells, key=lambda sp: sp["level"]):
+        if any(r["spellname"].lower() == spell["name"].lower() for r in rows):
+            continue
+        row = dict.fromkeys(SPELL_TABLE, "")
+        row.update({"spellname": spell["name"], "castingtime": spell.get("time", ""), "range": spell.get("range", ""),
+                    "duration": spell.get("duration", ""), "components": spell.get("components", ""),
+                    "spellsource": class_name})
+        at = next((i for i, r in enumerate(rows) if heading_level(r) == spell["level"]), None)
+        if at is not None:
+            at += 1
+            while at < len(rows) and rows[at]["spellname"] and heading_level(rows[at]) is None:
+                at += 1
+            rows.insert(at, row)
+            continue
+        later = next((i for i, r in enumerate(rows) if (heading_level(r) or -1) > spell["level"]), None)
+        if later is None:
+            later = max([i + 1 for i, r in enumerate(rows) if any(r.values())] or [0])
+        heading = dict.fromkeys(SPELL_TABLE, "")
+        heading["spellname"] = "=== %s ===" % SPELL_LEVEL_NAMES[spell["level"]]
+        rows[later:later] = [heading, row]
+
+    while len(rows) > size and not any(rows[-1].values()):
+        rows.pop()
+    if len(rows) > size:
+        return ["spells-full"]
+    for i, row in enumerate(rows):
+        for c in SPELL_TABLE:
+            if (c, i) in cells and cells[(c, i)].value != row[c]:
+                values[cells[(c, i)].name] = row[c]
+    return notes
+
+
+def parse_choices(text):
+    """The player's choices, checked and cut to size."""
+    raw = json.loads(text) if text else {}
+    if not isinstance(raw, dict) or len(text or "") > 40000:
+        raise ValueError("choices")
+    choices = {}
+    asi = raw.get("asi") or {}
+    if isinstance(asi, dict):
+        asi = {a: whole(n, 0, 2) for a, n in asi.items() if a in ABILITIES and whole(n, 0, 2)}
+        if sum(asi.values()) > 2:
+            raise ValueError("asi")
+        if asi:
+            choices["asi"] = asi
+    feat = raw.get("feat") or {}
+    if isinstance(feat, dict) and clean(feat.get("name"), 60):
+        choices["feat"] = {"name": clean(feat.get("name"), 60), "url": source_url(feat.get("url", "")) or ""}
+    sub = raw.get("subclass") or {}
+    if isinstance(sub, dict) and clean(sub.get("name"), 60):
+        features = [{"level": whole(f.get("level"), 1, 20), "name": clean(f.get("name"), 80)}
+                    for f in (sub.get("features") or [])[:40] if isinstance(f, dict) and clean(f.get("name"), 80)]
+        choices["subclass"] = {"name": clean(sub.get("name"), 60), "url": source_url(sub.get("url", "")) or "",
+                               "new": sub.get("new") is True, "features": features}
+    spells = []
+    for sp in (raw.get("spells") or [])[:40]:
+        if isinstance(sp, dict) and clean(sp.get("name"), 60):
+            spells.append({"name": clean(sp.get("name"), 60), "level": whole(sp.get("level", 0), 0, 9),
+                           **{k: clean(sp.get(k, ""), 40) for k in ("time", "range", "duration", "components")}})
+    if spells:
+        choices["spells"] = spells
+    return choices
+
+
+def features_field(fields):
+    """Where new features go: after the last features box with text in it,
+    in the next empty one, or the last one when none is empty."""
+    boxes = [f for f in fields.values() if re.match(r"^(featurestraits\d*|featuresandtraits|feattraits)$", norm(f.name))]
+    if not boxes:
+        return None
+    boxes.sort(key=lambda f: (f.page, -f.rect[1] // 50, f.rect[0]))
+    filled = [i for i, f in enumerate(boxes) if f.value]
+    if not filled:
+        return boxes[0].name
+    last = filled[-1]
+    if len(boxes[last].value) < 1200:
+        return boxes[last].name
+    return boxes[last + 1].name if last + 1 < len(boxes) else boxes[last].name
+
+
+# ---------------------------------------------------------------- stats
+
+ABILITIES = ["str", "dex", "con", "int", "wis", "cha"]
+SKILL_KEYS = {"acrobatics": "acrobatics", "animal": "animalHandling", "animalhandling": "animalHandling",
+              "arcana": "arcana", "athletics": "athletics", "deception": "deception",
+              "history": "history", "insight": "insight", "intimidation": "intimidation",
+              "investigation": "investigation", "medicine": "medicine", "nature": "nature",
+              "perception": "perception", "performance": "performance", "persuasion": "persuasion",
+              "religion": "religion", "sleightofhand": "sleightOfHand", "stealth": "stealth",
+              "survival": "survival"}
+CURRENT_HP = ["currenthp", "hpcurrent", "currenthitpoints"]
+TEMP_HP = ["temphp", "hptemp", "temporaryhitpoints"]
+
+
+def stats_of(fields):
+    """Everything on the sheet a roll or the HP tracker needs."""
+    by_norm = {}
+    for f in fields.values():
+        by_norm.setdefault(norm(f.name), f)
+
+    def num(*names):
+        for n in names:
+            if n in by_norm:
+                return parse_int(by_norm[n].value)
+        return None
+
+    abilities = {}
+    for a in ABILITIES:
+        score, mod = num(a), num(a + "mod")
+        if mod is None and score is not None:
+            mod = (score - 10) // 2
+        if score is not None or mod is not None:
+            abilities[a] = {"score": score, "mod": mod}
+
+    saves, skills = {}, {}
+    for f in fields.values():
+        n = norm(f.name)
+        if n.startswith("st") and n[2:] in SAVES:
+            value = parse_int(f.value)
+            if value is not None:
+                saves[ABILITIES[SAVES.index(n[2:])]] = {"value": value, "prof": proficiency_of(fields, f)}
+        elif n in SKILL_KEYS and SKILL_KEYS[n] not in skills:
+            value = parse_int(f.value)
+            if value is not None:
+                skills[SKILL_KEYS[n]] = {"value": value, "prof": proficiency_of(fields, f)}
+
+    weapons = []
+    for f in fields.values():
+        m = re.match(r"^wpnname(\d*)$", norm(f.name))
+        if not m or not f.value or f.value == "None":
+            continue
+        i = m.group(1) or "1"
+        atk = num("wpn%satkbonus" % i)
+        damage = by_norm.get("wpn%sdamage" % i)
+        weapons.append({"index": int(i), "name": clean(f.value, 40), "atk": atk,
+                        "damage": clean(damage.value, 40) if damage and damage.value != "None" else ""})
+    weapons.sort(key=lambda w: w["index"])
+
+    spell_atk = next((parse_int(f.value) for f in fields.values()
+                      if re.match(r"^spellatkbonus\d*$", norm(f.name)) and parse_int(f.value) is not None), None)
+    spell_dc = next((parse_int(f.value) for f in fields.values()
+                     if re.match(r"^spellsavedc\d*$", norm(f.name)) and parse_int(f.value) is not None), None)
+    passive = num("passive", "passive1")
+    speed = by_norm.get("speed")
+    roles = find_roles(fields)
+    return {
+        "abilities": abilities, "saves": saves, "skills": skills, "weapons": weapons[:8],
+        "initiative": num("init", "initiative"), "ac": num("ac", "armorclass"),
+        "speed": clean(speed.value, 30) if speed and speed.value != "None" else "",
+        "passive": passive, "spellAtk": spell_atk, "spellDc": spell_dc,
+        "maxHp": parse_int(fields[roles["maxHp"]].value) if "maxHp" in roles else None,
+        "currentHp": num(*CURRENT_HP), "tempHp": num(*TEMP_HP),
+    }
+
+
+def hp_values(fields, current, temp):
+    values = {}
+    for f in fields.values():
+        n = norm(f.name)
+        if n in CURRENT_HP and current is not None:
+            values[f.name] = str(current)
+        elif n in TEMP_HP and temp is not None:
+            # D&D Beyond writes "--" for none.
+            values[f.name] = str(temp) if temp > 0 else ("--" if "-" in f.value else "")
+    return values
+
+
+# ---------------------------------------------------------------- commands
+
+def cmd_read(path):
+    opened, error = open_pdf(path)
+    if error is not None:
+        return error
+    _, fields = opened
+    roles = find_roles(fields)
+    class_name, level = split_class_level(fields[roles["classLevel"]].value if "classLevel" in roles else "")
+    xp_text = fields[roles["xp"]].value if "xp" in roles else ""
+    digits = re.sub(r"[^\d]", "", xp_text)
+    return out({
+        "ok": True,
+        "name": clean(fields[roles["name"]].value, 60) if "name" in roles else "",
+        "className": clean(class_name, 60),
+        "level": level,
+        "xp": int(digits[:9]) if digits else 0,
+        "milestone": "milestone" in xp_text.lower(),
+        "rules": detect_rules(fields),
+        "fields": roles,
+    })
+
+
+def base_values(fields, xp, level, class_name):
+    roles = find_roles(fields)
+    values, skipped = {}, []
+    if xp is None:
+        skipped.append("xp-milestone")
+    elif "xp" in roles:
+        values[roles["xp"]] = "{:,}".format(xp)
+    else:
+        skipped.append("xp")
+    # D&D Beyond repeats name and class on every page.
+    class_fields = [f.name for f in fields.values() if norm(f.name).rstrip("0123456789") in CANDIDATES["classLevel"]]
+    for name in class_fields or ([roles["classLevel"]] if "classLevel" in roles else []):
+        current_name, _ = split_class_level(fields[name].value)
+        if "/" in current_name:
+            skipped.append("classLevel-multiclass")
+            break
+        values[name] = ("%s %d" % (class_name or current_name, level)).strip()
+    if not class_fields and "classLevel" not in roles:
+        skipped.append("classLevel")
+    if "prof" in roles:
+        values[roles["prof"]] = "+%d" % prof_bonus(level)
+    else:
+        skipped.append("prof")
+    if xp is not None and "xp" in roles:
+        for f in fields.values():
+            if norm(f.name).rstrip("0123456789") in CANDIDATES["xp"] and f.name != roles["xp"]:
+                values[f.name] = values[roles["xp"]]
+    return values, sorted(set(skipped))
+
+
+def ensure_form(writer):
+    """Give a file whose widgets have no form dictionary one, listing them,
+    so they can be filled like any other form."""
+    from pypdf.generic import ArrayObject, DictionaryObject, NameObject, TextStringObject
+
+    root = writer._root_object
+    if "/AcroForm" in root and root["/AcroForm"].get_object().get("/Fields"):
+        return
+    refs = ArrayObject()
+    for page in writer.pages:
+        annots = page.get("/Annots")
+        annots = annots.get_object() if annots is not None else []
+        for ref in annots:
+            annot = ref.get_object()
+            if annot.get("/Subtype") == "/Widget" and "/T" in annot and "/Parent" not in annot:
+                refs.append(ref)
+    form = DictionaryObject()
+    form[NameObject("/Fields")] = refs
+    form[NameObject("/DA")] = TextStringObject("/Helv 0 Tf 0 g")
+    root[NameObject("/AcroForm")] = writer._add_object(form)
+
+
+MULTILINE = 1 << 12
+AUTO_SIZE = re.compile(r"(/[A-Za-z0-9_-]+)\s+0(?:\.0+)?\s+Tf")
+
+
+def prepare_fields(writer, values):
+    """Give multi-line boxes Omasheet fills a fixed small font: left at the
+    form's automatic size, pypdf draws them in 12 point, and a list or a
+    block of features runs out of the box."""
+    from pypdf.generic import NameObject, TextStringObject
+
+    form = writer._root_object.get("/AcroForm")
+    default_da = str(form.get_object().get("/DA", "/Helv 0 Tf 0 g")) if form is not None else "/Helv 0 Tf 0 g"
+    for page in writer.pages:
+        for ref in page.get("/Annots") or []:
+            annot = ref.get_object()
+            parent = annot["/Parent"].get_object() if "/Parent" in annot else None
+            name = annot.get("/T") if "/T" in annot else (parent.get("/T") if parent is not None else None)
+            if name is None or str(name) not in values:
+                continue
+            flags = int(annot.get("/Ff", parent.get("/Ff", 0) if parent is not None else 0) or 0)
+            kind = annot.get("/FT") or (parent.get("/FT") if parent is not None else None)
+            if kind == "/Tx" and flags & MULTILINE:
+                da = str(annot.get("/DA") or (parent.get("/DA") if parent is not None else None) or default_da)
+                if AUTO_SIZE.search(da):
+                    da = AUTO_SIZE.sub(r"\1 7 Tf", da)
+                    annot[NameObject("/DA")] = TextStringObject(da)
+                size = re.search(r"([\d.]+)\s+Tf", da)
+                size = float(size.group(1)) if size else 7.0
+                width = float(annot["/Rect"][2]) - float(annot["/Rect"][0])
+                values[str(name)] = wrap_text(values[str(name)], width, size)
+            elif kind == "/Tx":
+                # A one-line box: shrink the type when the text is wider than
+                # the box, rather than have the viewer cut it off.
+                da = str(annot.get("/DA") or (parent.get("/DA") if parent is not None else None) or default_da)
+                size = re.search(r"([\d.]+)\s+Tf", da)
+                size = float(size.group(1)) if size else 0.0
+                if size <= 0:
+                    size = 12.0
+                width = float(annot["/Rect"][2]) - float(annot["/Rect"][0]) - 4
+                needed = len(str(values[str(name)])) * size * 0.52
+                if needed > width and width > 0:
+                    smaller = max(6.0, round(size * width / needed, 1))
+                    annot[NameObject("/DA")] = TextStringObject(re.sub(r"[\d.]+\s+Tf", "%g Tf" % smaller, da)
+                                                               if re.search(r"[\d.]+\s+Tf", da) else da + " /Helv %g Tf" % smaller)
+
+
+def wrap_text(text, width, size):
+    """Break long lines to the box's width, since pypdf draws a multi-line
+    box's lines as they are. Helvetica averages about half its size a letter."""
+    import textwrap
+
+    columns = max(10, int((width - 4) / (size * 0.5)))
+    lines = []
+    for line in str(text).split("\n"):
+        indent = re.match(r"^\s*", line).group(0)
+        lines += textwrap.wrap(line, columns, subsequent_indent=indent, break_long_words=True) or [""]
+    return "\n".join(lines)
+
+
+def tick_boxes(writer, values):
+    """Show ticked checkboxes as ticked: pypdf sets their value but leaves the
+    box's drawn state, which is what viewers and printers show."""
+    from pypdf.generic import NameObject
+
+    for page in writer.pages:
+        for ref in page.get("/Annots") or []:
+            annot = ref.get_object()
+            name = annot.get("/T")
+            if name is None or annot.get("/FT") != "/Btn" or str(name) not in values:
+                continue
+            on = values[str(name)] not in ("", "/Off", "Off")
+            states = list(annot.get("/AP", {}).get("/N", {}).keys()) if "/AP" in annot else []
+            state = next((st for st in states if st != "/Off"), "/Yes") if on else "/Off"
+            annot[NameObject("/V")] = NameObject(state)
+            annot[NameObject("/AS")] = NameObject(state)
+
+
+def fill_writer(writer, values):
+    prepare_fields(writer, values)
+    for page in writer.pages:
+        if page.get("/Annots"):
+            writer.update_page_form_field_values(page, values, auto_regenerate=False)
+    tick_boxes(writer, values)
+
+
+def save_values(path, reader, values):
+    from pypdf import PdfWriter
+
+    writer = PdfWriter(clone_from=reader)
+    ensure_form(writer)
+    fill_writer(writer, values)
+    # pypdf draws the changed fields itself. Asking viewers to redraw every
+    # field instead would restyle the ones this never touched.
+    writer.set_need_appearances_writer(False)
+
+    directory = os.path.dirname(os.path.abspath(path))
+    fd, tmp = tempfile.mkstemp(prefix=".omasheet-", suffix=".pdf", dir=directory)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            writer.write(handle)
+        shutil.copy2(path, path + ".bak")
+        shutil.copymode(path, tmp)
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+
+def cmd_stats(path):
+    opened, error = open_pdf(path)
+    if error is not None:
+        return error
+    _, fields = opened
+    return out({"ok": True, "stats": stats_of(fields)})
+
+
+def cmd_write(path, xp, level, class_name, hp_current=None, hp_temp=None):
+    opened, error = open_pdf(path)
+    if error is not None:
+        return error
+    reader, fields = opened
+    values, skipped = base_values(fields, xp, level, class_name)
+    values.update(hp_values(fields, hp_current, hp_temp))
+    if not values:
+        return fail("no-matching-fields", "No XP, class/level or proficiency field found")
+    try:
+        save_values(path, reader, values)
+    except Exception as error:
+        return fail("write-failed", error)
+    return out({"ok": True, "written": values, "skipped": skipped})
+
+
+def cmd_plan(path, class_name, rules, level_from, level_to):
+    if path == "-":
+        return out({"ok": True, "plan": make_plan({}, class_name, rules, level_from, level_to)})
+    opened, error = open_pdf(path)
+    if error is not None:
+        return error
+    _, fields = opened
+    return out({"ok": True, "plan": make_plan(fields, class_name, rules, level_from, level_to)})
+
+
+def cmd_levelup(path, class_name, rules, level_from, level_to, hp_gain, xp, hp_current=None, hp_temp=None,
+                choices=None):
+    opened, error = open_pdf(path)
+    if error is not None:
+        return error
+    reader, fields = opened
+    plan = make_plan(fields, class_name, rules, level_from, level_to)
+    values, skipped = base_values(fields, xp, level_to, class_name)
+    _, notes = level_up_values(fields, plan, hp_gain, values, choices)
+    values.update(hp_values(fields, hp_current, hp_temp))
+    try:
+        save_values(path, reader, values)
+    except Exception as error:
+        return fail("write-failed", error)
+    return out({"ok": True, "written": values, "skipped": skipped, "notes": notes, "plan": plan})
+
+
+# ---------------------------------------------------------------- equipment and fresh sheets
+
+BLANK_SHEET_URL = "https://media.wizards.com/2016/dnd/downloads/5E_CharacterSheet_Fillable.pdf"
+BLANK_SHEET_SHA256 = "8e7b282db42af119c46fef696b15e7430cb1e93bd09a478780623ca1a1908a48"
+MAX_VALUES_BYTES = 256 * 1024
+
+
+def text_of(value, limit=120):
+    return clean(value, limit) if isinstance(value, (str, int, float)) and not isinstance(value, bool) else ""
+
+
+def number_of(value, low=-99, high=999999):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return max(low, min(high, value))
+
+
+def weight_text(pounds):
+    pounds = number_of(pounds, 0, 99999)
+    if pounds is None:
+        return ""
+    return ("%g lb." % round(pounds, 2))
+
+
+def parse_values(text):
+    """The derived character from Omasheet, checked and cut to size."""
+    if text is None or len(text) > MAX_VALUES_BYTES:
+        raise ValueError("values")
+    raw = json.loads(text)
+    if not isinstance(raw, dict):
+        raise ValueError("values")
+    return raw
+
+
+def by_norm_map(fields):
+    found = {}
+    for f in fields.values():
+        found.setdefault(norm(f.name), f)
+    return found
+
+
+def marker_of(fields, target):
+    """The proficiency box or letter just left of a save or skill."""
+    best = None
+    for f in fields.values():
+        if f.page != target.page or f is target or not re.search(r"prof|check ?box", f.name, re.I):
+            continue
+        dx = target.rect[0] - f.rect[0]
+        if 0 < dx <= 40 and abs(target.rect[1] - f.rect[1]) <= 6 and (best is None or dx < best[0]):
+            best = (dx, f)
+    return best[1] if best else None
+
+
+def attack_rows(by):
+    """The sheet's weapon rows, in order: name, bonus, damage and notes fields."""
+    rows = []
+    for i in range(1, 13):
+        name = by.get("wpnname" if i == 1 else "wpnname%d" % i)
+        if name is None:
+            break
+        rows.append({"name": name, "bonus": by.get("wpn%datkbonus" % i), "damage": by.get("wpn%ddamage" % i),
+                     "notes": by.get("wpnnotes%d" % i)})
+    return rows
+
+
+SHORT_TYPES = {"bludgeoning": "B", "piercing": "P", "slashing": "S"}
+
+
+def short_damage(text):
+    """'1d8+4 slashing' -> '1d8+4 S', for the official sheet's narrow box."""
+    return re.sub(r"\b(bludgeoning|piercing|slashing)\b", lambda m: SHORT_TYPES[m.group(1)], text, flags=re.I)
+
+
+def equipment_values(fields, data, values):
+    """Attacks, AC, coins, inventory, attunement and weight, onto either sheet."""
+    by = by_norm_map(fields)
+    notes = []
+
+    def put(key, value):
+        f = by.get(key)
+        if f is not None:
+            values[f.name] = value
+            return True
+        return False
+
+    attacks = [a for a in data.get("attacks") or [] if isinstance(a, dict)][:40]
+    rows = attack_rows(by)
+    for i, row in enumerate(rows):
+        a = attacks[i] if i < len(attacks) else {}
+        for key in ("name", "bonus", "damage", "notes"):
+            if row[key] is not None:
+                text = text_of(a.get(key), 80 if key == "notes" else 40)
+                if key == "damage" and row[key].rect[2] - row[key].rect[0] < 90:
+                    text = short_damage(text)
+                values[row[key].name] = text
+    extra = attacks[len(rows):]
+    if extra:
+        box = by.get("attacksspellcasting")
+        if box is not None:
+            values[box.name] = "\n".join("%s  %s  %s" % (text_of(a.get("name"), 40), text_of(a.get("bonus"), 6),
+                                                         text_of(a.get("damage"), 40)) for a in extra)
+        else:
+            notes.append("attacks-full")
+
+    if number_of(data.get("ac")) is not None:
+        put("ac", str(int(data["ac"])))
+    coins = data.get("coins") if isinstance(data.get("coins"), dict) else {}
+    for coin in ("cp", "sp", "ep", "gp", "pp"):
+        n = number_of(coins.get(coin), 0, 10_000_000)
+        put(coin, str(int(n or 0)))
+
+    items = [i for i in data.get("items") or [] if isinstance(i, dict)][:200]
+    slots = []
+    n = 0
+    while ("eqname%d" % n) in by:
+        slots.append(n)
+        n += 1
+    if slots:
+        for k in slots:
+            item = items[k] if k < len(items) else {}
+            qty = number_of(item.get("qty"), 0, 99999)
+            values[by["eqname%d" % k].name] = text_of(item.get("name"), 60)
+            if ("eqqty%d" % k) in by:
+                values[by["eqqty%d" % k].name] = str(int(qty)) if item and qty is not None else ""
+            if ("eqweight%d" % k) in by:
+                w = number_of(item.get("weight"), 0, 99999)
+                values[by["eqweight%d" % k].name] = weight_text(w * (qty or 1)) if item and w else ""
+        if len(items) > len(slots):
+            notes.append("items-full")
+    elif "equipment" in by:
+        lines = []
+        for item in items:
+            qty = number_of(item.get("qty"), 0, 99999) or 1
+            lines.append(("%s ×%d" % (text_of(item.get("name"), 60), qty)) if qty > 1 else text_of(item.get("name"), 60))
+        values[by["equipment"].name] = "\n".join(lines)
+
+    attuned = [text_of(x, 60) for x in data.get("attuned") or []][:3]
+    for k in range(1, 4):
+        put("attunedname%d" % k, attuned[k - 1] if k <= len(attuned) else "")
+    if number_of(data.get("weightCarried")) is not None:
+        put("weightcarried", weight_text(data["weightCarried"]))
+    if number_of(data.get("capacity")) is not None:
+        put("encumbered", weight_text(data["capacity"]))
+    if number_of(data.get("pushDragLift")) is not None:
+        put("pushdraglift", weight_text(data["pushDragLift"]))
+    return notes
+
+
+def character_values(fields, data, values):
+    """Everything else Omasheet knows about a character, for a fresh sheet."""
+    by = by_norm_map(fields)
+
+    def put(key, value):
+        f = by.get(key)
+        if f is not None and value not in (None, ""):
+            values[f.name] = value
+
+    put("charactername", text_of(data.get("name"), 60))
+    put("charactername2", text_of(data.get("name"), 60))
+    put("classlevel", text_of(data.get("classLevel"), 60))
+    put("background", text_of(data.get("background"), 60))
+    put("race", text_of(data.get("race"), 60))
+    put("alignment", text_of(data.get("alignment"), 40))
+    put("playername", text_of(data.get("player"), 60))
+    put("xp", text_of(data.get("xp"), 20))
+    prof = number_of(data.get("prof"), 0, 10)
+    if prof is not None:
+        put("profbonus", signed(int(prof)))
+    abilities = data.get("abilities") if isinstance(data.get("abilities"), dict) else {}
+    for a in ABILITIES:
+        entry = abilities.get(a) if isinstance(abilities.get(a), dict) else {}
+        score, mod = number_of(entry.get("score"), 1, 30), number_of(entry.get("mod"), -5, 10)
+        if score is not None:
+            put(a, str(int(score)))
+        if mod is not None:
+            put(a + "mod", signed(int(mod)))
+
+    def mark(target, level):
+        marker = marker_of(fields, target)
+        if marker is None or not level:
+            return
+        if marker.kind == "/Btn":
+            values[marker.name] = "/Yes"
+        else:
+            values[marker.name] = "E" if level >= 2 else "P"
+
+    saves = data.get("saves") if isinstance(data.get("saves"), dict) else {}
+    for a, full in zip(ABILITIES, SAVES):
+        f, entry = by.get("st" + full), saves.get(a)
+        if f is not None and isinstance(entry, dict) and number_of(entry.get("value")) is not None:
+            values[f.name] = signed(int(entry["value"]))
+            mark(f, number_of(entry.get("prof"), 0, 2) or 0)
+    skills = data.get("skills") if isinstance(data.get("skills"), dict) else {}
+    for key, f in by.items():
+        if key not in SKILL_KEYS:
+            continue
+        entry = skills.get(SKILL_KEYS[key])
+        if isinstance(entry, dict) and number_of(entry.get("value")) is not None:
+            values[f.name] = signed(int(entry["value"]))
+            mark(f, number_of(entry.get("prof"), 0, 2) or 0)
+    if number_of(data.get("passive")) is not None:
+        put("passive", str(int(data["passive"])))
+        put("passive1", str(int(data["passive"])))
+    if number_of(data.get("initiative")) is not None:
+        put("initiative", signed(int(data["initiative"])))
+    put("speed", text_of(data.get("speed"), 40))
+    for key in ("hpmax", "maxhp"):
+        if number_of(data.get("hpMax")) is not None:
+            put(key, str(int(data["hpMax"])))
+    for key in ("hpcurrent", "currenthp"):
+        if number_of(data.get("hpCurrent")) is not None:
+            put(key, str(int(data["hpCurrent"])))
+    put("hdtotal", text_of(data.get("hitDiceTotal"), 20))
+    put("hd", text_of(data.get("hitDice"), 20))
+    put("proficiencieslang", str(data.get("proficiencies") or "")[:3000])
+    put("featuresandtraits", str(data.get("features") or "")[:4000])
+
+    cast = data.get("spellcasting") if isinstance(data.get("spellcasting"), dict) else None
+    if cast:
+        put("spellcastingclass2", text_of(cast.get("class"), 40))
+        put("spellcastingability2", text_of(cast.get("ability"), 20))
+        if number_of(cast.get("dc")) is not None:
+            put("spellsavedc2", str(int(cast["dc"])))
+        if number_of(cast.get("attack")) is not None:
+            put("spellatkbonus2", signed(int(cast["attack"])))
+    slots = data.get("slots") if isinstance(data.get("slots"), list) else []
+    for i, n in enumerate(slots[:9]):
+        if number_of(n, 0, 9):
+            put("slotstotal%d" % (19 + i), str(int(n)))
+
+
+CARRIED_TEXT = {
+    # Official name: D&D Beyond's names for the same box.
+    "personalitytraits": ["personalitytraits"], "ideals": ["ideals"], "bonds": ["bonds"], "flaws": ["flaws"],
+    "backstory": ["backstory"], "allies": ["alliesorganizations", "allies"], "age": ["age"],
+    "height": ["height"], "weight": ["weight"], "eyes": ["eyes"], "skin": ["skin"], "hair": ["hair"],
+    "treasure": ["treasure"], "factionname": ["factionname"],
+}
+
+
+def spells_on(fields):
+    """The spells written on a sheet, with their levels."""
+    found = []
+    groups = official_spell_lines(fields)
+    if groups:
+        for level, lines in groups.items():
+            found += [{"name": clean(f.value, 60), "level": level} for f in lines if f.value]
+        return found
+    level = None
+    by = by_norm_map(fields)
+    i = 0
+    while ("spellname%d" % i) in by:
+        name = by["spellname%d" % i].value
+        m = re.match(r"^=+\s*(.+?)\s*=+$", name)
+        if m:
+            level = 0 if "cantrip" in m.group(1).lower() else (int(m.group(1)[0]) if m.group(1)[0].isdigit() else None)
+        elif name and level is not None:
+            row = {"name": clean(name, 60), "level": level}
+            for key, col in (("time", "castingtime"), ("range", "range"), ("duration", "duration"),
+                             ("components", "components")):
+                if ("%s%d" % (col, i)) in by:
+                    row[key] = clean(by["%s%d" % (col, i)].value, 40)
+            found.append(row)
+        i += 1
+    return found
+
+
+def carried_values(source, blank, data, values):
+    """Text from an old sheet that Omasheet doesn't keep, onto the fresh one."""
+    src = by_norm_map(source)
+    dst = by_norm_map(blank)
+    for target, names in CARRIED_TEXT.items():
+        if target in dst:
+            text = next((src[n].value for n in names if n in src and src[n].value and src[n].value != "None"), "")
+            if text:
+                values[dst[target].name] = text[:3000]
+    if not data.get("features"):
+        boxes = [f for f in source.values() if re.match(r"^(featurestraits\d*|featuresandtraits|feattraits)$", norm(f.name))]
+        boxes.sort(key=lambda f: (f.page, -f.rect[1] // 50, f.rect[0]))
+        text = "\n\n".join(f.value for f in boxes if f.value and f.value != "None")
+        if text:
+            first, rest = text[:2400], text[2400:]
+            if "featuresandtraits" in dst:
+                values[dst["featuresandtraits"].name] = first
+            if rest and "feattraits" in dst:
+                values[dst["feattraits"].name] = rest[:4000]
+    if not data.get("proficiencies") and "proficiencieslang" in src and "proficiencieslang" in dst:
+        values[dst["proficiencieslang"].name] = src["proficiencieslang"].value[:3000]
+    return spells_on(source)
+
+
+def blank_sheet():
+    """The official fillable sheet, from the cache or Wizards of the Coast."""
+    path = os.path.join(CACHE_DIR, "5e-sheet.pdf")
+    if os.path.isfile(path):
+        with open(path, "rb") as handle:
+            if hashlib.sha256(handle.read()).hexdigest() == BLANK_SHEET_SHA256:
+                return path, None
+    try:
+        request = urllib.request.Request(BLANK_SHEET_URL, headers={"User-Agent": "omasheet/1.0"})
+        with urllib.request.urlopen(request, timeout=FETCH_TIMEOUT * 3) as response:
+            data = response.read(MAX_PDF_BYTES + 1)
+    except Exception as error:
+        return None, fail("offline", error)
+    if hashlib.sha256(data).hexdigest() != BLANK_SHEET_SHA256:
+        return None, fail("blank-sheet-changed", BLANK_SHEET_URL)
+    os.makedirs(CACHE_DIR, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=CACHE_DIR, suffix=".pdf")
+    with os.fdopen(fd, "wb") as handle:
+        handle.write(data)
+    os.replace(tmp, path)
+    return path, None
+
+
+def cmd_apply(path, data):
+    opened, error = open_pdf(path)
+    if error is not None:
+        return error
+    reader, fields = opened
+    values = {}
+    notes = equipment_values(fields, data, values)
+    try:
+        save_values(path, reader, values)
+    except Exception as error:
+        return fail("write-failed", error)
+    return out({"ok": True, "written": values, "notes": notes, "stats": stats_after(path)})
+
+
+def stats_after(path):
+    opened, error = open_pdf(path)
+    return stats_of(opened[1]) if error is None else None
+
+
+def cmd_fill(path, data, source=None):
+    path = os.path.abspath(path)
+    if not path.lower().endswith(".pdf") or os.path.exists(path):
+        return fail("exists", path)
+    if not os.path.isdir(os.path.dirname(path)):
+        return fail("no-folder", os.path.dirname(path))
+    blank, error = blank_sheet()
+    if error is not None:
+        return error
+    opened, error = open_pdf(blank)
+    if error is not None:
+        return error
+    reader, fields = opened
+    values = {}
+    spells = [s for s in data.get("spells") or [] if isinstance(s, dict)]
+    if source:
+        src, error = open_pdf(source)
+        if error is not None:
+            return error
+        carried = carried_values(src[1], fields, data, values)
+        known = {str(s.get("name", "")).lower() for s in spells}
+        spells += [s for s in carried if s["name"].lower() not in known]
+    character_values(fields, data, values)
+    notes = equipment_values(fields, data, values)
+    clean_spells = []
+    for s in spells[:120]:
+        level = number_of(s.get("level"), 0, 9)
+        if text_of(s.get("name"), 60) and level is not None:
+            clean_spells.append({"name": text_of(s.get("name"), 60), "level": int(level)})
+    if clean_spells:
+        notes += spell_values(fields, clean_spells, values, text_of(data.get("className"), 40))
+
+    from pypdf import PdfWriter
+    writer = PdfWriter(clone_from=reader)
+    fill_writer(writer, values)
+    writer.set_need_appearances_writer(False)
+    fd, tmp = tempfile.mkstemp(prefix=".omasheet-", suffix=".pdf", dir=os.path.dirname(path))
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            writer.write(handle)
+        os.chmod(tmp, 0o644 & ~current_umask())
+        os.link(tmp, path)  # fails rather than replace a file that appeared meanwhile
+    except FileExistsError:
+        return fail("exists", path)
+    except Exception as error:
+        return fail("write-failed", error)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+    return out({"ok": True, "path": path, "notes": notes, "stats": stats_after(path)})
+
+
+def current_umask():
+    mask = os.umask(0)
+    os.umask(mask)
+    return mask
+
+
+def parse_args(rest, spec, flags=()):
+    opts = {k: None for k in spec}
+    on = set()
+    i = 0
+    while i < len(rest):
+        if rest[i] in flags:
+            on.add(rest[i])
+            i += 1
+        elif rest[i] in spec and i + 1 < len(rest):
+            opts[rest[i]] = rest[i + 1]
+            i += 2
+        else:
+            raise ValueError("unknown argument")
+    return opts, on
+
+
+def whole(value, low, high):
+    return max(low, min(high, int(value)))
+
+
+def main(argv):
+    if len(argv) < 2:
+        return fail("usage", __doc__.strip().splitlines()[0])
+    command, path, rest = argv[0], argv[1], argv[2:]
+    try:
+        if command in ("subclasses", "features", "feats", "spells"):
+            opts, _ = parse_args(rest, ["--rules", "--class"])
+            rules = opts["--rules"] if opts["--rules"] in WIKI else "2014"
+            if command == "subclasses":
+                found, error = wiki_subclasses(class_slug(path), rules)
+                return out({"ok": True, "subclasses": found}) if found else fail(error)
+            if command == "features":
+                found, error = wiki_features(clean(path, 200), clean(opts["--class"] or "", 40), rules)
+                return out({"ok": True, "subclass": found}) if found else fail(error)
+            if command == "feats":
+                found, error = cached("feats-%s.json" % rules, FEAT_PAGES[rules], parse_feats)
+                site = re.match(r"https://[^/]+", FEAT_PAGES[rules]).group(0)
+                found = [dict(f, url="%s/feat:%s" % (site, f["slug"])) for f in found or []]
+                return out({"ok": True, "feats": found}) if found else fail(error)
+            slug = class_slug(path)
+            if slug not in SPELL_CLASSES[rules]:
+                return fail("no-spell-list")
+            found, error = cached("spells-%s-%s.json" % (rules, slug), SPELL_LISTS[rules] % slug, parse_spells)
+            return out({"ok": True, "spells": found}) if found else fail(error)
+        if command in ("species", "background"):
+            found, error = wiki_lookup(command, path)
+            return out({"ok": True, command: found}) if found else fail(error)
+        if command == "items":
+            found, error = fandom_items()
+            return out({"ok": True, "items": found}) if found else fail(error)
+        if command == "item":
+            found, error = fandom_item(path)
+            return out({"ok": True, "item": found}) if found else fail(error)
+        if command in ("apply", "fill"):
+            opts, _ = parse_args(rest, ["--values", "--from"])
+            data = parse_values(opts["--values"])
+            if command == "apply":
+                return cmd_apply(path, data)
+            return cmd_fill(path, data, opts["--from"])
+        if command == "read":
+            return cmd_read(path)
+        if command == "stats":
+            return cmd_stats(path)
+        if command == "write":
+            opts, on = parse_args(rest, ["--xp", "--level", "--class", "--hp-current", "--hp-temp"], ["--milestone"])
+            xp = None if "--milestone" in on else whole(opts["--xp"], 0, 10_000_000)
+            current = whole(opts["--hp-current"], 0, 9999) if opts["--hp-current"] is not None else None
+            temp = whole(opts["--hp-temp"], 0, 9999) if opts["--hp-temp"] is not None else None
+            return cmd_write(path, xp, whole(opts["--level"], 1, 20), clean(opts["--class"] or "", 40), current, temp)
+        if command in ("plan", "levelup"):
+            opts, on = parse_args(rest, ["--class", "--rules", "--from", "--to", "--hp-gain", "--xp",
+                                         "--hp-current", "--hp-temp", "--choices"], ["--milestone"])
+            rules = opts["--rules"] if opts["--rules"] in WIKI else "2014"
+            class_name = clean(opts["--class"] or "", 40)
+            # A new character's plan goes from level 0, with no sheet yet.
+            first = 0 if command == "plan" and path == "-" else 1
+            level_from, level_to = whole(opts["--from"], first, 20), whole(opts["--to"], 1, 20)
+            if command == "plan":
+                return cmd_plan(path, class_name, rules, level_from, level_to)
+            xp = None if "--milestone" in on or opts["--xp"] is None else whole(opts["--xp"], 0, 10_000_000)
+            hp_gain = whole(opts["--hp-gain"], 0, 400) if opts["--hp-gain"] is not None else 0
+            current = whole(opts["--hp-current"], 0, 9999) if opts["--hp-current"] is not None else None
+            temp = whole(opts["--hp-temp"], 0, 9999) if opts["--hp-temp"] is not None else None
+            choices = parse_choices(opts["--choices"])
+            return cmd_levelup(path, class_name, rules, level_from, level_to, hp_gain, xp, current, temp, choices)
+    except (TypeError, ValueError, AttributeError, json.JSONDecodeError) as error:
+        return fail("usage", error)
+    return fail("usage", __doc__.strip().splitlines()[0])
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
