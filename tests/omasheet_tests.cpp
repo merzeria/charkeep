@@ -1573,6 +1573,106 @@ private slots:
         QVERIFY2(w.warnings.isEmpty(), qPrintable(w.warnings.join('\n')));
     }
 
+    void windowAddsHidesAndRemovesFeatures() {
+        Window w;
+        QVERIFY(w.window && QTest::qWaitForWindowExposed(w.window));
+        w.window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(w.window));
+        const QString pdf = w.table.dir.filePath("hollis.pdf");
+        QVERIFY(write(pdf, "%PDF"));
+        QByteArray store = kStore;
+        store.replace("/sheets/hollis.pdf", pdf.toUtf8());
+        QVERIFY(write(w.table.store() + ".new", store));
+        QVERIFY(QFile::remove(w.table.store()));
+        QVERIFY(QFile::rename(w.table.store() + ".new", w.table.store()));
+        QTRY_COMPARE(w.backend.character().value("pdf").toString(), pdf);
+        w.backend.selectId("hollis");
+        QTest::keyClick(w.window, Qt::Key_F);
+        auto *page = w.window->findChild<QObject *>("featuresView");
+        QTRY_COMPARE(page->property("rows").toList().size(), 5);
+
+        // Delete hides Second Wind; the sheet isn't asked to change.
+        QCOMPARE(page->property("row").toMap().value("feature").toMap().value("name").toString(), QString("Second Wind"));
+        QTest::keyClick(w.window, Qt::Key_Delete);
+        QTRY_COMPARE(page->property("rows").toList().size(), 3);   // Fighter Features goes with it
+        QCOMPARE(page->property("hiddenCount").toInt(), 1);
+        QCOMPARE(w.table.character("hollis").value("extras").toObject().value("hiddenFeatures").toArray(),
+                 QJsonArray{"Second Wind"});
+        QVERIFY(!w.table.calls().contains("apply") && !w.table.calls().contains("fill"));
+        // V shows it, dimmed; Delete on it brings it back for good.
+        QTest::keyClick(w.window, Qt::Key_V);
+        QTRY_COMPARE(page->property("rows").toList().size(), 5);
+        page->setProperty("selected", 1);
+        QVERIFY(page->property("row").toMap().value("hidden").toBool());
+        QTest::keyClick(w.window, Qt::Key_Delete);
+        QTRY_COMPARE(page->property("hiddenCount").toInt(), 0);
+        QTest::keyClick(w.window, Qt::Key_V);
+
+        // A adds one of the character's own, with what it does.
+        QTest::keyClick(w.window, Qt::Key_A);
+        auto *dialog = w.window->findChild<QObject *>("featureDialog");
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        w.type("Lucky Coin");
+        QTest::keyClick(w.window, Qt::Key_Return);
+        w.type("1 / Long Rest");
+        QTest::keyClick(w.window, Qt::Key_Return);
+        w.type("Reroll a die.");
+        QTest::keyClick(w.window, Qt::Key_Return, Qt::ControlModifier);
+        QTRY_VERIFY(!dialog->property("visible").toBool());   // closed, animation and all
+        QTRY_COMPARE(page->property("rows").toList().size(), 7);
+        const QJsonObject coin = w.table.character("hollis").value("extras").toObject().value("traits").toArray().at(0).toObject();
+        QCOMPARE(coin.value("name").toString(), QString("Lucky Coin"));
+        QCOMPARE(coin.value("uses").toString(), QString("1 / Long Rest"));
+        QCOMPARE(coin.value("text").toString(), QString("Reroll a die."));
+
+        // The same name again is refused, and the dialog says why.
+        QTest::keyClick(w.window, Qt::Key_A);
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        w.type("lucky coin");
+        QTest::keyClick(w.window, Qt::Key_Return);
+        QTest::keyClick(w.window, Qt::Key_Return);
+        QTest::keyClick(w.window, Qt::Key_Return, Qt::ControlModifier);
+        QTRY_COMPARE(dialog->property("problem").toString(), QString("exists"));
+        QTest::keyClick(w.window, Qt::Key_Escape);
+        QTRY_VERIFY(!dialog->property("visible").toBool());   // closed, animation and all
+
+        // Enter on it changes it.
+        page->setProperty("selected", 6);
+        QCOMPARE(page->property("row").toMap().value("own").toBool(), true);
+        QTest::keyClick(w.window, Qt::Key_Return);
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        QTest::keyClick(w.window, Qt::Key_End);
+        w.type("!");
+        QTest::keyClick(w.window, Qt::Key_Return);
+        QTest::keyClick(w.window, Qt::Key_Return);
+        QTest::keyClick(w.window, Qt::Key_Return, Qt::ControlModifier);
+        QTRY_COMPARE(w.table.character("hollis").value("extras").toObject().value("traits").toArray().at(0)
+                         .toObject().value("name").toString(), QString("Lucky Coin!"));
+        QCOMPARE(w.table.character("hollis").value("extras").toObject().value("traits").toArray().size(), 1);
+
+        QTRY_VERIFY(!dialog->property("visible").toBool());
+
+        // B's page shows it among the traits, by name.
+        QTest::keyClick(w.window, Qt::Key_B);
+        auto *equipment = w.window->findChild<QObject *>("equipmentView");
+        const auto listed = [&] {
+            for (const QVariant &r : equipment->property("rows").toList())
+                if (r.toMap().value("name").toString() == "Lucky Coin!")
+                    return true;
+            return false;
+        };
+        QTRY_VERIFY(listed());
+
+        // Delete on the Features page removes it.
+        QTest::keyClick(w.window, Qt::Key_F);
+        QTRY_COMPARE(page->property("rows").toList().size(), 7);
+        page->setProperty("selected", 6);
+        QTest::keyClick(w.window, Qt::Key_Delete);
+        QTRY_COMPARE(page->property("rows").toList().size(), 5);
+        QVERIFY(w.table.character("hollis").value("extras").toObject().value("traits").toArray().isEmpty());
+        QVERIFY2(w.warnings.isEmpty(), qPrintable(w.warnings.join('\n')));
+    }
+
     void windowFitsANarrowWindow() {
         Window w;
         QVERIFY(w.window && QTest::qWaitForWindowExposed(w.window));

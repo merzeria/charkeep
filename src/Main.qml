@@ -34,7 +34,7 @@ ApplicationWindow {
     // Letter keys are off while a text field has the keyboard, or typing a
     // spell's name would roll hit points.
     readonly property bool typing: activeFocusItem instanceof TextInput
-    readonly property bool asking: help.opened || quitDialog.opened || (equipmentView.picking === true) || overviewPage.asking
+    readonly property bool asking: help.opened || quitDialog.opened || (equipmentView.picking === true) || overviewPage.asking || featuresView.asking
     readonly property bool hasSheet: (character.pdf || "") !== ""
 
     function abilityName(key) {
@@ -166,6 +166,10 @@ ApplicationWindow {
     Shortcut { sequence: "R"; enabled: !win.typing && backend.leveling && backend.stepName === "hp"; onActivated: backend.chooseHp("roll") }
     Shortcut { sequence: "R"; enabled: !win.typing && !win.asking && builder.active && builder.stepName === "abilities"; onActivated: builder.roll() }
     Shortcut { sequence: "A"; enabled: !win.typing && !win.asking && win.view === "equipment"; onActivated: equipmentView.add() }
+    Shortcut { sequence: "A"; enabled: win.free && win.view === "features"; onActivated: featuresView.add() }
+    Shortcut { sequence: "V"; enabled: win.free && win.view === "features"; onActivated: featuresView.toggleHidden() }
+    Shortcut { sequence: "Delete"; enabled: win.free && win.view === "features"; onActivated: featuresView.remove() }
+    Shortcut { sequence: "Backspace"; enabled: win.free && win.view === "features"; onActivated: featuresView.remove() }
     Shortcut { sequence: "E"; enabled: win.free && backend.current >= 0; onActivated: win.mode = win.mode === "equipment" ? "overview" : "equipment" }
     Shortcut { sequence: "B"; enabled: win.free && backend.current >= 0; onActivated: win.mode = win.mode === "extras" ? "overview" : "extras" }
     // F is the level-up's feat switch while levelling, and the features otherwise.
@@ -591,6 +595,7 @@ ApplicationWindow {
                     { keys: "?", action: qsTr("Show or hide the shortcuts") },
                     { keys: "C", action: qsTr("Hide or show the character list") },
                     { keys: "F", action: qsTr("The character's features, and what they do") },
+                    { keys: "V", action: qsTr("On the features: show or leave out the hidden ones") },
                     { keys: "Q", action: qsTr("Quit") },
                     { keys: "N", action: qsTr("Make a new character") },
                     { keys: "I", action: qsTr("Add a character from their PDF sheet") },
@@ -601,8 +606,8 @@ ApplicationWindow {
                     { keys: "1–9", action: qsTr("Use one of a resource, such as Second Wind") },
                     { keys: "E", action: qsTr("Equipment, and back") },
                     { keys: "B", action: qsTr("Bonuses, feats, proficiencies and traits") },
-                    { keys: "A", action: qsTr("Add to the page: gear, or a feat, proficiency or trait") },
-                    { keys: "Del", action: qsTr("Remove the highlighted item") },
+                    { keys: "A", action: qsTr("Add to the page: gear, a feat, proficiency or trait, or a feature") },
+                    { keys: "Del", action: qsTr("Remove the highlighted item, or hide a sheet's feature") },
                     { keys: "P", action: qsTr("Proficient with the highlighted weapon, or not") },
                     { keys: "T", action: qsTr("Attune to the highlighted magic item, or end it") },
                     { keys: "⇧ ← →", action: qsTr("Change coins by 10") },

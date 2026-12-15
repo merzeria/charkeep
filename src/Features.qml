@@ -6,6 +6,8 @@ import QtQuick.Layouts
 // What the character's features say, as their sheet has them: the class's,
 // the subclass's, the species', the feats'. The things read out most at the
 // table, so each shows in full, with a search over names and descriptions.
+// The player's own features come after, with what they do; a sheet's can be
+// hidden (the sheet itself isn't changed) and shown again.
 Item {
     id: page
 
@@ -14,26 +16,63 @@ Item {
     readonly property bool reading: backend.loading.indexOf("traits") >= 0
     property string query: ""
     property int selected: 0
+    property bool showHidden: false
+    readonly property bool asking: featureDialog.opened
+
+    readonly property var extras: backend.character.extras || ({})
+    readonly property var hiddenNames: extras.hiddenFeatures || []
+    readonly property int hiddenCount: {
+        if (!current)
+            return 0
+        let n = 0
+        for (const section of backend.traits)
+            for (const f of section.features || [])
+                if (f.name !== "" && hiddenNames.indexOf(f.name) >= 0) n++
+        return n
+    }
+    readonly property var row: rows[selected] || ({})
 
     // A row for each section title and each feature, with the search applied.
     readonly property var rows: {
         const out = []
-        if (!current)
-            return out
         const q = query.trim().toLowerCase()
         const has = function (text) { return String(text || "").toLowerCase().indexOf(q) >= 0 }
-        for (const section of backend.traits) {
-            const features = (section.features || []).filter(function (f) {
-                if (q === "" || has(section.title) || has(f.name) || has(f.text)) return true
-                return (f.options || []).some(function (o) { return has(o.name) || has(o.text) })
-            })
-            if (features.length === 0)
-                continue
-            if (section.title)
-                out.push({ kind: "section", title: section.title })
-            for (const f of features)
-                out.push({ kind: "feature", feature: f })
+        const matches = function (f, title) {
+            if (q === "" || has(title) || has(f.name) || has(f.text)) return true
+            return (f.options || []).some(function (o) { return has(o.name) || has(o.text) })
         }
+        const add = function (title, features) {
+            const shown = features.filter(function (e) { return matches(e.feature, title) })
+            if (shown.length === 0)
+                return
+            if (title)
+                out.push({ kind: "section", title: title })
+            for (const e of shown)
+                out.push(Object.assign({ kind: "feature" }, e))
+        }
+        if (current) {
+            for (const section of backend.traits) {
+                const list = []
+                for (const f of section.features || []) {
+                    const hidden = f.name !== "" && hiddenNames.indexOf(f.name) >= 0
+                    if (!hidden || showHidden)
+                        list.push({ feature: f, sheet: true, hidden: hidden })
+                }
+                add(section.title, list)
+            }
+        } else if (pdf === "") {
+            // Built in Omasheet: what the builder chose, by name.
+            const built = ((backend.character.build || {}).features || []).map(function (name) {
+                return { feature: { name: String(name), source: "", uses: [], text: "", options: [] } }
+            })
+            add(qsTr("From the character builder"), built)
+        }
+        const own = (extras.traits || []).map(function (t, i) {
+            const o = typeof t === "object" && t !== null ? t : { name: String(t) }
+            return { own: true, index: i,
+                     feature: { name: o.name || "", source: "", uses: o.uses ? [o.uses] : [], text: o.text || "", options: [] } }
+        })
+        add(qsTr("The character's own"), own)
         return out
     }
     // On a feature, never on a section's title.
@@ -58,6 +97,16 @@ Item {
         list.positionViewAtIndex(i, ListView.Contain)
     }
     function focusSearch() { search.forceActiveFocus() }
+
+    function add() { featureDialog.edit(-1) }
+    // Enter: one of the player's own opens to be changed.
+    function choose() { if (row.own) featureDialog.edit(row.index) }
+    // Delete: the player's own goes; a sheet's is hidden, or shown again.
+    function remove() {
+        if (row.own) backend.removeExtra("trait", row.index)
+        else if (row.sheet) backend.hideFeature(row.feature.name, !row.hidden)
+    }
+    function toggleHidden() { showHidden = !showHidden }
     // Escape in the search: the window's Escape takes the key, and asks this.
     function leaveSearch() {
         if (!search.activeFocus)
@@ -80,11 +129,28 @@ Item {
                 font.bold: true
                 elide: Text.ElideRight
             }
+            Button {
+                objectName: "showHiddenButton"
+                visible: page.hiddenCount > 0
+                text: page.showHidden ? qsTr("Leave out the hidden  (V)") : qsTr("%Ln hidden  (V)", "", page.hiddenCount)
+                flat: true
+                Material.roundedScale: theme.radius
+                focusPolicy: Qt.NoFocus
+                onClicked: page.toggleHidden()
+            }
+            Button {
+                objectName: "addFeatureButton"
+                text: qsTr("Add…")
+                flat: true
+                Material.roundedScale: theme.radius
+                focusPolicy: Qt.NoFocus
+                onClicked: page.add()
+            }
             TextField {
                 id: search
                 objectName: "featureSearch"
-                Layout.preferredWidth: Math.min(260, page.width / 2)
-                visible: page.current
+                Layout.preferredWidth: Math.min(220, page.width / 3)
+                visible: page.rows.length > 0 || page.query !== ""
                 placeholderText: qsTr("Search  (/)")
                 Material.roundedScale: theme.radius
                 onTextEdited: { page.query = text; page.selected = 0; list.positionViewAtBeginning() }
@@ -131,6 +197,7 @@ Item {
                         readonly property var f: row.modelData.feature
                         implicitHeight: body.implicitHeight + 20
                         radius: Math.min(4, theme.radius)
+                        opacity: row.modelData.hidden ? 0.5 : 1
                         color: row.index === page.selected ? theme.colors.selection : "transparent"
                         TapHandler { onTapped: page.selected = row.index }
 
@@ -156,7 +223,7 @@ Item {
                                     wrapMode: Text.Wrap
                                 }
                                 Label {
-                                    text: card.f.source || ""
+                                    text: row.modelData.hidden ? qsTr("Hidden") : card.f.source || ""
                                     textFormat: Text.PlainText
                                     color: win.subtle
                                     font.pixelSize: 12
@@ -227,10 +294,119 @@ Item {
             verticalAlignment: Text.AlignTop
             wrapMode: Text.Wrap
             color: win.subtle
-            text: page.pdf === "" ? qsTr("Features and what they do are read from the character's PDF sheet, such as a D&D Beyond export. Add one with I.")
+            text: page.pdf === "" ? qsTr("Features and what they do are read from the character's PDF sheet, such as a D&D Beyond export. Add one with I, or add the character's own features with A.")
                 : page.reading || !page.current ? qsTr("Reading the features from the sheet…")
                 : page.query !== "" ? qsTr("No feature mentions “%1”.").arg(page.query)
                 : qsTr("The sheet's Features & Traits are empty.")
+        }
+        Label {
+            objectName: "featureHint"
+            Layout.fillWidth: true
+            visible: page.row.own === true || page.row.sheet === true
+            horizontalAlignment: Text.AlignRight
+            elide: Text.ElideRight
+            text: page.row.own ? qsTr("Enter changes it · Delete removes it")
+                               : page.row.hidden ? qsTr("Delete shows it again") : qsTr("Delete hides it; the sheet stays as it is")
+            color: win.subtle
+            font.pixelSize: 12
+        }
+    }
+
+    // A feature of the character's own, added or changed.
+    Dialog {
+        id: featureDialog
+        objectName: "featureDialog"
+        // Wide enough to write a paragraph in.
+        width: Math.min(520, win.width - 40)
+        property int index: -1
+        property string problem: ""
+        anchors.centerIn: Overlay.overlay
+        modal: true
+        focus: true
+        title: index < 0 ? qsTr("Add a feature") : qsTr("Change a feature")
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        Material.roundedScale: theme.radius
+        background: Rectangle {
+            color: theme.background
+            border.color: theme.colors.selection
+            radius: theme.radius
+        }
+
+        function edit(i) {
+            const traits = page.extras.traits || []
+            const t = i >= 0 && i < traits.length ? traits[i] : null
+            const o = t === null ? {} : typeof t === "object" ? t : { name: String(t) }
+            index = t === null ? -1 : i
+            featureName.text = o.name || ""
+            featureUses.text = o.uses || ""
+            featureText.text = o.text || ""
+            problem = ""
+            open()
+        }
+
+        onOpened: featureName.forceActiveFocus()
+        // The letter keys are the window's again.
+        onClosed: listPane.forceActiveFocus()
+        // Stays open, saying why, until it can be saved.
+        onAccepted: {
+            problem = backend.saveFeature(index, { name: featureName.text, uses: featureUses.text, text: featureText.text })
+            if (problem !== "") open()
+        }
+        Component.onCompleted: standardButton(Dialog.Ok).text = qsTr("Save")
+
+        ColumnLayout {
+            width: parent.width
+            spacing: 10
+            LayoutMirroring.enabled: win.rightToLeft
+            LayoutMirroring.childrenInherit: true
+            TextField {
+                id: featureName
+                objectName: "featureName"
+                Layout.fillWidth: true
+                placeholderText: qsTr("Name, such as Lucky Coin")
+                maximumLength: 80
+                Material.roundedScale: theme.radius
+                onTextEdited: featureDialog.problem = ""
+                onAccepted: featureUses.forceActiveFocus()
+            }
+            TextField {
+                id: featureUses
+                objectName: "featureUses"
+                Layout.fillWidth: true
+                placeholderText: qsTr("How often, if it matters: 1 / Long Rest")
+                maximumLength: 80
+                Material.roundedScale: theme.radius
+                onAccepted: featureText.forceActiveFocus()
+            }
+            ScrollView {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 160
+                TextArea {
+                    id: featureText
+                    objectName: "featureText"
+                    placeholderText: qsTr("What it does")
+                    wrapMode: TextArea.Wrap
+                    textFormat: TextEdit.PlainText
+                    Material.roundedScale: theme.radius
+                    // Enter starts a new paragraph; Ctrl+Enter saves.
+                    Keys.onPressed: function (event) {
+                        if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)) {
+                            featureDialog.accept()
+                            event.accepted = true
+                        }
+                    }
+                }
+            }
+            Label {
+                Layout.fillWidth: true
+                visible: featureDialog.problem !== ""
+                wrapMode: Text.Wrap
+                color: theme.colors.red
+                text: featureDialog.problem === "exists" ? qsTr("The character already has a feature by that name.")
+                    : featureDialog.problem === "name" ? qsTr("Give it a name.")
+                    : featureDialog.problem === "full" ? qsTr("That's as many as a character can have.")
+                    : qsTr("It couldn't be saved.")
+            }
         }
     }
 }

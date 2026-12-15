@@ -700,8 +700,17 @@ QJsonObject derive(const QJsonObject &c) {
         QStringList lines;
         for (const QJsonValue &v : build.value("features").toArray())
             lines << "* " + v.toString();
-        for (const QJsonValue &v : arrayOf(objectOf(c, "extras"), "traits"))
-            lines << "* " + v.toString();
+        for (const QJsonValue &v : arrayOf(objectOf(c, "extras"), "traits")) {
+            if (!v.isObject()) {
+                lines << "* " + v.toString();
+                continue;
+            }
+            const QJsonObject t = v.toObject();
+            lines << "* " + t.value("name").toString()
+                         + (t.value("uses").toString().isEmpty() ? QString() : " (" + t.value("uses").toString() + ")");
+            if (!t.value("text").toString().isEmpty())
+                lines << t.value("text").toString();
+        }
         const QString sub = objectOf(c, "subclass").value("name").toString();
         if (!sub.isEmpty())
             lines << "* Subclass: " + sub;

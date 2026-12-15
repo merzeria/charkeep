@@ -52,7 +52,8 @@ Item {
             out.push({ kind: "prof", index: j, name: page.profName(profs[j]), value: "", detail: page.profKind(profs[j].type) })
         const traits = extras.traits || []
         for (let k = 0; k < traits.length; k++)
-            out.push({ kind: "trait", index: k, name: traits[k], value: "", detail: "" })
+            out.push({ kind: "trait", index: k, name: typeof traits[k] === "object" ? traits[k].name : String(traits[k]),
+                       value: "", detail: typeof traits[k] === "object" ? (traits[k].text || "").split("\n")[0] : "" })
         return out
     }
     readonly property var gearRows: {

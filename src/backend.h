@@ -142,6 +142,13 @@ public:
     Q_INVOKABLE void changeBonus(const QString &key, int amount);
     Q_INVOKABLE void addExtra(const QVariantMap &entry);
     Q_INVOKABLE void removeExtra(const QString &kind, int index);
+    // A feature of the character's own, with what it does: added at index
+    // -1, or replacing the one at index. Kept with the traits B adds, so the
+    // two pages agree. "" when saved; otherwise "name", "exists" or "full".
+    Q_INVOKABLE QString saveFeature(int index, const QVariantMap &feature);
+    // A feature on the sheet left out of the Features page (or back in). The
+    // sheet itself isn't changed: D&D Beyond's layout would be lost.
+    Q_INVOKABLE void hideFeature(const QString &name, bool hidden);
     Q_INVOKABLE void toggleStyle(const QString &name);
     Q_INVOKABLE void writeEquipment();
     Q_INVOKABLE void makeSheet();

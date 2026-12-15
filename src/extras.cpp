@@ -6,8 +6,14 @@
 
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QRegularExpression>
 
 namespace {
+
+// A trait is its name alone, as B adds it, or a feature with what it does.
+QString traitName(const QJsonValue &v) {
+    return v.isObject() ? v.toObject().value("name").toString() : v.toString();
+}
 
 constexpr int kMaxExtras = 100;
 
@@ -115,8 +121,11 @@ void Backend::addExtra(const QVariantMap &entry) {
         QJsonObject extras = c.value("extras").toObject();
         if (kind == "trait") {
             QJsonArray traits = extras.value("traits").toArray();
-            if (traits.size() >= kMaxExtras || traits.contains(name))
+            if (traits.size() >= kMaxExtras)
                 return false;
+            for (const QJsonValue &v : std::as_const(traits))
+                if (traitName(v).compare(name, Qt::CaseInsensitive) == 0)
+                    return false;
             traits.append(name);
             extras["traits"] = traits;
         } else if (kProfTypes.contains(kind)) {
@@ -173,3 +182,61 @@ void Backend::removeExtra(const QString &kind, int index) {
         return true;
     });
 }
+
+QString Backend::saveFeature(int index, const QVariantMap &feature) {
+    const QString name = clean(feature.value("name").toString(), 80);
+    if (name.isEmpty())
+        return QStringLiteral("name");
+    // Paragraphs stay apart; other control characters don't.
+    QString text = feature.value("text").toString().left(4000);
+    text.replace(QRegularExpression("[\\x00-\\x09\\x0b-\\x1f\\x7f]"), " ");
+    text.replace(QRegularExpression("\\n{3,}"), "\n\n");
+    const QJsonObject entry{{"name", name}, {"text", text.trimmed()},
+                            {"uses", clean(feature.value("uses").toString(), 80)}};
+    QString problem;
+    editEquipment([&](QJsonObject &, QJsonObject &c) {
+        QJsonObject extras = c.value("extras").toObject();
+        QJsonArray traits = extras.value("traits").toArray();
+        for (int i = 0; i < traits.size(); ++i)
+            if (i != index && traitName(traits[i]).compare(name, Qt::CaseInsensitive) == 0) {
+                problem = QStringLiteral("exists");
+                return false;
+            }
+        if (index >= 0 && index < traits.size()) {
+            traits[index] = entry;
+        } else {
+            if (traits.size() >= kMaxExtras) {
+                problem = QStringLiteral("full");
+                return false;
+            }
+            traits.append(entry);
+        }
+        extras["traits"] = traits;
+        c["extras"] = extras;
+        return true;
+    });
+    return problem;
+}
+
+void Backend::hideFeature(const QString &name, bool hidden) {
+    const QString key = clean(name, 80);
+    if (key.isEmpty())
+        return;
+    editEquipment([&](QJsonObject &, QJsonObject &c) {
+        QJsonObject extras = c.value("extras").toObject();
+        QJsonArray list = extras.value("hiddenFeatures").toArray();
+        const bool there = list.contains(key);
+        if (there == hidden || (hidden && list.size() >= 200))
+            return false;
+        if (hidden)
+            list.append(key);
+        else
+            for (int i = list.size() - 1; i >= 0; --i)
+                if (list[i].toString() == key)
+                    list.removeAt(i);
+        extras["hiddenFeatures"] = list;
+        c["extras"] = extras;
+        return true;
+    });
+}
+
