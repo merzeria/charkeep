@@ -465,6 +465,26 @@ private slots:
         QVERIFY(d.value("warnings").toArray().contains("armor-untrained"));
     }
 
+    void gunslingerFirearmsAttack() {
+        // A 2014 fighter with the Gunslinger's guns, and the Pistol, which the
+        // 2014 Dungeon Master's Guide has too.
+        const QJsonObject c{{"className", "Fighter"}, {"rules", "2014"}, {"level", 3}, {"sheetLevel", 3},
+                            {"build", QJsonObject{{"abilities", QJsonObject{{"str", 10}, {"dex", 16}}}}},
+                            {"equipment", QJsonObject{{"weapons", QJsonArray{
+                                QJsonObject{{"name", "Palm Pistol"}}, QJsonObject{{"name", "Hand Mortar"}},
+                                QJsonObject{{"name", "Pistol"}}}}}}};
+        const QJsonArray attacks = Character::derive(c).value("attacks").toArray();
+        QCOMPARE(attacks.size(), 4);
+        const QJsonObject palm = attacks[0].toObject();
+        QCOMPARE(palm.value("bonus").toString(), QString("+5"));
+        QCOMPARE(palm.value("damage").toString(), QString("1d8+3 piercing"));
+        QCOMPARE(palm.value("ability").toString(), QString("dex"));
+        QVERIFY(palm.value("notes").toString().contains("Misfire 1"));
+        QVERIFY(palm.value("notes").toString().contains("Firearm"));
+        QCOMPARE(attacks[1].toObject().value("damage").toString(), QString("2d8+3 fire"));
+        QCOMPARE(attacks[2].toObject().value("damage").toString(), QString("1d10+3 piercing"));
+    }
+
     void unarmoredDefenseAndMagicItems() {
         QJsonObject barbarian{{"className", "Barbarian"}, {"level", 1},
                               {"build", QJsonObject{{"abilities", QJsonObject{{"dex", 14}, {"con", 16}, {"wis", 14}}}}}};
@@ -1337,6 +1357,37 @@ private slots:
 
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         QCoreApplication::removeTranslator(&translator);
+    }
+
+    void windowFindsGunsByWhatTheyAre() {
+        Window w;
+        QVERIFY(w.window && QTest::qWaitForWindowExposed(w.window));
+        w.window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(w.window));
+        w.backend.selectId("tove");
+        QTest::keyClick(w.window, Qt::Key_E);
+        auto *picker = w.window->findChild<QObject *>("addPicker");
+        QTest::keyClick(w.window, Qt::Key_A);
+        QTRY_VERIFY(picker->property("opened").toBool());
+        auto names = [&] {
+            QStringList out;
+            for (const QVariant &e : picker->property("entries").toList())
+                if (!e.toMap().value("typed").toBool())
+                    out << e.toMap().value("name").toString();
+            return out;
+        };
+        // None of their names says gun; their descriptions do.
+        w.type("gunslinger");
+        QTRY_VERIFY(names().contains("Palm Pistol"));
+        QCOMPARE(names().size(), 7);
+        for (int i = 0; i < 10; ++i)
+            QTest::keyClick(w.window, Qt::Key_Backspace);
+        w.type("firearm");
+        // The Gunslinger's seven, the Guide's eight more, Pistol and Musket,
+        // and their bullets.
+        QTRY_COMPARE(names().size(), 18);
+        QVERIFY(names().contains("Firearm Bullets (10)"));
+        QVERIFY2(w.warnings.isEmpty(), qPrintable(w.warnings.join('\n')));
     }
 
     void windowKeepsEquipmentFromTheKeyboard() {

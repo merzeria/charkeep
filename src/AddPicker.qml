@@ -62,12 +62,20 @@ Popup {
         const q = query.toLowerCase()
         const r = rules
         const out = []
+        // The description is searched too, so "firearm" or "gunslinger"
+        // finds every gun.
         const take = function (kind, name, detail) {
-            if (q === "" || name.toLowerCase().indexOf(q) >= 0) out.push({ kind: kind, name: name, detail: detail })
+            if (q === "" || name.toLowerCase().indexOf(q) >= 0 || detail.toLowerCase().indexOf(q) >= 0)
+                out.push({ kind: kind, name: name, detail: detail })
         }
-        for (const w of backend.catalog.weapons || [])
-            if (w.rules === "both" || w.rules === r)
-                take("weapon", w.name, [w.damage, w.type, w.category === "martial" ? qsTr("martial") : qsTr("simple")].filter(function (s) { return s }).join(" "))
+        for (const w of backend.catalog.weapons || []) {
+            if (w.rules !== "both" && w.rules !== r) continue
+            const firearm = (w.properties || []).indexOf("firearm") >= 0
+            const kind = [w.damage, w.type, w.category === "martial" ? qsTr("martial") : qsTr("simple")].filter(function (s) { return s }).join(" ")
+            const detail = firearm ? qsTr("%1, firearm").arg(kind) : kind
+            take("weapon", w.name, w.source === "Gunslinger" ? qsTr("%1, from the Gunslinger").arg(detail)
+                                   : w.source ? qsTr("%1, from the Dungeon Master's Guide").arg(detail) : detail)
+        }
         for (const a of backend.catalog.armor || [])
             take("armor", a.name, qsTr("AC %1, %2").arg(a.base).arg(a.type === "light" ? qsTr("light") : a.type === "medium" ? qsTr("medium") : qsTr("heavy")))
         take("shield", qsTr("Shield"), qsTr("+2 Armor Class"))

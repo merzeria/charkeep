@@ -1,5 +1,5 @@
 {
- "about": "Equipment, class proficiencies and kits, species, backgrounds and magic items from the System Reference Document 5.1 and 5.2 by Wizards of the Coast LLC, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Kits follow the 2024 Player's Handbook's first option.",
+ "about": "Equipment, class proficiencies and kits, species, backgrounds and magic items from the System Reference Document 5.1 and 5.2 by Wizards of the Coast LLC, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Kits follow the 2024 Player's Handbook's first option. Firearms beyond the Pistol and Musket: the Dungeon Master's Guide's modern and futuristic ones, and the Gunslinger's (Matt Mercer's homebrew subclass), as dnd5e.wikidot.com lists them.",
  "skills": {
   "acrobatics": "dex",
   "animalHandling": "wis",
@@ -590,10 +590,11 @@
    "properties": [
     "ammunition (40/120)",
     "loading",
-    "two-handed"
+    "two-handed",
+    "firearm"
    ],
    "mastery": "Slow",
-   "rules": "2024"
+   "rules": "both"
   },
   {
    "name": "Pistol",
@@ -605,10 +606,275 @@
    "cost": "250 gp",
    "properties": [
     "ammunition (30/90)",
-    "loading"
+    "loading",
+    "firearm"
    ],
    "mastery": "Vex",
-   "rules": "2024"
+   "rules": "both"
+  },
+  {
+   "name": "Palm Pistol",
+   "category": "martial",
+   "ranged": true,
+   "damage": "1d8",
+   "type": "piercing",
+   "weight": 1,
+   "cost": "50 gp",
+   "properties": [
+    "ammunition (40/160)",
+    "light",
+    "reload 1",
+    "misfire 1",
+    "firearm"
+   ],
+   "rules": "both",
+   "source": "Gunslinger",
+   "ammo": "2 gp (20)"
+  },
+  {
+   "name": "Pistol (Gunslinger)",
+   "category": "martial",
+   "ranged": true,
+   "damage": "1d10",
+   "type": "piercing",
+   "weight": 3,
+   "cost": "150 gp",
+   "properties": [
+    "ammunition (60/240)",
+    "reload 4",
+    "misfire 1",
+    "firearm"
+   ],
+   "rules": "both",
+   "source": "Gunslinger",
+   "ammo": "4 gp (20)"
+  },
+  {
+   "name": "Musket (Gunslinger)",
+   "category": "martial",
+   "ranged": true,
+   "damage": "1d12",
+   "type": "piercing",
+   "weight": 10,
+   "cost": "300 gp",
+   "properties": [
+    "ammunition (120/480)",
+    "two-handed",
+    "reload 1",
+    "misfire 2",
+    "firearm"
+   ],
+   "rules": "both",
+   "source": "Gunslinger",
+   "ammo": "5 gp (20)"
+  },
+  {
+   "name": "Pepperbox",
+   "category": "martial",
+   "ranged": true,
+   "damage": "1d10",
+   "type": "piercing",
+   "weight": 5,
+   "cost": "250 gp",
+   "properties": [
+    "ammunition (80/320)",
+    "reload 6",
+    "misfire 2",
+    "firearm"
+   ],
+   "rules": "both",
+   "source": "Gunslinger",
+   "ammo": "4 gp (20)"
+  },
+  {
+   "name": "Blunderbuss",
+   "category": "martial",
+   "ranged": true,
+   "damage": "2d8",
+   "type": "piercing",
+   "weight": 10,
+   "cost": "300 gp",
+   "properties": [
+    "ammunition (15/60)",
+    "reload 1",
+    "misfire 2",
+    "firearm"
+   ],
+   "rules": "both",
+   "source": "Gunslinger",
+   "ammo": "5 gp (5)"
+  },
+  {
+   "name": "Bad News",
+   "category": "martial",
+   "ranged": true,
+   "damage": "2d12",
+   "type": "piercing",
+   "weight": 25,
+   "cost": "crafted",
+   "properties": [
+    "ammunition (200/800)",
+    "two-handed",
+    "reload 1",
+    "misfire 3",
+    "firearm"
+   ],
+   "rules": "both",
+   "source": "Gunslinger",
+   "ammo": "10 gp (5)"
+  },
+  {
+   "name": "Hand Mortar",
+   "category": "martial",
+   "ranged": true,
+   "damage": "2d8",
+   "type": "fire",
+   "weight": 10,
+   "cost": "crafted",
+   "properties": [
+    "ammunition (30/60)",
+    "reload 1",
+    "misfire 3",
+    "explosive",
+    "firearm"
+   ],
+   "rules": "both",
+   "source": "Gunslinger",
+   "ammo": "10 gp (1)"
+  },
+  {
+   "name": "Pistol, automatic",
+   "category": "martial",
+   "ranged": true,
+   "damage": "2d6",
+   "type": "piercing",
+   "weight": 3,
+   "cost": "",
+   "properties": [
+    "ammunition (50/150)",
+    "reload (15 shots)",
+    "firearm"
+   ],
+   "rules": "both",
+   "source": "Dungeon Master's Guide"
+  },
+  {
+   "name": "Revolver",
+   "category": "martial",
+   "ranged": true,
+   "damage": "2d8",
+   "type": "piercing",
+   "weight": 3,
+   "cost": "",
+   "properties": [
+    "ammunition (40/120)",
+    "reload (6 shots)",
+    "firearm"
+   ],
+   "rules": "both",
+   "source": "Dungeon Master's Guide"
+  },
+  {
+   "name": "Rifle, hunting",
+   "category": "martial",
+   "ranged": true,
+   "damage": "2d10",
+   "type": "piercing",
+   "weight": 8,
+   "cost": "",
+   "properties": [
+    "ammunition (80/240)",
+    "reload (5 shots)",
+    "two-handed",
+    "firearm"
+   ],
+   "rules": "both",
+   "source": "Dungeon Master's Guide"
+  },
+  {
+   "name": "Rifle, automatic",
+   "category": "martial",
+   "ranged": true,
+   "damage": "2d8",
+   "type": "piercing",
+   "weight": 8,
+   "cost": "",
+   "properties": [
+    "ammunition (80/240)",
+    "burst fire",
+    "reload (30 shots)",
+    "two-handed",
+    "firearm"
+   ],
+   "rules": "both",
+   "source": "Dungeon Master's Guide"
+  },
+  {
+   "name": "Shotgun",
+   "category": "martial",
+   "ranged": true,
+   "damage": "2d8",
+   "type": "piercing",
+   "weight": 7,
+   "cost": "",
+   "properties": [
+    "ammunition (30/90)",
+    "reload (2 shots)",
+    "two-handed",
+    "firearm"
+   ],
+   "rules": "both",
+   "source": "Dungeon Master's Guide"
+  },
+  {
+   "name": "Laser pistol",
+   "category": "martial",
+   "ranged": true,
+   "damage": "3d6",
+   "type": "radiant",
+   "weight": 2,
+   "cost": "",
+   "properties": [
+    "ammunition (40/120)",
+    "reload (50 shots)",
+    "firearm"
+   ],
+   "rules": "both",
+   "source": "Dungeon Master's Guide"
+  },
+  {
+   "name": "Antimatter rifle",
+   "category": "martial",
+   "ranged": true,
+   "damage": "6d8",
+   "type": "necrotic",
+   "weight": 10,
+   "cost": "",
+   "properties": [
+    "ammunition (120/360)",
+    "reload (2 shots)",
+    "two-handed",
+    "firearm"
+   ],
+   "rules": "both",
+   "source": "Dungeon Master's Guide"
+  },
+  {
+   "name": "Laser rifle",
+   "category": "martial",
+   "ranged": true,
+   "damage": "3d8",
+   "type": "radiant",
+   "weight": 7,
+   "cost": "",
+   "properties": [
+    "ammunition (100/300)",
+    "reload (30 shots)",
+    "two-handed",
+    "firearm"
+   ],
+   "rules": "both",
+   "source": "Dungeon Master's Guide"
   }
  ],
  "armor": [
