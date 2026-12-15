@@ -5,10 +5,11 @@
 #include <QTimer>
 #include <QWindow>
 
-#include <knownfolders.h>
+// windows.h first: the shell headers build on its types.
+#include <windows.h>
+
 #include <shlobj.h>
 #include <shobjidl.h>
-#include <windows.h>
 
 namespace {
 
