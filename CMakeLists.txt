@@ -54,7 +54,8 @@ endif()
 
 if(WIN32)
   # A window app, without a console, with the icon Explorer shows.
-  add_executable(omasheet WIN32 src/main.cpp src/resources.qrc share/omasheet.rc)
+  # Inter is bundled for Windows, whose own UI font doesn't suit the app.
+  add_executable(omasheet WIN32 src/main.cpp src/resources.qrc src/fonts.qrc share/omasheet.rc)
 else()
   add_executable(omasheet src/main.cpp src/resources.qrc)
 endif()

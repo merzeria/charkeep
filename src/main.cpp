@@ -1,6 +1,8 @@
 // omasheet — level up D&D characters step by step, and write each level to
 // their PDF sheet. `omasheet <id>` opens with that character selected.
 
+#include <QFont>
+#include <QFontDatabase>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QKeySequence>
@@ -37,6 +39,17 @@ int main(int argc, char *argv[]) {
 
     QQuickStyle::setStyle("Material");
 
+    // On Linux the app takes the desktop's font; on Windows it brings Inter.
+    // Only the family is set, so each control keeps the Material style's
+    // own text size.
+    QFont font;
+#ifdef Q_OS_WIN
+    QFontDatabase::addApplicationFont(":/fonts/Inter-Regular.ttf");
+    QFontDatabase::addApplicationFont(":/fonts/Inter-Bold.ttf");
+    font.setFamilies({QStringLiteral("Inter")});
+    QGuiApplication::setFont(font);
+#endif
+
     // Installed before anything is translated, and every qsTr() binding is
     // re-evaluated when the Omarchy language changes.
     Translator translator;
@@ -61,6 +74,9 @@ int main(int argc, char *argv[]) {
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;
+    // The Material style chooses its own font unless the window has one.
+    if (!font.families().isEmpty())
+        engine.rootObjects().constFirst()->setProperty("font", font);
 
     // `omarchy agent look app` runs the app offscreen with these set, to see
     // the window without a display: size it to OMARCHY_LOOK_SIZE when given,

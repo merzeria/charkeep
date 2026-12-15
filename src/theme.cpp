@@ -2,7 +2,11 @@
 #include "theme.h"
 
 #include <QDir>
+#include <QEvent>
 #include <QFile>
+#include <QGuiApplication>
+#include <QPalette>
+#include <QStyleHints>
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -105,7 +109,63 @@ Theme::Theme(const QString &directory, QObject *parent, const QString &hyprctl, 
     if (!events.isEmpty())
         m_events.connectToServer(events, QIODevice::ReadOnly);
     refreshRounding();
+#ifdef Q_OS_WIN
+    // Windows has no Omarchy theme: follow Windows' own colors instead, and
+    // its controls' small rounded corners.
+    if (directory.isEmpty() && !QFileInfo::exists(m_directory + "/theme/colors.toml") && qGuiApp) {
+        m_system = true;
+        m_radius = 4;
+        connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, this, &Theme::followSystem);
+        // A new accent color arrives as a palette change.
+        qGuiApp->installEventFilter(this);
+        followSystem();
+        return;
+    }
+#endif
     reload();
+}
+
+bool Theme::eventFilter(QObject *watched, QEvent *event) {
+    if (m_system && watched == qGuiApp && event->type() == QEvent::ApplicationPaletteChange)
+        followSystem();
+    return QObject::eventFilter(watched, event);
+}
+
+void Theme::followSystem() {
+    const bool light = QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Light;
+    const Palette palette = systemPalette(light, QGuiApplication::palette().color(QPalette::Accent));
+    if (palette.colors != m_colors || light != m_light) {
+        m_colors = palette.colors;
+        m_light = light;
+        emit changed();
+    }
+}
+
+Theme::Palette Theme::systemPalette(bool light, const QColor &accent) {
+    Palette palette;
+    palette.light = light;
+    // Windows 11's mica-like neutrals, and its status colors for each mode.
+    palette.colors = light ? QHash<QString, QColor>{
+        {"background", QColor("#f3f3f3")}, {"foreground", QColor("#1b1b1b")}, {"selection", QColor("#d9d9d9")},
+        {"muted", QColor("#8a8a8a")},      {"red", QColor("#c42b1c")},        {"green", QColor("#0f7b0f")},
+        {"yellow", QColor("#9d5d00")},     {"orange", QColor("#c75000")},     {"blue", QColor("#005fb8")},
+        {"magenta", QColor("#8764b8")},    {"cyan", QColor("#007b83")},
+    } : QHash<QString, QColor>{
+        {"background", QColor("#202020")}, {"foreground", QColor("#f3f3f3")}, {"selection", QColor("#3d3d3d")},
+        {"muted", QColor("#6e6e6e")},      {"red", QColor("#ff99a4")},        {"green", QColor("#6ccb5f")},
+        {"yellow", QColor("#fce100")},     {"orange", QColor("#f7630c")},     {"blue", QColor("#60cdff")},
+        {"magenta", QColor("#d6a8ff")},    {"cyan", QColor("#00d0d0")},
+    };
+    // Without an accent (older Windows), Windows' default blue.
+    QColor a = accent.isValid() && accent.alpha() > 0 ? accent : QColor(light ? "#005fb8" : "#60cdff");
+    // Windows uses a lighter shade of the accent on dark surfaces, and a
+    // deeper one on light, so it reads either way.
+    if (!light && luminance(a) < .2)
+        a = a.lighter(150);
+    if (light && luminance(a) > .5)
+        a = a.darker(140);
+    palette.colors.insert("accent", a);
+    return palette;
 }
 
 Theme::~Theme() {

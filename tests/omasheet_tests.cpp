@@ -1052,6 +1052,21 @@ private slots:
         QCOMPARE(theme.radius(), 0);
     }
 
+    void windowsPaletteFollowsItsModeAndAccent() {
+        const auto dark = Theme::systemPalette(false, QColor("#0063b1"));
+        QVERIFY(!dark.light);
+        QCOMPARE(dark.colors.value("background"), QColor("#202020"));
+        // A deep accent is lifted to read on a dark surface.
+        QVERIFY(dark.colors.value("accent").lightness() > QColor("#0063b1").lightness());
+        const auto light = Theme::systemPalette(true, QColor("#0063b1"));
+        QVERIFY(light.light);
+        QCOMPARE(light.colors.value("accent"), QColor("#0063b1"));
+        QCOMPARE(light.colors.value("foreground"), QColor("#1b1b1b"));
+        // No accent at all: Windows' default blue.
+        QCOMPARE(Theme::systemPalette(true, QColor()).colors.value("accent"), QColor("#005fb8"));
+        for (const char *key : {"red", "green", "selection", "muted", "blue"})
+            QVERIFY2(dark.colors.contains(key) && light.colors.contains(key), qPrintable(key));
+    }
     void themeReadsThePalette() {
         QTemporaryDir dir;
         QVERIFY(QDir(dir.path()).mkpath("theme"));

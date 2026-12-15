@@ -114,7 +114,7 @@ It works with the official fillable 5e sheet and with D&D Beyond's PDF exports. 
 
 Omasheet also runs on Windows, for players at the table who don't use Omarchy. Download `Omasheet-windows-x64.zip` from the [latest release](https://github.com/merzeria/omasheet/releases/latest), unpack it anywhere (a USB stick works), and run `Omasheet.exe`. It needs no installer, and has Python and pypdf inside.
 
-Characters are kept in `Documents\Omasheet`, as on Linux, so the folder can be copied between computers. Press I to add a character from their PDF sheet. The app follows the Windows display language, and its colours are the dark default, since there's no Omarchy theme to follow.
+Characters are kept in `Documents\Omasheet`, as on Linux, so the folder can be copied between computers. Press I to add a character from their PDF sheet. The app follows the Windows display language, light or dark mode, and accent colour, and uses the [Inter](https://rsms.me/inter/) font, which is bundled under the SIL Open Font License.
 
 Windows may warn about an app from an unknown publisher the first time, since the build isn't signed: choose *More info*, then *Run anyway*.
 

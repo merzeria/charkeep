@@ -1,0 +1,8 @@
+<!DOCTYPE RCC>
+<RCC version="1.0">
+    <!-- Windows only: Inter (SIL Open Font License, share/fonts/Inter-LICENSE.txt). -->
+    <qresource prefix="/fonts">
+        <file alias="Inter-Regular.ttf">../share/fonts/Inter-Regular.ttf</file>
+        <file alias="Inter-Bold.ttf">../share/fonts/Inter-Bold.ttf</file>
+    </qresource>
+</RCC>
