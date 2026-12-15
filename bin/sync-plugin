@@ -1,12 +1,32 @@
 #!/bin/bash
-# Copies sheet.py into the Omasheet bar plugin, which carries its own copy.
+# Copies what the Omasheet bar plugin shares with the app into it: sheet.py,
+# and the resource rules in Resources.js, generated from rules.json.
 set -euo pipefail
 plugin="${1:-$HOME/.config/omarchy/plugins/io.github.merzeria.omasheet}"
 [[ -f $plugin/manifest.json ]] || { echo "sync-plugin: no plugin at $plugin" >&2; exit 1; }
-src="$(dirname "$0")/../src/sheet.py"
+here="$(dirname "$0")/.."
+src="$here/src/sheet.py"
 if cmp -s "$src" "$plugin/sheet.py"; then
   echo "sheet.py is already the same."
 else
   cp "$src" "$plugin/sheet.py"
   echo "Copied sheet.py; commit it in $plugin."
 fi
+python3 -I - "$here/src/rules.json" "$plugin/Resources.js" <<'PY'
+import json, re, sys
+rules = json.load(open(sys.argv[1], encoding="utf-8"))
+hit_die = {k: v["hitDie"] for k, v in rules["classes"].items()}
+block = ("// BEGIN rules: generated from the Omasheet app's rules.json by its\n"
+         "// bin/sync-plugin. Change them there.\n"
+         "var HIT_DIE = " + json.dumps(hit_die, sort_keys=True) + "\n"
+         "var RULES = [\n" + ",\n".join("  " + json.dumps(r, ensure_ascii=False) for r in rules["resources"]) + "\n]\n"
+         "// END rules")
+path = sys.argv[2]
+text = open(path, encoding="utf-8").read()
+new = re.sub(r"// BEGIN rules.*?// END rules", lambda m: block, text, count=1, flags=re.S)
+if new == text:
+    print("Resources.js rules are already the same.")
+else:
+    open(path, "w", encoding="utf-8").write(new)
+    print("Updated the rules in Resources.js; commit it in the plugin.")
+PY
