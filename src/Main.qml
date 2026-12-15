@@ -76,6 +76,7 @@ ApplicationWindow {
         case "not-found": return qsTr("The sheet isn't where it was: %1").arg(win.character.pdf || "")
         case "unreadable": case "no-form": case "too-big": return qsTr("This PDF can't be read as a character sheet.")
         case "write-failed": return qsTr("The sheet couldn't be saved. Is it read-only, or is its folder?")
+        case "changed": return qsTr("The sheet changed in another program while this was saving, so nothing was written. Try again.")
         case "store": return qsTr("The character list couldn't be saved.")
         case "unknown-class": return qsTr("The wiki has no class called “%1”.").arg(win.character.className || "")
         case "no-spell-list": return qsTr("The wiki has no spell list for this class.")

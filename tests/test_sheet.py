@@ -1,9 +1,13 @@
 """Tests for src/sheet.py's wiki parsing and level-up arithmetic. They use
 small HTML samples in the shape of each wiki and fields made in memory, so
-they need neither the network nor a PDF."""
+they need no network. The saving tests make a small fillable PDF of their own."""
 
+import contextlib
+import io
+import json
 import os
 import sys
+import tempfile
 import unittest
 
 # Importing sheet.py would leave a __pycache__ in the source tree.
@@ -383,6 +387,105 @@ class Fandom(unittest.TestCase):
         self.assertIsNone(sheet.source_url("https://dnd-5e.fandom.com/wiki/../../etc"))
         self.assertIsNone(sheet.source_url("https://evil.example/wiki/Fighter"))
         self.assertIn("page=Giff+%28Race%29", sheet.fandom_api(action="parse", page="Giff (Race)"))
+
+
+def fillable_pdf(path, names):
+    """A one-page PDF with an empty text field for each name."""
+    from pypdf import PdfWriter
+    from pypdf.generic import ArrayObject, DictionaryObject, FloatObject, NameObject, TextStringObject
+
+    writer = PdfWriter()
+    page = writer.add_blank_page(612, 792)
+    refs = ArrayObject()
+    for i, name in enumerate(names):
+        top = 720 - 30 * i
+        field = DictionaryObject({
+            NameObject("/Type"): NameObject("/Annot"),
+            NameObject("/Subtype"): NameObject("/Widget"),
+            NameObject("/FT"): NameObject("/Tx"),
+            NameObject("/T"): TextStringObject(name),
+            NameObject("/V"): TextStringObject(""),
+            NameObject("/Rect"): ArrayObject([FloatObject(50), FloatObject(top - 20), FloatObject(250), FloatObject(top)]),
+        })
+        refs.append(writer._add_object(field))
+    page[NameObject("/Annots")] = refs
+    helvetica = DictionaryObject({NameObject("/Type"): NameObject("/Font"), NameObject("/Subtype"): NameObject("/Type1"),
+                                  NameObject("/BaseFont"): NameObject("/Helvetica")})
+    writer._root_object[NameObject("/AcroForm")] = DictionaryObject({
+        NameObject("/Fields"): ArrayObject(refs),
+        NameObject("/DA"): TextStringObject("/Helv 0 Tf 0 g"),
+        NameObject("/DR"): DictionaryObject({NameObject("/Font"): DictionaryObject({NameObject("/Helv"): helvetica})}),
+    })
+    with open(path, "wb") as handle:
+        writer.write(handle)
+
+
+class Saving(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.path = os.path.join(self.dir.name, "Wren.pdf")
+        fillable_pdf(self.path, ["CharacterName", "ClassLevel", "XP", "HPCurrent", "HPTemp"])
+        with open(self.path, "rb") as handle:
+            self.original = handle.read()
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def write(self):
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            sheet.cmd_write(self.path, 900, 3, "Wizard", hp_current=17, hp_temp=4)
+        return json.loads(printed.getvalue().strip().splitlines()[-1])
+
+    def leftovers(self):
+        return [name for name in os.listdir(self.dir.name) if name.startswith(".omasheet-")]
+
+    def test_writes_and_keeps_the_original_as_backup(self):
+        reply = self.write()
+        self.assertTrue(reply["ok"], reply)
+        self.assertEqual(reply["written"]["HPCurrent"], "17")
+        with open(self.path + ".bak", "rb") as handle:
+            self.assertEqual(handle.read(), self.original)
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            sheet.cmd_stats(self.path)
+        stats = json.loads(printed.getvalue())["stats"]
+        self.assertEqual((stats["currentHp"], stats["tempHp"]), (17, 4))
+        self.assertEqual(self.leftovers(), [])
+
+    def test_backup_never_follows_a_symlink(self):
+        victim = os.path.join(self.dir.name, "elsewhere.txt")
+        with open(victim, "w") as handle:
+            handle.write("keep me")
+        os.symlink(victim, self.path + ".bak")
+        self.assertTrue(self.write()["ok"])
+        with open(victim) as handle:
+            self.assertEqual(handle.read(), "keep me")
+        self.assertFalse(os.path.islink(self.path + ".bak"))
+        with open(self.path + ".bak", "rb") as handle:
+            self.assertEqual(handle.read(), self.original)
+
+    def test_a_sheet_changed_meanwhile_is_left_alone(self):
+        # Another program saves the sheet while this one is writing.
+        theirs = self.original + b"\n% saved by another program\n"
+        real = sheet.write_new
+
+        def meanwhile(directory, data, mode):
+            with open(self.path, "wb") as handle:
+                handle.write(theirs)
+            return real(directory, data, mode)
+
+        sheet.write_new = meanwhile
+        try:
+            reply = self.write()
+        finally:
+            sheet.write_new = real
+        self.assertEqual(reply["error"], "changed")
+        with open(self.path, "rb") as handle:
+            self.assertEqual(handle.read(), theirs)
+        self.assertFalse(os.path.exists(self.path + ".bak"))
+        self.assertEqual(self.leftovers(), [])
+
 
 if __name__ == "__main__":
     unittest.main()

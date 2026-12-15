@@ -387,6 +387,7 @@
   "The feat list didn't load. Type a feat's name in the search and press Enter to use it.": "Listen over evner blev ikke hentet. Skriv en evnes navn i søgningen, og tryk Enter for at bruge den.",
   "The kit": "Pakken",
   "The printable sheet couldn't be saved in Documents/Omasheet.": "Det printbare ark kunne ikke gemmes i Documents/Omasheet.",
+  "The sheet changed in another program while this was saving, so nothing was written. Try again.": "Arket blev ændret i et andet program, mens det blev gemt, så intet blev skrevet. Prøv igen.",
   "The sheet couldn't be saved. Is it read-only, or is its folder?": "Arket kunne ikke gemmes. Er det skrivebeskyttet, eller er mappen?",
   "The sheet has no %1 score to raise.": "Arket har ingen %1-værdi at hæve.",
   "The sheet isn't where it was: %1": "Arket er ikke, hvor det var: %1",

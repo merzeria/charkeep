@@ -52,15 +52,18 @@ backstory, spells) carried over from the --from sheet. --values is the
 object Omasheet derives from a character; see apply_values().
 
 Before a write the previous file is kept beside it as <name>.pdf.bak, and the
-new file replaces the old one in a single rename.
+new file replaces the old one in a single rename. A write is refused with
+"changed" if the sheet changed on disk after it was read, so a save from
+another program is never overwritten.
 """
 
 import hashlib
 import html
+import io
 import json
 import os
 import re
-import shutil
+import stat
 import sys
 import tempfile
 import time
@@ -262,16 +265,51 @@ def open_pdf(path):
 
     if not os.path.isfile(path):
         return None, fail("not-found", path)
-    if os.path.getsize(path) > MAX_PDF_BYTES:
+    # Read once, into memory: a save later checks the file still holds these
+    # bytes, and keeps them as the backup.
+    try:
+        with open(path, "rb") as handle:
+            data = handle.read(MAX_PDF_BYTES + 1)
+    except OSError as error:
+        return None, fail("unreadable", error)
+    if len(data) > MAX_PDF_BYTES:
         return None, fail("too-big", path)
     try:
-        reader = PdfReader(path)
+        reader = PdfReader(io.BytesIO(data))
         fields = collect_fields(reader)
     except Exception as error:  # a broken or encrypted PDF
         return None, fail("unreadable", error)
     if not fields:
         return None, fail("no-form", "This PDF has no fillable fields")
+    reader.omasheet_source = data
     return (reader, fields), None
+
+
+class SheetChanged(Exception):
+    """The sheet on disk is no longer the one that was read."""
+
+
+def still_the_same(path, data):
+    try:
+        with open(path, "rb") as handle:
+            return handle.read(len(data) + 1) == data
+    except OSError:
+        return False
+
+
+def write_new(directory, data, mode):
+    """Writes data to a new file of its own in directory, and returns its
+    path. mkstemp creates it exclusively, so nothing already there, such as
+    a symlink, is followed."""
+    fd, tmp = tempfile.mkstemp(prefix=".omasheet-", suffix=".pdf", dir=directory)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+        os.chmod(tmp, mode)
+    except BaseException:
+        os.unlink(tmp)
+        raise
+    return tmp
 
 
 def proficiency_of(fields, target):
@@ -1583,18 +1621,27 @@ def save_values(path, reader, values):
     # field instead would restyle the ones this never touched.
     writer.set_need_appearances_writer(False)
 
+    original = reader.omasheet_source
+    buffer = io.BytesIO()
+    writer.write(buffer)
+
     directory = os.path.dirname(os.path.abspath(path))
-    fd, tmp = tempfile.mkstemp(prefix=".omasheet-", suffix=".pdf", dir=directory)
+    mode = stat.S_IMODE(os.stat(path).st_mode)
+    made = []
     try:
-        with os.fdopen(fd, "wb") as handle:
-            writer.write(handle)
-        shutil.copy2(path, path + ".bak")
-        shutil.copymode(path, tmp)
-        os.replace(tmp, path)
-    except BaseException:
-        if os.path.exists(tmp):
+        made.append(write_new(directory, buffer.getvalue(), mode))
+        # The backup is the file as it was read, and arrives by rename, which
+        # replaces whatever has the .bak name rather than writing through it.
+        made.append(write_new(directory, original, mode))
+        # Another program may have saved the sheet since it was read: its
+        # changes win, and nothing is replaced.
+        if not still_the_same(path, original):
+            raise SheetChanged(path)
+        os.replace(made.pop(), path + ".bak")
+        os.replace(made.pop(), path)
+    finally:
+        for tmp in made:
             os.unlink(tmp)
-        raise
 
 
 def cmd_stats(path):
@@ -1616,6 +1663,8 @@ def cmd_write(path, xp, level, class_name, hp_current=None, hp_temp=None):
         return fail("no-matching-fields", "No XP, class/level or proficiency field found")
     try:
         save_values(path, reader, values)
+    except SheetChanged:
+        return fail("changed", path)
     except Exception as error:
         return fail("write-failed", error)
     return out({"ok": True, "written": values, "skipped": skipped})
@@ -1643,6 +1692,8 @@ def cmd_levelup(path, class_name, rules, level_from, level_to, hp_gain, xp, hp_c
     values.update(hp_values(fields, hp_current, hp_temp))
     try:
         save_values(path, reader, values)
+    except SheetChanged:
+        return fail("changed", path)
     except Exception as error:
         return fail("write-failed", error)
     return out({"ok": True, "written": values, "skipped": skipped, "notes": notes, "plan": plan})
@@ -1971,6 +2022,8 @@ def cmd_apply(path, data):
     notes = equipment_values(fields, data, values)
     try:
         save_values(path, reader, values)
+    except SheetChanged:
+        return fail("changed", path)
     except Exception as error:
         return fail("write-failed", error)
     return out({"ok": True, "written": values, "notes": notes, "stats": stats_after(path)})

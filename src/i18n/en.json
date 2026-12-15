@@ -387,6 +387,7 @@
   "The feat list didn't load. Type a feat's name in the search and press Enter to use it.": "The feat list didn't load. Type a feat's name in the search and press Enter to use it.",
   "The kit": "The kit",
   "The printable sheet couldn't be saved in Documents/Omasheet.": "The printable sheet couldn't be saved in Documents/Omasheet.",
+  "The sheet changed in another program while this was saving, so nothing was written. Try again.": "The sheet changed in another program while this was saving, so nothing was written. Try again.",
   "The sheet couldn't be saved. Is it read-only, or is its folder?": "The sheet couldn't be saved. Is it read-only, or is its folder?",
   "The sheet has no %1 score to raise.": "The sheet has no %1 score to raise.",
   "The sheet isn't where it was: %1": "The sheet isn't where it was: %1",
