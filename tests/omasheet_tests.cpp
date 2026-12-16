@@ -1852,6 +1852,111 @@ private slots:
         QVERIFY2(w.warnings.isEmpty(), qPrintable(w.warnings.join("\n")));
     }
 
+    void aCharacterTravelsAsOneFile() {
+        const QByteArray png("\x89PNG\r\n\x1a\n token pixels", 21), jpg("\xff\xd8\xff portrait pixels", 19);
+        const QByteArray pdf("%PDF-1.7 Hollis's sheet");
+        Table mine;
+        QString shared;
+        {
+            write(mine.dir.filePath("Hollis.pdf"), pdf);
+            QDir().mkpath(mine.dir.filePath("pictures"));
+            write(mine.dir.filePath("pictures/hollis-token-11.png"), png);
+            write(mine.dir.filePath("pictures/hollis-portrait-12.jpg"), jpg);
+            {
+                QFile f(mine.store());
+                QVERIFY(f.open(QIODevice::ReadOnly));
+                QJsonObject root = QJsonDocument::fromJson(f.readAll()).object();
+                QJsonArray list = root.value("characters").toArray();
+                for (qsizetype i = 0; i < list.size(); ++i) {
+                    QJsonObject o = list[i].toObject();
+                    if (o.value("id") != "hollis")
+                        continue;
+                    o["pdf"] = "Hollis.pdf";
+                    o["build"] = QJsonObject{{"picture", QJsonObject{{"token", "pictures/hollis-token-11.png"},
+                                                                     {"portrait", "pictures/hollis-portrait-12.jpg"},
+                                                                     {"style", "ink"}}}};
+                    list[i] = o;
+                }
+                root["characters"] = list;
+                write(mine.store(), QJsonDocument(root).toJson());
+            }
+            Backend backend(mine.store(), mine.helper());
+            backend.shareCharacter("hollis");
+            QCOMPARE(backend.notice().value("kind").toString(), QString("shared"));
+            shared = backend.notice().value("path").toString();
+            QCOMPARE(QFileInfo(shared).fileName(), QString("Hollis.omasheet"));
+            QVERIFY(backend.notice().value("sheet").toBool());
+            QVERIFY(backend.notice().value("pictures").toBool());
+            QFile f(shared);
+            QVERIFY(f.open(QIODevice::ReadOnly));
+            const QJsonObject doc = QJsonDocument::fromJson(f.readAll()).object();
+            const QJsonObject c = doc.value("character").toObject();
+            QVERIFY(!c.contains("id"));
+            QVERIFY(!c.contains("pdf"));                     // paths stay on this computer
+            QCOMPARE(c.value("build").toObject().value("picture").toObject(), QJsonObject({{"style", "ink"}}));
+            QCOMPARE(QStringList(doc.value("files").toObject().keys()), QStringList({"portrait", "sheet", "token"}));
+        }
+
+        // A table where Hollis is already: the shared one comes in beside, whole.
+        Table theirs;
+        Backend backend(theirs.store(), theirs.helper());
+        const int before = backend.characters().size();
+        backend.importPdf(shared);                            // what the file chooser hands over
+        QCOMPARE(backend.characters().size(), before + 1);
+        QCOMPARE(backend.notice().value("kind").toString(), QString("received"));
+        const QJsonObject c = theirs.character("hollis-2");
+        QCOMPARE(c.value("name").toString(), QString("Hollis"));
+        QCOMPARE(c.value("pdf").toString(), QString("Hollis.pdf"));
+        QCOMPARE(c.value("hp").toObject(), mine.character("hollis").value("hp").toObject());
+        const QJsonObject picture = c.value("build").toObject().value("picture").toObject();
+        QCOMPARE(picture.value("style").toString(), QString("ink"));
+        const auto read = [&](const QString &rel) {
+            QFile f(theirs.dir.filePath(rel));
+            return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+        };
+        QVERIFY(picture.value("token").toString().startsWith("pictures/hollis-2-token-"));
+        QCOMPARE(read(picture.value("token").toString()), png);
+        QCOMPARE(read(picture.value("portrait").toString()), jpg);
+        QCOMPARE(read("Hollis.pdf"), pdf);
+        QVERIFY(QFileInfo::exists(shared));                   // the shared file is left as it was
+        // The same file again: a third Hollis, a sheet beside the first, nothing written over.
+        backend.importPdf(shared);
+        QCOMPARE(theirs.character("hollis-3").value("pdf").toString(), QString("Hollis 2.pdf"));
+        QCOMPARE(read("Hollis.pdf"), pdf);
+    }
+
+    void aSharedFileIsTakenWithCare() {
+        Table table;
+        Backend backend(table.store(), table.helper());
+        const int before = backend.characters().size();
+        const QString path = table.dir.filePath("odd.omasheet");
+        // Not a shared character at all.
+        write(path, "{\"omasheet\": \"something else\", \"version\": 1, \"character\": {\"name\": \"X\"}}");
+        backend.importPdf(path);
+        QCOMPARE(backend.error(), QString("not-shared"));
+        QCOMPARE(backend.characters().size(), before);
+        // A character with paths and fields of its own, and files that aren't what they say.
+        const QJsonObject doc{
+            {"omasheet", "character"}, {"version", 1},
+            {"character", QJsonObject{{"id", "hollis"}, {"name", "Mal\u0007lory"}, {"className", "Rogue"},
+                                      {"pdf", "/etc/passwd"}, {"surprise", "yes"},
+                                      {"build", QJsonObject{{"picture", QJsonObject{{"token", "../../outside.png"}}}}}}},
+            {"files", QJsonObject{{"sheet", QJsonObject{{"name", "../x.pdf"}, {"data", QString::fromLatin1(QByteArray("not a pdf").toBase64())}}},
+                                  {"token", QJsonObject{{"ext", "png"}, {"data", QString::fromLatin1(QByteArray("\xff\xd8\xff jpeg", 8).toBase64())}}},
+                                  {"full", QJsonObject{{"ext", "exe"}, {"data", QString::fromLatin1(QByteArray("MZ").toBase64())}}}}}};
+        write(path, QJsonDocument(doc).toJson());
+        backend.importPdf(path);
+        QCOMPARE(backend.characters().size(), before + 1);
+        const QJsonObject c = table.character("mal-lory");
+        QCOMPARE(c.value("name").toString(), QString("Mal lory"));
+        QCOMPARE(c.value("pdf").toString(), QString());
+        QVERIFY(!c.contains("surprise"));
+        QVERIFY(!c.value("build").toObject().contains("picture"));
+        QVERIFY(!QFileInfo::exists(table.dir.filePath("pictures")));
+        QVERIFY(QDir(table.dir.path()).entryList({"*.pdf"}).isEmpty());
+        QVERIFY(!QFileInfo::exists(table.dir.filePath("hollis")));
+    }
+
     void settingsKeepKeysApart() {
         QTemporaryDir dir;
         const QString ini = dir.path() + "/settings.ini";

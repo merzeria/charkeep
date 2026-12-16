@@ -544,6 +544,10 @@ void Backend::importPdf(const QString &path) {
     const QFileInfo info(path);
     if (m_leveling)
         return;
+    if (info.suffix().compare("omasheet", Qt::CaseInsensitive) == 0) {
+        importShared(path);
+        return;
+    }
     if (!info.isFile() || info.suffix().compare("pdf", Qt::CaseInsensitive) != 0) {
         fail("unreadable");
         return;

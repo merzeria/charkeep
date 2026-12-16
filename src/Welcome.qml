@@ -88,7 +88,7 @@ Item {
             Choice {
                 objectName: "welcomeAddPdf"
                 title: qsTr("Add from a PDF sheet")
-                detail: qsTr("A character you already have, from D&D Beyond or the official fillable sheet. The PDF is copied, and yours stays as it was.")
+                detail: qsTr("A character you already have, from D&D Beyond or the official fillable sheet, or one someone shared with you. Your file is copied, and stays as it was.")
                 key: win.k("addFromPdf")
                 onPicked: backend.addFromPdf()
             }

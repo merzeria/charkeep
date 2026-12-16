@@ -72,8 +72,8 @@ void WinFilePicker::show() {
             error = tr("The desktop's file chooser failed: %1").arg(QString::number(quint32(hr), 16));
         } else {
             const std::wstring name = wide(m_image ? QCoreApplication::translate("PortalFilePicker", "Pictures")
-                                                   : QCoreApplication::translate("PortalFilePicker", "PDF character sheets"));
-            const COMDLG_FILTERSPEC filter[] = {{name.c_str(), m_image ? L"*.jpg;*.jpeg;*.png;*.webp" : L"*.pdf"}};
+                                                   : QCoreApplication::translate("PortalFilePicker", "Character sheets and shared characters"));
+            const COMDLG_FILTERSPEC filter[] = {{name.c_str(), m_image ? L"*.jpg;*.jpeg;*.png;*.webp" : L"*.pdf;*.omasheet"}};
             if (!m_folder) {
                 dialog->SetFileTypes(1, filter);
                 dialog->SetDefaultExtension(m_image ? L"jpg" : L"pdf");

@@ -66,6 +66,7 @@ const QList<Settings::Action> &Settings::table() {
         {"openSheet", "O", kPages},
         {"guide", "G", kPages},
         {"print", "Ctrl+P", kPages},
+        {"share", "Ctrl+E", kPages},
         {"shortRest", "R", {"overview"}},
         {"hp", "H", {"overview", "party"}},
         {"xp", "X", {"overview"}},

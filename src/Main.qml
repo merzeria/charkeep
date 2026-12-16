@@ -127,6 +127,7 @@ ApplicationWindow {
         case "card": return qsTr("The character card couldn't be saved in Documents/Omasheet.")
         case "store-full": return qsTr("The character list is full: 50 characters.")
         case "file-chooser": return qsTr("The desktop's file chooser couldn't be opened.")
+        case "not-shared": return qsTr("That file isn't a character shared from Omasheet, or it's damaged.")
         default: return qsTr("Something went wrong (%1).").arg(code)
         }
     }
@@ -266,6 +267,7 @@ ApplicationWindow {
                  && backend.loading.indexOf("card") < 0 && backend.loading.indexOf("spellcards") < 0
         onActivated: win.view === "spells" ? spellsView.printCards() : backend.makeCard()
     }
+    Shortcut { sequence: win.keys.share; enabled: win.free && backend.current >= 0 && !builder.active && !backend.leveling; onActivated: backend.shareCharacter() }
     Shortcut { sequence: win.keys.newCharacter; enabled: win.free; onActivated: win.newCharacter() }
     Shortcut { sequence: win.keys.addFromPdf; enabled: win.free; onActivated: backend.addFromPdf() }
     Shortcut { sequence: win.keys.hp; enabled: win.free && win.view === "overview" && backend.current >= 0; onActivated: overviewPage.focusHp() }
@@ -775,6 +777,7 @@ ApplicationWindow {
         MenuSeparator { }
         MenuItem { text: qsTr("New character") + win.hint("newCharacter"); enabled: !pageMenu.busy; onTriggered: win.newCharacter() }
         MenuItem { text: qsTr("Add from PDF") + win.hint("addFromPdf"); enabled: !pageMenu.busy; onTriggered: backend.addFromPdf() }
+        MenuItem { objectName: "shareMenuItem"; text: qsTr("Share this character") + win.hint("share"); enabled: pageMenu.someone && !pageMenu.busy; onTriggered: backend.shareCharacter() }
         MenuSeparator { }
         MenuItem { text: qsTr("Settings") + win.hint("settings"); enabled: !pageMenu.busy; font.bold: win.view === "settings"; onTriggered: win.mode = "settings" }
         MenuItem { text: qsTr("Keyboard shortcuts") + win.hint("help"); onTriggered: help.open() }
@@ -829,6 +832,7 @@ ApplicationWindow {
                     { keys: win.k("add") + "  Enter  Del", action: qsTr("In the log: write a note, title a session, or remove a line") },
                     { keys: win.k("restore"), action: qsTr("In the log: put back the line just removed") },
                     { keys: win.k("print"), action: qsTr("Make a printable card of the character, or on the spells, a card for each spell") },
+                    { keys: win.k("share"), action: qsTr("Share the character as one file, with their pictures and sheet, for someone else's Omasheet") },
                     { keys: "Space  " + win.k("previousTurn"), action: qsTr("In a fight: the next turn, or back one") },
                     { keys: win.k("add", "rollInitiative"), action: qsTr("In the party: add monsters, or roll the initiative still missing") },
                     { keys: "Enter  " + win.k("hp", "conditions"), action: qsTr("In the party: type the initiative, hit points or conditions of the highlighted one") },

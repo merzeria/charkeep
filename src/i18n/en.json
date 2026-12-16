@@ -893,7 +893,6 @@
   "Omasheet %1 is out": "Omasheet %1 is out",
   "Say when a new version of Omasheet is out": "Say when a new version of Omasheet is out",
   "This is version %1. Once a day Omasheet asks GitHub which version is newest; nothing about you or your characters is sent, and nothing is installed without you.": "This is version %1. Once a day Omasheet asks GitHub which version is newest; nothing about you or your characters is sent, and nothing is installed without you.",
-  "A character you already have, from D&D Beyond or the official fillable sheet. The PDF is copied, and yours stays as it was.": "A character you already have, from D&D Beyond or the official fillable sheet. The PDF is copied, and yours stays as it was.",
   "Add from a PDF sheet": "Add from a PDF sheet",
   "Build a new character": "Build a new character",
   "Characters on another computer, or in OneDrive? Choose their folder in Settings.": "Characters on another computer, or in OneDrive? Choose their folder in Settings.",
@@ -904,5 +903,19 @@
   "Three made-up adventurers to click around with, in a folder of their own. Leave them from the top of the window whenever you like.": "Three made-up adventurers to click around with, in a folder of their own. Leave them from the top of the window whenever you like.",
   "Try it with a sample party": "Try it with a sample party",
   "Welcome to Omasheet": "Welcome to Omasheet",
-  "Your D&D characters at the table: hit points and conditions, spells and rests, the party's fights and levelling up, kept together with their PDF sheets.": "Your D&D characters at the table: hit points and conditions, spells and rests, the party's fights and levelling up, kept together with their PDF sheets."
+  "Your D&D characters at the table: hit points and conditions, spells and rests, the party's fights and levelling up, kept together with their PDF sheets.": "Your D&D characters at the table: hit points and conditions, spells and rests, the party's fights and levelling up, kept together with their PDF sheets.",
+  "%1 is ready to share": "%1 is ready to share",
+  "A character you already have, from D&D Beyond or the official fillable sheet, or one someone shared with you. Your file is copied, and stays as it was.": "A character you already have, from D&D Beyond or the official fillable sheet, or one someone shared with you. Your file is copied, and stays as it was.",
+  "From a shared file, with their sheet, now %1. The shared file is left as it was.": "From a shared file, with their sheet, now %1. The shared file is left as it was.",
+  "From a shared file. The shared file is left as it was.": "From a shared file. The shared file is left as it was.",
+  "Saved as %1, with %2. Send the file to whoever should have them: in their Omasheet, Add from PDF takes it too.": "Saved as %1, with %2. Send the file to whoever should have them: in their Omasheet, Add from PDF takes it too.",
+  "Share the character": "Share the character",
+  "Share the character as one file, with their pictures and sheet, for someone else's Omasheet": "Share the character as one file, with their pictures and sheet, for someone else's Omasheet",
+  "Share this character": "Share this character",
+  "Show the folder": "Show the folder",
+  "That file isn't a character shared from Omasheet, or it's damaged.": "That file isn't a character shared from Omasheet, or it's damaged.",
+  "everything about them": "everything about them",
+  "their pictures": "their pictures",
+  "their pictures and sheet": "their pictures and sheet",
+  "their sheet": "their sheet"
 }

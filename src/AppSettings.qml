@@ -91,7 +91,7 @@ Item {
             spells: qsTr("Spells"), party: qsTr("Party"), log: qsTr("Session log"), settings: qsTr("Settings"),
             newCharacter: qsTr("New character"), addFromPdf: qsTr("Add from PDF"), pictures: qsTr("Pictures"),
             longRest: qsTr("Long rest"), makeSheet: qsTr("Printable sheet"), writeSheet: qsTr("Write equipment to the sheet"),
-            openSheet: qsTr("Open the sheet"), guide: qsTr("Class guide"), print: qsTr("Printable card, or spell cards"),
+            openSheet: qsTr("Open the sheet"), share: qsTr("Share the character"), guide: qsTr("Class guide"), print: qsTr("Printable card, or spell cards"),
             shortRest: qsTr("Short rest"), hp: qsTr("Damage or healing"), xp: qsTr("Give XP"),
             deathSave: qsTr("Roll a death save"), conditions: qsTr("Conditions"),
             add: qsTr("Add to the page"), search: qsTr("Search"), filter: qsTr("Leave out hidden features, or unprepared spells"),

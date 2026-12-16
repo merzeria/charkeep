@@ -261,6 +261,9 @@ public:
     // written to; the original is left as it was.
     Q_INVOKABLE void addFromPdf();
     Q_INVOKABLE void importPdf(const QString &path);
+    // A character as one file to give someone, and one given (share.cpp).
+    Q_INVOKABLE void shareCharacter(const QString &id = QString());
+    bool importShared(const QString &path);
     void setFilePicker(FilePicker *picker);
     static QVariantMap applyXpInput(const QString &text, int current);
     static QVariantMap applyLevelInput(const QString &text, int current);

@@ -166,6 +166,8 @@ Item {
                             const n = backend.notice
                             if (n.kind === "created") return qsTr("%1 is ready").arg(n.name || "")
                             if (n.kind === "imported") return qsTr("%1 is added").arg(n.name || "")
+                            if (n.kind === "received") return qsTr("%1 is added").arg(n.name || "")
+                            if (n.kind === "shared") return qsTr("%1 is ready to share").arg(n.name || "")
                             if (n.kind === "applied") return qsTr("Equipment written to %1").arg(win.fileName(n.path))
                             if (n.kind === "sheet") return qsTr("A printable sheet is ready")
                             if (n.kind === "card") return qsTr("A character card is ready")
@@ -185,6 +187,10 @@ Item {
                             if (n.kind === "created") return (win.mouseMode ? qsTr("Equipment has what they carry, and Printable sheet makes one, which becomes their sheet.") : qsTr("Press %1 for what they carry, or %2 to make a printable sheet, which becomes their sheet.").arg(win.k("equipment")).arg(win.k("makeSheet")))
                             if (n.kind === "imported") return n.copied ? qsTr("Their sheet is copied to %1, and the copy is the one Omasheet writes to. The original is left as it was.").arg(n.path)
                                                                        : qsTr("Their sheet is %1.").arg(n.path)
+                            if (n.kind === "shared") return qsTr("Saved as %1, with %2. Send the file to whoever should have them: in their Omasheet, Add from PDF takes it too.")
+                                                            .arg(n.path).arg(n.sheet && n.pictures ? qsTr("their pictures and sheet") : n.sheet ? qsTr("their sheet") : n.pictures ? qsTr("their pictures") : qsTr("everything about them"))
+                            if (n.kind === "received") return n.path ? qsTr("From a shared file, with their sheet, now %1. The shared file is left as it was.").arg(n.path)
+                                                                     : qsTr("From a shared file. The shared file is left as it was.")
                             if (n.kind === "applied") return qsTr("Attacks, Armor Class, gear, coins and attunement. The previous version is kept beside it as %1.").arg(win.fileName(n.path) + ".bak")
                             if (n.kind === "spellcards") return qsTr("%Ln cards, nine to a page, saved as %1. Cut along the lines; a long spell goes on over the next card.", "", n.count || 0).arg(n.path)
                             if (n.kind === "card") return qsTr("Saved as %1: their picture, who they are and the numbers the table asks about, on one page.").arg(n.path)
@@ -214,6 +220,15 @@ Item {
                             textFormat: Text.PlainText
                             wrapMode: Text.Wrap
                         }
+                    }
+                    Button {
+                        objectName: "showSharedButton"
+                        visible: backend.notice.kind === "shared"
+                        text: qsTr("Show the folder")
+                        flat: true
+                        Material.roundedScale: theme.radius
+                        focusPolicy: Qt.NoFocus
+                        onClicked: backend.openDataFolder()
                     }
                     Button {
                         visible: backend.notice.kind === "sheet" || backend.notice.kind === "card" || backend.notice.kind === "spellcards"

@@ -130,6 +130,10 @@ A character with several classes shows them as "Fighter 3 / Wizard 2", read that
 
 It works with the official fillable 5e sheet and with D&D Beyond's PDF exports. Characters without a sheet level up in the character list only. G opens rpgbot.net's guide to the character's class, for what to pick.
 
+## Sharing a character
+
+**Ctrl+E**, or *Share this character* in the ☰ menu, saves the character as one file, `<Name>.omasheet`, beside the others: everything about them, with their pictures and sheet. Send it to whoever should have them, such as the DM or a friend's computer; in their Omasheet, *Add from PDF* takes it too, and the character is added beside any of the same name, with nothing written over. A shared file is taken with care: only what a character has is read from it, and pictures and sheets must be what they say they are.
+
 ## Backups and where characters are kept
 
 Omasheet backs up the characters, their pictures and sheets, the session log and the fight each time it opens, every two hours while it's open, and before a level-up, whenever something changed since the last backup. The newest 20 are kept in a `backups` folder beside the characters. **Settings → Restore…** puts one back: everything as it was then, after backing up what's there now so that can be had again. *Back up now* makes one there and then.
@@ -180,6 +184,7 @@ These are the keys as they come; Settings changes them, and the buttons and **?*
 | J | The session log: what happened, session by session |
 | A, Enter, Delete, Ctrl+Z | In the log: write a note, title a session, remove a line, put it back |
 | Ctrl+P | Make a printable card of the character, or on the spells, a card for each spell |
+| Ctrl+E | Share the character as one file, with their pictures and sheet, for someone else's Omasheet |
 | Space, Shift+Space | In a fight: the next turn, or back one |
 | A, R | In the party: add monsters, or roll the initiative still missing |
 | Enter, H, K | In the party: type the highlighted one's initiative, hit points or conditions |

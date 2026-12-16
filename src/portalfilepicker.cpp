@@ -68,8 +68,9 @@ void registerPortalFilterTypes() {
 }
 
 PortalFileFilter pdfFilter() {
-    return {QCoreApplication::translate("PortalFilePicker", "PDF character sheets"),
-            {{1, QStringLiteral("application/pdf")}, {0, QStringLiteral("*.pdf")}, {0, QStringLiteral("*.PDF")}}};
+    return {QCoreApplication::translate("PortalFilePicker", "Character sheets and shared characters"),
+            {{1, QStringLiteral("application/pdf")}, {0, QStringLiteral("*.pdf")}, {0, QStringLiteral("*.PDF")},
+             {0, QStringLiteral("*.omasheet")}}};
 }
 
 PortalFileFilter imageFilter() {
