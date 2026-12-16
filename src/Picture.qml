@@ -27,7 +27,31 @@ Popup {
         cropSize = c.size !== undefined ? c.size : 0.8
     }
     onPicturesChanged: if (!saveCrop.running) syncCrop()
-    onOpened: syncCrop()
+    onOpened: {
+        syncCrop()
+        notesField.text = pictures.notes || ""
+        styleField.text = pictures.style || ""
+        copied = ""
+        backend.loadAppearance()
+    }
+    // Notes typed and not yet saved go with the popup.
+    onClosed: if (saveNotes.running) { saveNotes.stop(); saveNotes.triggered() }
+
+    // Which prompt was just copied, for a moment's confirmation.
+    property string copied: ""
+    // The side shows the pictures, or the prompt for making one.
+    property string tab: "pictures"
+
+    Timer {
+        id: saveNotes
+        interval: 600
+        onTriggered: backend.setPictureNotes(notesField.text, styleField.text)
+    }
+    Timer {
+        id: copiedFade
+        interval: 2500
+        onTriggered: view.copied = ""
+    }
 
     parent: Overlay.overlay
     x: 32
@@ -141,6 +165,27 @@ Popup {
                     elide: Text.ElideRight
                     Layout.fillWidth: true
                 }
+                RowLayout {
+                    spacing: 8
+                    Pill {
+                        objectName: "picturesTab"
+                        text: qsTr("Pictures")
+                        on: view.tab === "pictures"
+                        onClicked: view.tab = "pictures"
+                    }
+                    Pill {
+                        objectName: "promptTab"
+                        text: qsTr("Prompt")
+                        on: view.tab === "prompt"
+                        onClicked: view.tab = "prompt"
+                    }
+                }
+
+                ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 12
+                visible: view.tab === "pictures"
+
                 Label {
                     text: qsTr("Portrait")
                     font.bold: true
@@ -300,6 +345,85 @@ Popup {
                     text: qsTr("Copies are kept in the pictures folder beside the character list; your files stay where they are.")
                     color: win.subtle
                     font.pixelSize: 12
+                }
+
+                }
+
+                // A prompt for any image generator, from what the app knows,
+                // with the user's own changes.
+                ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 12
+                visible: view.tab === "prompt"
+
+                Label {
+                    text: qsTr("Prompt for an image generator")
+                    font.bold: true
+                }
+                Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: qsTr("Made from the species, class, sheet and gear; new armour shows up by itself. Add what changes, such as a lost arm or a scar.")
+                    color: win.subtle
+                    font.pixelSize: 12
+                }
+                TextArea {
+                    id: notesField
+                    objectName: "pictureNotes"
+                    Layout.fillWidth: true
+                    Layout.minimumHeight: 72
+                    wrapMode: TextEdit.Wrap
+                    placeholderText: qsTr("Changes and details")
+                    Material.roundedScale: theme.radius
+                    onTextChanged: if (activeFocus) saveNotes.restart()
+                }
+                TextField {
+                    id: styleField
+                    objectName: "pictureStyle"
+                    Layout.fillWidth: true
+                    placeholderText: qsTr("Style: %1").arg(backend.defaultPictureStyle)
+                    Material.roundedScale: theme.radius
+                    onTextEdited: saveNotes.restart()
+                }
+                Label {
+                    objectName: "promptPreview"
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    textFormat: Text.PlainText
+                    text: backend.picturePrompts.full || ""
+                    color: win.subtle
+                    font.pixelSize: 12
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Button {
+                        objectName: "copyPortraitPrompt"
+                        text: view.copied === "portrait" ? qsTr("Copied") : qsTr("Copy portrait prompt")
+                        flat: true
+                        Material.roundedScale: theme.radius
+                        focusPolicy: Qt.NoFocus
+                        onClicked: {
+                            if (saveNotes.running) { saveNotes.stop(); saveNotes.triggered() }
+                            backend.copyText(backend.picturePrompts.portrait || "")
+                            view.copied = "portrait"
+                            copiedFade.restart()
+                        }
+                    }
+                    Button {
+                        objectName: "copyFullPrompt"
+                        text: view.copied === "full" ? qsTr("Copied") : qsTr("Copy full-body prompt")
+                        flat: true
+                        Material.roundedScale: theme.radius
+                        focusPolicy: Qt.NoFocus
+                        onClicked: {
+                            if (saveNotes.running) { saveNotes.stop(); saveNotes.triggered() }
+                            backend.copyText(backend.picturePrompts.full || "")
+                            view.copied = "full"
+                            copiedFade.restart()
+                        }
+                    }
+                }
                 }
             }
         }

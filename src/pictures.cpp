@@ -15,12 +15,15 @@
 // way, for this character, in that folder are ever removed.
 
 #include "backend.h"
+#include "character.h"
 
 #include <QBuffer>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QClipboard>
+#include <QGuiApplication>
 #include <QImage>
 #include <QImageReader>
 #include <QJsonObject>
@@ -79,6 +82,8 @@ QVariantMap Backend::picturesOf(const QVariantMap &c) const {
     }
     const QVariantMap crop = stored.value("crop").toMap();
     out["crop"] = crop.isEmpty() ? defaultCrop(!out.contains("portrait")).toVariantMap() : crop;
+    out["notes"] = stored.value("notes").toString();
+    out["style"] = stored.value("style").toString();
     return out;
 }
 
@@ -270,4 +275,208 @@ QString Backend::makeToken(const QString &id, const QString &file, const QJsonOb
     if (!QDir().mkpath(picturesFolder()) || !out.open(QIODevice::WriteOnly) || !token.save(&out, "PNG") || !out.commit())
         return {};
     return stored;
+}
+
+// ---------------------------------------------------------------- prompts
+//
+// A prompt to paste into any image generator, from what the app knows: the
+// character's species, class and subclass, how the sheet describes them,
+// what they wear and carry, and notes of the user's own (a lost arm, new
+// armour), with a style line. In English, which image generators follow best.
+
+namespace {
+
+// Species whose look an image generator may not know by name.
+QString speciesHint(const QString &species) {
+    static const QHash<QString, QString> hints{
+        {"giff", "a hippopotamus-headed humanoid"},
+        {"aarakocra", "a bird-like humanoid with feathers and wings"},
+        {"owlin", "an owl-like humanoid with feathers and wings"},
+        {"kenku", "a crow-like humanoid with black feathers"},
+        {"tabaxi", "a cat-like humanoid with fur and a tail"},
+        {"harengon", "a rabbit-like humanoid with long ears"},
+        {"tortle", "a turtle-like humanoid with a shell"},
+        {"loxodon", "an elephant-headed humanoid with a trunk"},
+        {"minotaur", "a bull-headed humanoid with horns"},
+        {"centaur", "a centaur, human above the waist and horse below"},
+        {"satyr", "a satyr, with goat legs and small horns"},
+        {"firbolg", "a tall, gentle giant-kin with a cow-like nose"},
+        {"goliath", "a towering, grey-skinned giant-kin with dark markings"},
+        {"dragonborn", "a dragon-like humanoid with scales and a snout, no wings or tail"},
+        {"kobold", "a small dragon-like humanoid with scales"},
+        {"lizardfolk", "a reptilian humanoid with scales and a tail"},
+        {"tiefling", "a humanoid with horns and a tail"},
+        {"aasimar", "a humanoid with a faint celestial glow"},
+        {"warforged", "a living construct of wood and metal plates"},
+        {"autognome", "a small mechanical gnome-like construct"},
+        {"triton", "a sea-dwelling humanoid with blue-green skin"},
+        {"yuan", "a snake-like humanoid with scaled features"},
+        {"changeling", "a pale humanoid with colourless eyes"},
+        {"plasmoid", "an amorphous humanoid of translucent ooze"},
+        {"thri", "an insect-like humanoid with a hard carapace"},
+        {"hadozee", "an ape-like humanoid with gliding membranes"},
+        {"bugbear", "a hulking, hairy goblinoid with long arms"},
+        {"goblin", "a small goblin with large ears"},
+        {"hobgoblin", "a tall, disciplined goblinoid"},
+        {"orc", "an orc with tusks"},
+        {"genasi", "a humanoid touched by an elemental plane"},
+    };
+    static const QRegularExpression word("[a-z]+");
+    auto it = word.globalMatch(species.toLower());
+    while (it.hasNext()) {
+        const QString w = it.next().captured(0);
+        if (hints.contains(w))
+            return hints.value(w);
+    }
+    return {};
+}
+
+QString article(const QString &next) {
+    static const QRegularExpression vowel("^[aeiouAEIOU]");
+    return vowel.match(next).hasMatch() ? QStringLiteral("an") : QStringLiteral("a");
+}
+
+} // namespace
+
+QString Backend::picturePrompt(const QVariantMap &c, const QVariantMap &appearance, bool full) {
+    const QJsonObject o = QJsonObject::fromVariantMap(c);
+    const QVariantMap picture = c.value("build").toMap().value("picture").toMap();
+    QStringList parts;
+
+    // Who: "Gunnar, a male Giff (a hippopotamus-headed humanoid) fighter (Gunslinger), aged 44."
+    QString species = c.value("build").toMap().value("species").toString().trimmed();
+    if (species.isEmpty())
+        species = appearance.value("species").toString().trimmed();
+    QStringList classes;
+    for (const QJsonValue &v : Character::classesOf(o)) {
+        const QString name = v.toObject().value("name").toString().trimmed().toLower();
+        const QString sub = v.toObject().value("subclass").toObject().value("name").toString().trimmed();
+        if (!name.isEmpty())
+            classes << (sub.isEmpty() ? name : QStringLiteral("%1 (%2)").arg(name, sub));
+    }
+    QString who = appearance.value("gender").toString().trimmed().toLower();
+    if (!species.isEmpty()) {
+        const QString hint = speciesHint(species);
+        who = (who + " " + species + (hint.isEmpty() ? QString() : QStringLiteral(" (%1)").arg(hint))).trimmed();
+    }
+    who = (who + " " + classes.join(" and ")).trimmed();
+    if (who.isEmpty())
+        who = QStringLiteral("fantasy adventurer");
+    QString subject = QStringLiteral("%1, %2 %3").arg(c.value("name").toString().trimmed(), article(who), who);
+    const QString age = appearance.value("age").toString().trimmed();
+    if (!age.isEmpty())
+        subject += QStringLiteral(", aged %1").arg(age);
+    parts << subject + ".";
+
+    // How the sheet describes them.
+    QStringList looks;
+    static const QRegularExpression number("^\\d+$");
+    for (const char *key : {"height", "weight", "skin", "eyes", "hair"}) {
+        QString value = appearance.value(key).toString().trimmed();
+        if (value.isEmpty())
+            continue;
+        if (QString(key) == "weight" && number.match(value).hasMatch())
+            value += " lb";
+        looks << QStringLiteral("%1: %2").arg(key, value);
+    }
+    if (!looks.isEmpty())
+        parts << QStringLiteral("Looks: %1.").arg(looks.join("; "));
+    const QString text = appearance.value("text").toString().trimmed();
+    if (!text.isEmpty())
+        parts << text;
+
+    // What they wear and carry, as the app has it now.
+    const QVariantMap equipment = c.value("equipment").toMap();
+    QStringList wearing, weapons;
+    const QString armor = equipment.value("armor").toMap().value("name").toString().trimmed();
+    if (!armor.isEmpty())
+        wearing << armor.toLower();
+    if (equipment.contains("shield") && !equipment.value("shield").isNull())
+        wearing << QStringLiteral("a shield");
+    for (const QVariant &w : equipment.value("weapons").toList()) {
+        const QString name = w.toMap().value("name").toString().trimmed().toLower();
+        if (!name.isEmpty() && !weapons.contains(name) && weapons.size() < 4)
+            weapons << name;
+    }
+    if (!wearing.isEmpty())
+        parts << QStringLiteral("Wearing %1.").arg(wearing.join(" and "));
+    if (!weapons.isEmpty())
+        parts << QStringLiteral("Armed with %1.").arg(weapons.join(", "));
+
+    const QString notes = picture.value("notes").toString().simplified();
+    if (!notes.isEmpty())
+        parts << notes + (notes.endsWith('.') ? "" : ".");
+    parts << (full ? QStringLiteral("Full-body picture from head to toe, standing in a setting that suits them.")
+                   : QStringLiteral("Head-and-shoulders portrait, facing the viewer."));
+    const QString style = picture.value("style").toString().simplified();
+    parts << (style.isEmpty() ? defaultPictureStyle() : style) + (style.endsWith('.') ? "" : ".");
+    return parts.join(" ");
+}
+
+QString Backend::defaultPictureStyle() { return QStringLiteral("Detailed fantasy painting in a storybook style, soft natural light"); }
+
+QVariantMap Backend::picturePrompts() const {
+    const QVariantMap c = character();
+    if (c.isEmpty())
+        return {};
+    const QVariantMap seen = m_appearanceId == c.value("id").toString() ? m_appearance : QVariantMap();
+    return {{"portrait", picturePrompt(c, seen, false)}, {"full", picturePrompt(c, seen, true)}};
+}
+
+void Backend::loadAppearance() {
+    const QString pdf = character().value("pdf").toString();
+    const QString id = character().value("id").toString();
+    if (pdf.isEmpty() || !QFileInfo::exists(pdf) || m_loading.contains("appearance")) {
+        if (m_appearanceId != id) {
+            m_appearanceId = id;
+            m_appearance.clear();
+            emit picturePromptsChanged();
+        }
+        return;
+    }
+    run(
+        "appearance", {"appearance", pdf},
+        [this, id](const QJsonObject &reply) {
+            m_appearanceId = id;
+            m_appearance = reply.value("appearance").toObject().toVariantMap();
+            emit picturePromptsChanged();
+        },
+        true, true);
+}
+
+void Backend::setPictureNotes(const QString &notes, const QString &style) {
+    const QString id = character().value("id").toString();
+    if (id.isEmpty() || m_leveling)
+        return;
+    static const QRegularExpression control("[\\x00-\\x09\\x0b-\\x1f\\x7f]+");
+    const QString n = QString(notes).replace(control, " ").left(1000).trimmed();
+    const QString s = QString(style).replace(control, " ").simplified().left(200);
+    bool changed = false;
+    const bool saved = saveCharacter(id, [&](QJsonObject &o) {
+        QJsonObject build = o.value("build").toObject();
+        QJsonObject picture = build.value("picture").toObject();
+        if (picture.value("notes").toString() == n && picture.value("style").toString() == s)
+            return;
+        if (n.isEmpty())
+            picture.remove("notes");
+        else
+            picture["notes"] = n;
+        if (s.isEmpty())
+            picture.remove("style");
+        else
+            picture["style"] = s;
+        if (picture.isEmpty())
+            build.remove("picture");
+        else
+            build["picture"] = picture;
+        o["build"] = build;
+        changed = true;
+    });
+    if (saved && changed)
+        load();
+}
+
+void Backend::copyText(const QString &text) {
+    if (auto *clipboard = QGuiApplication::clipboard())
+        clipboard->setText(text);
 }

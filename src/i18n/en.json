@@ -646,5 +646,14 @@
   "Remove the full picture": "Remove the full picture",
   "Remove the portrait": "Remove the portrait",
   "The character's pictures: portrait and full picture": "The character's pictures: portrait and full picture",
-  "or drop one here": "or drop one here"
+  "or drop one here": "or drop one here",
+  "Changes and details": "Changes and details",
+  "Copied": "Copied",
+  "Copy full-body prompt": "Copy full-body prompt",
+  "Copy portrait prompt": "Copy portrait prompt",
+  "Made from the species, class, sheet and gear; new armour shows up by itself. Add what changes, such as a lost arm or a scar.": "Made from the species, class, sheet and gear; new armour shows up by itself. Add what changes, such as a lost arm or a scar.",
+  "Prompt for an image generator": "Prompt for an image generator",
+  "Style: %1": "Style: %1",
+  "Pictures": "Pictures",
+  "Prompt": "Prompt"
 }

@@ -93,6 +93,8 @@ Backend::Backend(const QString &storePath, const QStringList &helper, QObject *p
     m_reload.setSingleShot(true);
     m_reload.setInterval(150);
     connect(&m_reload, &QTimer::timeout, this, &Backend::load);
+    // The picture prompt follows the character and what they carry.
+    connect(this, &Backend::currentChanged, this, &Backend::picturePromptsChanged);
     connect(&m_watcher, &QFileSystemWatcher::fileChanged, &m_reload, qOverload<>(&QTimer::start));
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, &m_reload, qOverload<>(&QTimer::start));
     // Hit points change several times in a fight; the sheet gets them once

@@ -1341,6 +1341,31 @@ private slots:
                     .value("full").isNull());
     }
 
+    void picturePromptsSayWhatTheAppKnows() {
+        const QVariantMap appearance{{"species", "Giff"}, {"gender", "Male"}, {"age", "44"}, {"height", "Tall"},
+                                     {"weight", "750"}, {"skin", "Grey"}};
+        QVariantMap c{{"name", "Brannoc"}, {"className", "Fighter"}, {"sheetLevel", 3}, {"level", 3},
+                      {"subclass", QVariantMap{{"name", "Gunslinger"}}},
+                      {"equipment", QVariantMap{{"armor", QVariantMap{{"name", "Studded Leather Armor"}}},
+                                                {"weapons", QVariantList{QVariantMap{{"name", "Musket"}}, QVariantMap{{"name", "Pistol"}}}}}}};
+        const QString portrait = Backend::picturePrompt(c, appearance, false);
+        QVERIFY(portrait.startsWith("Brannoc, a male Giff (a hippopotamus-headed humanoid) fighter (Gunslinger), aged 44."));
+        QVERIFY(portrait.contains("Looks: height: Tall; weight: 750 lb; skin: Grey."));
+        QVERIFY(portrait.contains("Wearing studded leather armor. Armed with musket, pistol."));
+        QVERIFY(portrait.contains("Head-and-shoulders portrait"));
+        QVERIFY(portrait.endsWith(Backend::defaultPictureStyle() + "."));
+        // The user's own notes and style; a full picture says so.
+        c["build"] = QVariantMap{{"picture", QVariantMap{{"notes", "Lost his left arm to a basilisk"}, {"style", "Ink sketch."}}}};
+        const QString full = Backend::picturePrompt(c, appearance, true);
+        QVERIFY(full.contains("Lost his left arm to a basilisk. Full-body picture from head to toe"));
+        QVERIFY(full.endsWith("Ink sketch."));
+        // Nothing known but a name still makes a prompt.
+        QVERIFY(Backend::picturePrompt(QVariantMap{{"name", "Ysolde"}}, {}, false).startsWith("Ysolde, a fantasy adventurer."));
+        // A built character's species comes from the build, with an article that fits.
+        QVariantMap built{{"name", "Wren"}, {"className", "Wizard"}, {"build", QVariantMap{{"species", "Elf"}}}};
+        QVERIFY(Backend::picturePrompt(built, {}, false).startsWith("Wren, an Elf wizard."));
+    }
+
     void builderAssignsScoresByTheRules() {
         Table table;
         Backend backend(table.store(), table.helper());

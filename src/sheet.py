@@ -17,6 +17,7 @@
   sheet.py spells     <spell list> --rules 2014|2024
   sheet.py spell      <spell name> --rules 2014|2024
   sheet.py spellbook <pdf>
+  sheet.py appearance <pdf>
   sheet.py apply   <pdf> --values JSON
   sheet.py fill    <new pdf> --values JSON [--from <pdf>]
 
@@ -2106,6 +2107,37 @@ def same_size(path, data):
         return False
 
 
+# What a character looks like, as the sheet's own fields say: D&D Beyond's
+# export and the official sheet both have these by name.
+APPEARANCE_FIELDS = {
+    "species": ["race", "species", "racesubrace"], "gender": ["gender"], "age": ["age"], "size": ["size"],
+    "height": ["height"], "weight": ["weight"], "skin": ["skin"], "eyes": ["eyes"], "hair": ["hair"],
+    "text": ["appearance", "characterappearance"],
+}
+
+
+def appearance_of(fields):
+    by_norm = {}
+    for f in fields.values():
+        by_norm.setdefault(norm(f.name), f)
+    found = {}
+    for key, names in APPEARANCE_FIELDS.items():
+        for n in names:
+            value = clean(str(by_norm[n].value or ""), 600 if key == "text" else 60) if n in by_norm else ""
+            if value and value.lower() not in ("-", "--", "none", "n/a"):
+                found[key] = value
+                break
+    return found
+
+
+def cmd_appearance(path):
+    opened, error = open_pdf(path)
+    if error is not None:
+        return error
+    _, fields = opened
+    return out({"ok": True, "appearance": appearance_of(fields)})
+
+
 def cmd_stats(path):
     opened, error = open_pdf(path)
     if error is not None:
@@ -3033,6 +3065,8 @@ def main(argv):
             return cmd_read(path)
         if command == "stats":
             return cmd_stats(path)
+        if command == "appearance":
+            return cmd_appearance(path)
         if command == "traits":
             return cmd_traits(path)
         if command == "spellbook":

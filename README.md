@@ -58,6 +58,12 @@ For a character with a sheet, the sheet's own hit points, saves, skills and spee
 - **Rests**: R is a short rest. Spend hit dice, typing what you rolled at the table or letting the app roll, and Constitution is added to each. L is a long rest: hit points, resources, and all the hit dice back in the 2024 rules, or half of them in the 2014 ones.
 - **XP** (X): `300` adds, `-50` takes away and `=6500` sets; for milestone levelling, `4` or `+1` sets the level. Once a level is reached, the level-up waits on the character's page.
 
+## Pictures
+
+**V** (or a click on the round portrait beside the name) shows the character's pictures: a full picture from head to toe, to show the table, and a portrait whose round crop appears in the character list, beside the name and on the bar plugin's cards. Choose a picture or drop one on its place; drag the circle to move the crop and scroll to size it. JPEG, PNG and WebP work, and copies are kept in `~/Documents/Omasheet/pictures/`, so the originals stay where they are. D&D Beyond's PDF leaves its picture out, so save it from the site and add it here.
+
+The **Prompt** tab makes a prompt to paste into any image generator, from what the app knows: species, class and subclass, how the sheet describes them (age, height, skin, eyes, hair), and the armour and weapons they carry now, so new gear shows up by itself. Write what has changed beside it (a lost arm, a scar, a new cloak) and a style of your own if you like; both are kept with the character, and **Copy** puts the portrait's or the full picture's prompt on the clipboard.
+
 ## A printable sheet
 
 S makes a fresh copy of the official fillable sheet (downloaded once from Wizards of the Coast and checked) filled with the character: scores, saves and skills ticked, attacks, equipment, features, proficiencies, spells and slots. It goes in `~/Documents/Omasheet/`, never over an existing file, and becomes the sheet of a character who had none. A D&D Beyond export can be copied onto it too, to print on the plain sheet.
@@ -119,6 +125,7 @@ It works with the official fillable 5e sheet and with D&D Beyond's PDF exports. 
 | F | The character's features, and what they do; / searches them |
 | V | On the features: show or leave out the hidden ones |
 | M | The character's spells, with their slots |
+| V | The character's pictures, and a prompt for making one (on the overview) |
 | Enter, P | On the spells: cast the highlighted one, or prepare it |
 | Q | Quit (asks first in the middle of a level-up or a new character) |
 

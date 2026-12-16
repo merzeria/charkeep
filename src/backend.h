@@ -19,6 +19,8 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantList characters READ characters NOTIFY charactersChanged)
     Q_PROPERTY(int current READ current WRITE setCurrent NOTIFY currentChanged)
     Q_PROPERTY(QVariantMap character READ character NOTIFY currentChanged)
+    Q_PROPERTY(QVariantMap picturePrompts READ picturePrompts NOTIFY picturePromptsChanged)
+    Q_PROPERTY(QString defaultPictureStyle READ defaultPictureStyle CONSTANT)
     Q_PROPERTY(int targetLevel READ targetLevel NOTIFY currentChanged)
     // A new character made above level 1: the level its level-ups run to.
     Q_PROPERTY(int buildingTo READ buildingTo NOTIFY wizardChanged)
@@ -233,6 +235,13 @@ public:
     Q_INVOKABLE void removePicture(const QString &kind);
     // File URLs for a stored character's pictures, as its list entry has them.
     QVariantMap picturesOf(const QVariantMap &c) const;
+    // A prompt for an image generator: the portrait's or the full picture's.
+    Q_INVOKABLE void loadAppearance();
+    Q_INVOKABLE void setPictureNotes(const QString &notes, const QString &style);
+    Q_INVOKABLE void copyText(const QString &text);
+    QVariantMap picturePrompts() const;
+    static QString picturePrompt(const QVariantMap &c, const QVariantMap &appearance, bool full);
+    static QString defaultPictureStyle();
     // The level-up's first step: which class gains the levels. Each option
     // is {name, level, own, chosen, missing: abilities short of 13}.
     Q_INVOKABLE void chooseLevelClass(const QString &name);
@@ -269,6 +278,7 @@ public:
     void setListOpen(bool open);
 
 signals:
+    void picturePromptsChanged();
     void listOpenChanged();
     void traitsChanged();
     void spellbookChanged();
@@ -374,6 +384,9 @@ private:
     FilePicker *m_picker = nullptr;
     // What the open file chooser is for: "portrait" or "full", or a sheet.
     QString m_pickFor;
+    // How the current character's sheet describes them, for the prompt.
+    QString m_appearanceId;
+    QVariantMap m_appearance;
     QTimer m_sheetWrite;
     QStringList m_sheetWrites;
 };
