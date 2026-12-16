@@ -58,7 +58,7 @@ Item {
             objectName: "wizardPage"
             Layout.fillWidth: true
             Layout.fillHeight: true
-            source: ({ "class": "StepClass.qml", hp: "StepHp.qml", asi: "StepAbilities.qml", subclass: "StepSubclass.qml",
+            source: ({ "class": "StepClass.qml", skill: "StepSkill.qml", hp: "StepHp.qml", asi: "StepAbilities.qml", subclass: "StepSubclass.qml",
                        spells: "StepSpells.qml", review: "StepReview.qml" })[backend.stepName] || ""
         }
 

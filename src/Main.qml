@@ -53,7 +53,7 @@ ApplicationWindow {
                   int: qsTr("INT"), wis: qsTr("WIS"), cha: qsTr("CHA") })[key] || key
     }
     function stepTitle(step) {
-        return ({ "class": qsTr("Class"), hp: qsTr("Hit points"), asi: qsTr("Ability or feat"), subclass: qsTr("Subclass"),
+        return ({ "class": qsTr("Class"), skill: qsTr("Skill"), hp: qsTr("Hit points"), asi: qsTr("Ability or feat"), subclass: qsTr("Subclass"),
                   spells: qsTr("Spells"), review: qsTr("Review"), basics: qsTr("Name and class"),
                   species: qsTr("Species"), background: qsTr("Background"), abilities: qsTr("Abilities"),
                   bonuses: qsTr("Increases"), skills: qsTr("Skills"), style: qsTr("Fighting style"), equipment: qsTr("Equipment") })[step] || step
@@ -107,6 +107,7 @@ ApplicationWindow {
         if (n === "spells" || n === "spells-full") return qsTr("There was no room for the new spells on the sheet.")
         if (n.startsWith("spell-full:")) return qsTr("No free line for %1 on the sheet.").arg(n.slice(11))
         if (n.startsWith("weapon:")) return qsTr("%1 could use Strength or Dexterity: check its attack and damage.").arg(n.slice(7))
+        if (n.startsWith("skill-")) return qsTr("The sheet has no box for %1; mark it yourself.").arg(skillName(n.slice(6)))
         if (n.startsWith("ability-")) return qsTr("The sheet has no %1 score to raise.").arg(abilityName(n.slice(8)))
         if (n === "attacks-full") return qsTr("Not every attack fit on the sheet.")
         if (n === "items-full") return qsTr("Not every item fit on the sheet's equipment list.")

@@ -617,6 +617,23 @@ if __name__ == "__main__":
 
 
 class Multiclass(unittest.TestCase):
+    def test_new_class_skill(self):
+        F = sheet.Field
+        fields = {f.name: f for f in [
+            F("Perception", "+1", 0, [40, 300, 60, 310], "/Tx"),
+            F("Check Box 30", "/Off", 0, [30, 300, 36, 309], "/Btn"),
+            F("Passive", "11", 0, [40, 100, 60, 110], "/Tx"),
+            F("Stealth", "+4", 0, [40, 200, 60, 210], "/Tx"),
+            F("Check Box 31", "/Yes", 0, [30, 200, 36, 209], "/Btn")]}
+        plan = {"profFrom": 2, "profTo": 2}
+        values = {}
+        # Perception is ticked, and it and the passive gain the bonus;
+        # Stealth is known already; History has no place on this sheet.
+        notes = sheet.skill_values(fields, plan, ["perception", "stealth", "history"], values)
+        self.assertEqual(values, {"Check Box 30": "/Yes", "Perception": "+3", "Passive": "13"})
+        self.assertEqual(notes, ["skill-history"])
+        self.assertEqual(sheet.parse_choices('{"skills": ["stealth", "<b>"]}'), {"skills": ["stealth"]})
+
     def test_class_box(self):
         self.assertEqual(sheet.split_classes("Fighter 3 / Wizard 2"),
                          [{"name": "Fighter", "level": 3}, {"name": "Wizard", "level": 2}])

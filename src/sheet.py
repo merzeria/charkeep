@@ -1076,6 +1076,7 @@ def level_up_values(fields, plan, hp_gain, values=None, choices=None):
     choices = choices or {}
     if choices.get("asi"):
         notes += ability_values(fields, plan, choices["asi"], values)
+    notes += skill_values(fields, plan, choices.get("skills") or [], values)
     feat = (choices.get("feat") or {}).get("name", "")
     tough = {"Tough": 2}.get(feat, 0)
     if tough and "maxHp" in roles:
@@ -1366,6 +1367,9 @@ def parse_choices(text):
                            **{k: clean(sp.get(k, ""), 40) for k in ("time", "range", "duration", "components")}})
     if spells:
         choices["spells"] = spells
+    skills = [k for k in (raw.get("skills") or [])[:4] if k in SKILL_KEYS.values()]
+    if skills:
+        choices["skills"] = skills
     return choices
 
 
@@ -2066,6 +2070,29 @@ def by_norm_map(fields):
     for f in fields.values():
         found.setdefault(norm(f.name), f)
     return found
+
+
+def skill_values(fields, plan, keys, values):
+    """Make the character proficient in skills a new class brings: tick the
+    box, and add the proficiency bonus to the skill and the passive that
+    follows it. Returns notes on skills the sheet has no place for."""
+    notes = []
+    for key in keys:
+        target = next((f for f in fields.values() if SKILL_KEYS.get(norm(f.name)) == key), None)
+        marker = marker_of(fields, target) if target is not None else None
+        if marker is None:
+            notes.append("skill-" + key)
+            continue
+        if proficiency_of(fields, target) >= 1:
+            continue
+        values[marker.name] = "/Yes" if marker.kind == "/Btn" else "P"
+        # Half proficiency (Jack of All Trades) gives way to the whole bonus.
+        gain = plan["profTo"] - (plan["profTo"] // 2 if proficiency_of(fields, target) == 0.5 else 0)
+        for f in [target] + [p for p in fields.values() if PASSIVES.get(norm(p.name)) == SKILL_KEYS[norm(target.name)].lower()]:
+            n = parse_int(values.get(f.name, f.value))
+            if n is not None:
+                values[f.name] = signed(n + gain) if f is target else str(n + gain)
+    return notes
 
 
 def marker_of(fields, target):

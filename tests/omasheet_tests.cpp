@@ -516,6 +516,64 @@ private slots:
         QCOMPARE(table.character("hollis").value("sheetLevel").toInt(), 4);
     }
 
+    void newClassBringsASkill() {
+        Table table;
+        QVERIFY(write(table.dir.filePath("plan.json"), QByteArray(kFighterPlan).replace("\"to\": 4", "\"to\": 1")
+                                                                     .replace("\"from\": 3", "\"from\": 0")
+                                                                     .replace("\"reminders\": [{\"kind\": \"asi\", \"level\": 4}]", "\"reminders\": []")
+                                                                     .replace("\"subclassLevel\": 3", "\"subclassLevel\": 0")));
+        // Mira, without a sheet, takes up roguery: one rogue skill.
+        Backend backend(table.store(), table.helper());
+        backend.selectId("mira");
+        backend.startLevelUp();
+        QTRY_VERIFY(backend.steps().size() > 1);
+        backend.chooseLevelClass("Rogue");
+        QTRY_COMPARE(backend.steps(), QStringList({"class", "skill", "hp", "review"}));
+        QCOMPARE(backend.levelClass(), QString("Rogue"));
+        backend.next();
+        QCOMPARE(backend.stepName(), QString("skill"));
+        QVERIFY(!backend.canGoOn());
+        QStringList keys;
+        for (const QVariant &o : backend.levelSkillOptions())
+            keys << o.toMap().value("key").toString();
+        QVERIFY(keys.contains("stealth"));
+        QVERIFY(!keys.contains("arcana"));   // not a rogue's
+        backend.chooseLevelSkill("arcana");
+        QVERIFY(!backend.canGoOn());
+        backend.chooseLevelSkill("stealth");
+        QVERIFY(backend.canGoOn());
+        backend.next();
+        backend.chooseHp("average");
+        backend.next();
+        backend.next();
+        QTRY_VERIFY(backend.result().value("ok").toBool());
+        QCOMPARE(backend.derived().value("skills").toMap().value("stealth").toMap().value("prof").toInt(), 1);
+
+        // Hollis, with a sheet, takes a level of ranger: the sheet's told.
+        backend.selectId("hollis");
+        backend.startLevelUp();
+        QTRY_VERIFY(backend.steps().size() > 1);
+        backend.chooseLevelClass("Ranger");
+        QTRY_COMPARE(backend.steps(), QStringList({"class", "skill", "hp", "review"}));
+        backend.next();
+        backend.chooseLevelSkill("survival");
+        backend.next();
+        backend.chooseHp("average");
+        backend.next();
+        backend.next();
+        QTRY_VERIFY(backend.result().value("ok").toBool());
+        QString call;
+        for (const QString &line : table.calls().split('\n'))
+            if (line.startsWith("levelup"))
+                call = line;
+        QVERIFY2(call.contains("\"skills\":[\"survival\"]"), qPrintable(call));
+
+        // A class the character has brings none.
+        backend.startLevelUp();
+        QTRY_VERIFY(backend.steps().size() > 1);
+        QVERIFY(!backend.steps().contains("skill"));
+    }
+
     void spellbookListsEveryClass() {
         Table table;
         // Mira: a wizard 2 who took a level of cleric, without a sheet.

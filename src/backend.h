@@ -59,6 +59,7 @@ class Backend : public QObject {
     Q_PROPERTY(QString spellbookPdf READ spellbookPdf NOTIFY spellbookChanged)
     // The class's spell list on the wiki, for adding one, and for the level
     // of a spell known only by name.
+    Q_PROPERTY(QString levelClass READ levelClass NOTIFY wizardChanged)
     Q_PROPERTY(QVariantList classSpells READ classSpells NOTIFY spellbookChanged)
     // What spells do, by name, as they're looked up: {kind, time, range,
     // components, duration, text, url}, or {missing: true}.
@@ -224,12 +225,15 @@ public:
     // is {name, level, own, chosen, missing: abilities short of 13}.
     Q_INVOKABLE void chooseLevelClass(const QString &name);
     Q_INVOKABLE QVariantList levelClassOptions() const;
+    Q_INVOKABLE QVariantList levelSkillOptions() const;
+    Q_INVOKABLE void chooseLevelSkill(const QString &key);
     // "Fighter 3 / Wizard 2", or "Fighter 5": the classes and their levels.
     Q_INVOKABLE QString classLine(const QVariantMap &c) const;
 
     QVariantMap spellbook() const { return m_spellbook; }
     QString spellbookPdf() const { return m_spellbookPdf; }
     QVariantList classSpells() const { return m_classSpells; }
+    QString levelClass() const { return m_levelClass; }
     QVariantMap spellTexts() const { return m_spellTexts; }
     // The sheet's spells and the class's list, for the current character.
     Q_INVOKABLE void loadSpellbook();
@@ -310,6 +314,7 @@ private:
     QString m_classSpellsFor;
     QHash<QString, QVariantList> m_classSpellsByList;
     QList<QPair<QString, QString>> m_classSpellOwners;   // each list and the class it's for, in order
+    QStringList levelSkillKeys() const;
     void mergeClassSpells();
     QVariantMap m_spellTexts;
     QStringList m_spellLookups;

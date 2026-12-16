@@ -421,7 +421,7 @@ void Backend::requestPlan() {
     m_feats.clear();
     m_spells.clear();
     m_spellsFor.clear();
-    for (const char *key : {"hp", "asi", "feat", "subclass", "spells"})
+    for (const char *key : {"hp", "asi", "feat", "subclass", "spells", "skill"})
         m_choices.remove(key);
     m_choices["asiMode"] = "scores";
     emit listsChanged();
@@ -486,6 +486,46 @@ QVariantList Backend::levelClassOptions() const {
     return out;
 }
 
+// The skills a new class lets the character pick one of: a bard any, a
+// ranger or rogue one of the class's own. Other classes, and a class the
+// character already has, bring none.
+QStringList Backend::levelSkillKeys() const {
+    if (!m_leveling || m_classFrom > 0 || m_levelClass.isEmpty())
+        return {};
+    const QJsonObject data = Character::classData(m_levelClass);
+    bool oneSkill = false;
+    for (const QJsonValue &v : data.value("multiclass").toObject().value("other").toArray())
+        oneSkill = oneSkill || v.toString() == "one skill";
+    if (!oneSkill)
+        return {};
+    QStringList keys;
+    for (const QJsonValue &v : data.value("skills").toArray())
+        keys << v.toString();
+    return keys;
+}
+
+// The skills to pick from, with those the character is already proficient in
+// marked, since picking one again gains nothing.
+QVariantList Backend::levelSkillOptions() const {
+    const QJsonObject skills = Character::derive(QJsonObject::fromVariantMap(character())).value("skills").toObject();
+    const QString chosen = m_choices.value("skill").toString();
+    QVariantList out;
+    for (const QString &key : levelSkillKeys())
+        out << QVariantMap{{"key", key}, {"has", skills.value(key).toObject().value("prof").toDouble() >= 1},
+                           {"chosen", key == chosen}};
+    return out;
+}
+
+void Backend::chooseLevelSkill(const QString &key) {
+    if (!levelSkillKeys().contains(key))
+        return;
+    for (const QVariant &v : levelSkillOptions())
+        if (v.toMap().value("key") == key && v.toMap().value("has").toBool())
+            return;
+    m_choices["skill"] = key;
+    emit wizardChanged();
+}
+
 void Backend::cancelLevelUp() {
     ++m_session;
     m_leveling = false;
@@ -545,6 +585,8 @@ void Backend::planArrived(const QVariantMap &plan) {
 void Backend::updateSteps() {
     const QString was = stepName();
     QStringList steps{QStringLiteral("class")};
+    if (!levelSkillKeys().isEmpty())
+        steps << "skill";
     if (m_plan.value("hitDie").toInt() > 0)
         steps << "hp";
     for (const QVariant &reminder : m_plan.value("reminders").toList()) {
@@ -631,6 +673,15 @@ bool Backend::canGoOn() const {
     }
     if (step == "subclass")
         return m_choices.contains("subclass") && !m_loading.contains("features");
+    if (step == "skill") {
+        // Nothing left to pick when the character has every one already.
+        if (m_choices.contains("skill"))
+            return true;
+        for (const QVariant &v : levelSkillOptions())
+            if (!v.toMap().value("has").toBool())
+                return false;
+        return true;
+    }
     if (step == "review")
         return !m_loading.contains("write");
     return true;
@@ -780,6 +831,8 @@ void Backend::write() {
         choices["subclass"] = QJsonObject::fromVariantMap(m_choices.value("subclass").toMap());
     if (!m_choices.value("spells").toList().isEmpty())
         choices["spells"] = QJsonArray::fromVariantList(m_choices.value("spells").toList());
+    if (m_choices.contains("skill"))
+        choices["skills"] = QJsonArray{m_choices.value("skill").toString()};
 
     if (pdf.isEmpty()) {
         finish(c, {}, {QStringLiteral("no-sheet")});
@@ -815,6 +868,7 @@ void Backend::finish(const QVariantMap &c, const QVariantMap &written, const QVa
     const QString feat = m_choices.value("asiMode") == "feat" ? m_choices.value("feat").toMap().value("name").toString()
                                                               : QString();
     const QVariantList spells = m_choices.value("spells").toList();
+    const QString skill = m_choices.value("skill").toString();
 
     const bool saved = saveCharacter(id, [&](QJsonObject &o) {
         const QJsonObject sub{{"name", subclass.value("name").toString()}, {"url", subclass.value("url").toString()}};
@@ -827,6 +881,24 @@ void Backend::finish(const QVariantMap &c, const QVariantMap &written, const QVa
             if (feats.size() < 40)
                 feats.append(feat);
             o["feats"] = feats;
+        }
+        // A new class's skill: a sheet has it ticked; without one, it joins
+        // the builder's skills, or the hand-added ones.
+        if (!skill.isEmpty() && pdf.isEmpty()) {
+            QJsonObject build = o.value("build").toObject();
+            if (build.contains("skills")) {
+                QJsonArray list = build.value("skills").toArray();
+                if (!list.contains(skill))
+                    list.append(skill);
+                build["skills"] = list;
+                o["build"] = build;
+            } else {
+                QJsonObject extras = o.value("extras").toObject();
+                QJsonArray profs = extras.value("profs").toArray();
+                profs.append(QJsonObject{{"type", "skill"}, {"name", skill}});
+                extras["profs"] = profs;
+                o["extras"] = extras;
+            }
         }
         QJsonArray known = o.value("spells").toArray();
         for (const QVariant &spell : spells) {
