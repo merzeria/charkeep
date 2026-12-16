@@ -5,6 +5,7 @@
 #include <QJsonObject>
 #include <QLocalServer>
 #include <QLocalSocket>
+#include <QPainter>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickItem>
@@ -1274,6 +1275,64 @@ private slots:
         // A pick with nothing chosen, followed by species traits, names nothing.
         const QJsonArray none{section("Rogue Features", {feature("Rogue Subclass")}), section("Elf Species Traits", {})};
         QVERIFY(Character::subclassesOnSheet(none).isEmpty());
+    }
+
+    void characterCardSaysWhoTheyAre() {
+        Table table;
+        Backend backend(table.store(), table.helper());
+        QVariantMap c = backend.characterWithId("hollis");
+        QVariantMap extras = c.value("extras").toMap();
+        extras["app"] = QVariantMap{{"ac", 17}, {"initiative", 2}, {"passive", 13}, {"speed", "30 ft. (Walking)"},
+                                    {"abilities", QVariantMap{{"str", QVariantMap{{"score", 16}, {"mod", 3}}},
+                                                              {"dex", QVariantMap{{"score", 9}}}}},
+                                    {"weapons", QVariantList{QVariantMap{{"name", "Longsword"}, {"atk", 5}, {"damage", "1d8+3 slashing"}}}}};
+        extras["traits"] = QVariantList{QVariantMap{{"name", "Lucky charm"}}};
+        extras["hiddenFeatures"] = QStringList{"Second Wind"};
+        c["extras"] = extras;
+        c["subclass"] = QVariantMap{{"name", "Champion"}};
+        c["build"] = QVariantMap{{"species", "Dwarf"}, {"background", "Soldier"},
+                                 {"features", QStringList{"Second Wind", "Action Surge", "Speed", "Action Surge"}}};
+        c["pdf"] = "";
+        const QVariantMap card = backend.cardData(c, {{"age", "61"}, {"weight", "180"}, {"hair", "Red"}});
+        QCOMPARE(card.value("line").toString(), QString("Dwarf · Fighter 3 (Champion) · Soldier"));
+        QStringList tiles;
+        for (const QVariant &t : card.value("tiles").toList())
+            tiles << t.toMap().value("label").toString() + "=" + t.toMap().value("value").toString();
+        QCOMPARE(tiles, QStringList({"Armor Class=17", "Hit points=36", "Initiative=+2", "Speed=30 ft.",
+                                     "Passive Perception=13", "Proficiency=+2"}));
+        const QVariantList abilities = card.value("abilities").toList();
+        QCOMPARE(abilities.size(), 2);
+        QCOMPARE(abilities.at(1).toMap().value("mod").toString(), QString("-1"));   // 9 works out to -1
+        QCOMPARE(card.value("attacks").toList().first().toMap().value("atk").toString(), QString("+5"));
+        QCOMPARE(card.value("looks").toList().at(1).toMap().value("value").toString(), QString("180 lb."));
+        // Hidden, bookkeeping and repeated features are left out.
+        const QVariantList features = card.value("features").toList();
+        QCOMPARE(features.size(), 2);
+        QCOMPARE(features.at(0).toMap().value("names").toStringList(), QStringList({"Action Surge"}));
+        QCOMPARE(features.at(1).toMap().value("names").toStringList(), QStringList({"Lucky charm"}));
+        QVERIFY(card.value("picture").toString().isEmpty());
+
+        // It draws on white, whatever it holds.
+        QImage page(420, 594, QImage::Format_RGB32);
+        page.fill(Qt::black);
+        {
+            QPainter painter(&page);
+            Backend::paintCard(painter, QRectF(0, 0, 420, 594), 2.0, card);
+        }
+        QCOMPARE(page.pixelColor(2, 2), QColor(Qt::white));
+
+        // Saved as a PDF beside the list, never over a file.
+        backend.selectId("mira");
+        backend.makeCard();
+        QTRY_COMPARE(backend.notice().value("kind").toString(), QString("card"));
+        const QString first = backend.notice().value("path").toString();
+        QVERIFY(first.endsWith("/Mira card.pdf"));
+        QFile pdf(first);
+        QVERIFY(pdf.open(QIODevice::ReadOnly));
+        QVERIFY(pdf.read(5) == "%PDF-");
+        backend.makeCard();
+        QTRY_VERIFY(backend.notice().value("path").toString().endsWith("/Mira card 2.pdf"));
+        QVERIFY(!QFileInfo::exists(first + ".part"));
     }
 
     void encounterRunsTheFight() {

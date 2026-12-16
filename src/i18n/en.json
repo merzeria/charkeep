@@ -698,5 +698,21 @@
     "other": "Type a monster's name: %Ln to choose from."
   },
   "Type a name, or search for a monster.": "Type a name, or search for a monster.",
-  "“%1”, by hand": "“%1”, by hand"
+  "“%1”, by hand": "“%1”, by hand",
+  "%1 card": "%1 card",
+  "%1 lb.": "%1 lb.",
+  "%1, a character card": "%1, a character card",
+  "A character card is ready": "A character card is ready",
+  "Age": "Age",
+  "Eyes": "Eyes",
+  "Hair": "Hair",
+  "Height": "Height",
+  "Looks": "Looks",
+  "Make a printable card of the character, with their picture": "Make a printable card of the character, with their picture",
+  "Printable card  (Ctrl+P)": "Printable card  (Ctrl+P)",
+  "Saved as %1: their picture, who they are and the numbers the table asks about, on one page.": "Saved as %1: their picture, who they are and the numbers the table asks about, on one page.",
+  "Skin": "Skin",
+  "The character card couldn't be saved in Documents/Omasheet.": "The character card couldn't be saved in Documents/Omasheet.",
+  "Weight": "Weight",
+  "Their own": "Their own"
 }

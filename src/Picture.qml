@@ -338,6 +338,15 @@ Popup {
                         focusPolicy: Qt.NoFocus
                         onClicked: backend.removePicture("full")
                     }
+                    Button {
+                        objectName: "makeCardButton"
+                        text: qsTr("Printable card  (Ctrl+P)")
+                        flat: true
+                        enabled: backend.loading.indexOf("card") < 0
+                        Material.roundedScale: theme.radius
+                        focusPolicy: Qt.NoFocus
+                        onClicked: { view.close(); backend.makeCard() }
+                    }
                 }
                 Label {
                     Layout.fillWidth: true

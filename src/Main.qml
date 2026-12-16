@@ -99,6 +99,7 @@ ApplicationWindow {
         case "offline": return qsTr("The blank sheet couldn't be downloaded from Wizards of the Coast. Check the connection and try again.")
         case "blank-sheet-changed": return qsTr("The blank sheet from Wizards of the Coast isn't the one Omasheet knows, so it wasn't used.")
         case "no-folder": case "exists": return qsTr("The printable sheet couldn't be saved in Documents/Omasheet.")
+        case "card": return qsTr("The character card couldn't be saved in Documents/Omasheet.")
         case "store-full": return qsTr("The character list is full: 50 characters.")
         case "file-chooser": return qsTr("The desktop's file chooser couldn't be opened.")
         default: return qsTr("Something went wrong (%1).").arg(code)
@@ -224,6 +225,7 @@ ApplicationWindow {
     Shortcut { sequence: "K"; enabled: win.free && win.view === "party"; onActivated: partyView.openConditions() }
     Shortcut { sequence: "Delete"; enabled: win.free && win.view === "party"; onActivated: partyView.removeChosen() }
     Shortcut { sequence: "Backspace"; enabled: win.free && win.view === "party"; onActivated: partyView.removeChosen() }
+    Shortcut { sequence: "Ctrl+P"; enabled: !win.asking && !builder.active && !backend.leveling && backend.current >= 0 && backend.loading.indexOf("card") < 0; onActivated: backend.makeCard() }
     Shortcut { sequence: "N"; enabled: win.free; onActivated: win.newCharacter() }
     Shortcut { sequence: "I"; enabled: win.free; onActivated: backend.addFromPdf() }
     Shortcut { sequence: "H"; enabled: win.free && win.view === "overview" && backend.current >= 0; onActivated: overviewPage.focusHp() }
@@ -688,6 +690,7 @@ ApplicationWindow {
                     { keys: "V", action: qsTr("On the features: show or leave out the hidden ones") },
                     { keys: "M", action: qsTr("The character's spells, with their slots") },
                     { keys: "P", action: qsTr("The party, and the fight in initiative order") },
+                    { keys: "Ctrl+P", action: qsTr("Make a printable card of the character, with their picture") },
                     { keys: "Space  ⇧Space", action: qsTr("In a fight: the next turn, or back one") },
                     { keys: "A  R", action: qsTr("In the party: add monsters, or roll the initiative still missing") },
                     { keys: "Enter  H  K", action: qsTr("In the party: type the initiative, hit points or conditions of the highlighted one") },

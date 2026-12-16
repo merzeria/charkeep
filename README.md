@@ -74,6 +74,10 @@ For a character with a sheet, the sheet's own hit points, saves, skills and spee
 
 The **Prompt** tab makes a prompt to paste into any image generator, from what the app knows: species, class and subclass, how the sheet describes them (age, height, skin, eyes, hair), and the armour and weapons they carry now, so new gear shows up by itself. Write what has changed beside it (a lost arm, a scar, a new cloak) and a style of your own if you like; both are kept with the character, and **Copy** puts the portrait's or the full picture's prompt on the clipboard.
 
+## A character card
+
+**Ctrl+P** (or *Printable card* under **V**) makes a one-page PDF to show the table who the character is: their full picture (or portrait), name, species, class, subclass and background, then Armor Class, hit points, initiative, speed, passive Perception and proficiency, the six abilities, their attacks, how the sheet describes their looks, and their features by where they come from. It's black on white so it prints well, on A4, or on Letter where that's the paper. It's saved in `~/Documents/Omasheet/` as `<Name> card.pdf`, never over an existing file, and opens to print from the note that says it's ready.
+
 ## A printable sheet
 
 S makes a fresh copy of the official fillable sheet (downloaded once from Wizards of the Coast and checked) filled with the character: scores, saves and skills ticked, attacks, equipment, features, proficiencies, spells and slots. It goes in `~/Documents/Omasheet/`, never over an existing file, and becomes the sheet of a character who had none. A D&D Beyond export can be copied onto it too, to print on the plain sheet.
@@ -137,6 +141,7 @@ It works with the official fillable 5e sheet and with D&D Beyond's PDF exports. 
 | M | The character's spells, with their slots |
 | V | The character's pictures, and a prompt for making one (on the overview) |
 | P | The party, and the fight in initiative order |
+| Ctrl+P | Make a printable card of the character, with their picture |
 | Space, Shift+Space | In a fight: the next turn, or back one |
 | A, R | In the party: add monsters, or roll the initiative still missing |
 | Enter, H, K | In the party: type the highlighted one's initiative, hit points or conditions |

@@ -15,6 +15,8 @@
 // them: the plan from the class table on the wiki, the player's choices one
 // step at a time, and the write to the character's sheet through sheet.py.
 class Encounter;
+class QPainter;
+class QRectF;
 
 class Backend : public QObject {
     Q_OBJECT
@@ -178,6 +180,10 @@ public:
     Q_INVOKABLE void toggleStyle(const QString &name);
     Q_INVOKABLE void writeEquipment();
     Q_INVOKABLE void makeSheet();
+    // A printable character card for the table: see card.cpp.
+    Q_INVOKABLE void makeCard();
+    QVariantMap cardData(const QVariantMap &c, const QVariantMap &appearance) const;
+    static void paintCard(QPainter &p, const QRectF &page, double mm, const QVariantMap &card);
     Q_INVOKABLE void openGuide();
     Q_INVOKABLE void openNoticeFile();
     Q_INVOKABLE void dismissNotice();
@@ -394,6 +400,7 @@ private:
     FilePicker *m_picker = nullptr;
     // What the open file chooser is for: "portrait" or "full", or a sheet.
     QString m_pickFor;
+    void writeCard(const QString &id, const QVariantMap &appearance);
     // How the current character's sheet describes them, for the prompt.
     QString m_appearanceId;
     QVariantMap m_appearance;

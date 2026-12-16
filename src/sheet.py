@@ -2158,7 +2158,7 @@ def same_size(path, data):
 APPEARANCE_FIELDS = {
     "species": ["race", "species", "racesubrace"], "gender": ["gender"], "age": ["age"], "size": ["size"],
     "height": ["height"], "weight": ["weight"], "skin": ["skin"], "eyes": ["eyes"], "hair": ["hair"],
-    "text": ["appearance", "characterappearance"],
+    "text": ["appearance", "characterappearance"], "background": ["background"],
 }
 
 
