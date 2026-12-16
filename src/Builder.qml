@@ -279,26 +279,57 @@ Item {
             spacing: 24
             readonly property bool isSpecies: builder.stepName === "species"
             readonly property string key: isSpecies ? "species" : "background"
-            readonly property var options: (isSpecies ? builder.species : builder.backgrounds).concat([{ name: "custom" }])
+            // The wikis' and Open5e's, fetched once this step is first shown.
+            readonly property var catalog: backend.catalogs[key + "-" + (maker.draft.rules === "2014" ? "2014" : "2024")] || []
+            readonly property bool fetching: backend.loading.indexOf("catalog-" + key + "-" + (maker.draft.rules === "2014" ? "2014" : "2024")) >= 0
+            property string query: ""
+            // The rules' own first, then the sources', then one's own.
+            readonly property var options: {
+                const q = query.trim().toLowerCase()
+                const match = function (n) { return q === "" || String(n).toLowerCase().indexOf(q) >= 0 }
+                const out = (isSpecies ? builder.species : builder.backgrounds).filter(function (o) { return match(o.name) })
+                for (const e of catalog)
+                    if (match(e.name)) out.push({ name: e.name, catalog: true, entry: e })
+                out.push({ name: "custom" })
+                return out
+            }
             readonly property var shown: options[highlighted] || ({})
-            // What the D&D 5e Wiki said about the one typed, once looked up.
+            // What a wiki or Open5e said about the one picked or typed.
             readonly property var wiki: maker.draft[key + "Wiki"] || null
             readonly property string lookupState: builder.lookups[key] || ""
+            // Whether the highlighted row is the one that was read.
+            readonly property bool showsWiki: wiki !== null && (shown.catalog ? isChosen(shown)
+                                                                              : shown.name === "custom" && !maker.draft[key + "Ref"])
+            readonly property var facts: showsWiki ? wiki : shown
             property int highlighted: 0
+            function isChosen(o) {
+                return o.catalog ? maker.draft[key] === "custom" && maker.draft[key + "Ref"] === o.entry.from + ":" + o.entry.ref
+                                 : o.name === "custom" ? maker.draft[key] === "custom" && !maker.draft[key + "Ref"]
+                                                       : maker.draft[key] === o.name
+            }
             function reset() {
-                highlighted = Math.max(0, options.findIndex(function (o) { return o.name === maker.draft[pick.key] }))
-                ownName.text = maker.draft[isSpecies ? "speciesName" : "backgroundName"] || ""
+                query = ""
+                searchField.text = ""
+                highlighted = Math.max(0, options.findIndex(isChosen))
+                ownName.text = maker.draft[key + "Ref"] ? "" : (maker.draft[isSpecies ? "speciesName" : "backgroundName"] || "")
                 optionList.positionViewAtIndex(highlighted, ListView.Contain)
+                backend.loadCatalog(key, maker.draft.rules === "2014" ? "2014" : "2024")
             }
             // After the page's other bindings have followed the step.
             onIsSpeciesChanged: Qt.callLater(reset)
             Component.onCompleted: reset()
             function move(d) { highlighted = Math.max(0, Math.min(options.length - 1, highlighted + d)); optionList.positionViewAtIndex(highlighted, ListView.Contain) }
             function choose() {
-                builder.set(key, options[highlighted].name)
-                if (options[highlighted].name === "custom") ownName.forceActiveFocus()
+                const o = options[highlighted]
+                if (!o) return
+                if (o.catalog) {
+                    builder.pickEntry(key, o.entry)
+                    return
+                }
+                builder.set(key, o.name)
+                if (o.name === "custom") ownName.forceActiveFocus()
             }
-            function focusSearch() { if (maker.draft[key] === "custom") ownName.forceActiveFocus() }
+            function focusSearch() { searchField.forceActiveFocus() }
 
             ColumnLayout {
                 Layout.fillWidth: true
@@ -308,6 +339,19 @@ Item {
                     text: pick.isSpecies ? qsTr("Species") : qsTr("Background")
                     font.pixelSize: 20
                     font.bold: true
+                }
+                TextField {
+                    id: searchField
+                    objectName: "builderSearch"
+                    Layout.fillWidth: true
+                    Layout.topMargin: 6
+                    placeholderText: pick.fetching ? qsTr("Search (/) · fetching the wikis' and Open5e's lists…")
+                                     : pick.catalog.length > 0 ? qsTr("Search %Ln more from the wikis and Open5e (/)", "", pick.catalog.length)
+                                     : qsTr("Search (/)")
+                    Material.roundedScale: theme.radius
+                    onTextEdited: { pick.query = text; pick.highlighted = 0; optionList.positionViewAtIndex(0, ListView.Beginning) }
+                    // Enter picks the highlighted match; ↑ ↓ move while typing.
+                    onAccepted: { pick.choose(); listPane.forceActiveFocus() }
                 }
                 ListView {
                     id: optionList
@@ -322,8 +366,9 @@ Item {
                         required property int index
                         width: ListView.view.width
                         title: modelData.name === "custom" ? (pick.isSpecies ? qsTr("Another species…") : qsTr("Another background…")) : modelData.name
+                        detail: modelData.catalog ? win.sourceName(modelData.entry) : ""
                         current: index === pick.highlighted
-                        chosen: maker.draft[pick.key] === modelData.name
+                        chosen: pick.isChosen(modelData)
                         onPicked: { pick.highlighted = index; pick.choose() }
                     }
                 }
@@ -368,7 +413,7 @@ Item {
                     spacing: 8
                     Label {
                         Layout.fillWidth: true
-                        text: pick.shown.name === "custom" ? (pick.wiki ? pick.wiki.name : qsTr("Your own")) : (pick.shown.name || "")
+                        text: pick.shown.name === "custom" ? (pick.showsWiki ? pick.wiki.name : qsTr("Your own")) : (pick.facts.name || "")
                         textFormat: Text.PlainText
                         font.pixelSize: 18
                         font.bold: true
@@ -380,7 +425,14 @@ Item {
                         color: win.subtle
                         textFormat: Text.PlainText
                         text: {
-                            const s = pick.shown.name === "custom" && pick.wiki ? pick.wiki : pick.shown
+                            const s = pick.facts
+                            if (s.catalog) {
+                                const chosen = pick.isChosen(s)
+                                if (chosen && pick.lookupState === "searching") return qsTr("Reading it…")
+                                if (chosen && pick.lookupState === "offline") return qsTr("%1 couldn't be reached. Try again later, or make it your own.").arg(win.sourceName(s.entry))
+                                if (chosen && pick.lookupState === "missing") return qsTr("Its page couldn't be read. Pick another, or make it your own with its name.")
+                                return qsTr("From %1. Enter reads what it brings.").arg(win.sourceName(s.entry))
+                            }
                             if (s.name === "custom" && pick.lookupState === "missing")
                                 return qsTr("Not on the D&D 5e Wiki by that name. It can still be your own: once the character is made, B adds its traits, proficiencies and bonuses.")
                             if (s.name === "custom" && pick.lookupState === "offline")
@@ -411,7 +463,7 @@ Item {
                         }
                     }
                     Label {
-                        readonly property var traits: (pick.shown.name === "custom" && pick.wiki ? pick.wiki : pick.shown).traits || []
+                        readonly property var traits: pick.facts.traits || []
                         Layout.fillWidth: true
                         visible: pick.isSpecies && traits.length > 0
                         wrapMode: Text.Wrap
@@ -420,12 +472,14 @@ Item {
                     }
                     Label {
                         Layout.fillWidth: true
-                        visible: pick.shown.name === "custom" && pick.wiki !== null
-                        text: "<a href=\"wiki\">" + qsTr("Read it on the D&D 5e Wiki") + "</a>"
+                        readonly property string url: pick.showsWiki ? String(pick.wiki.url || "") : ""
+                        readonly property bool fandom: url.startsWith("https://dnd-5e.fandom.com/")
+                        visible: fandom || url.startsWith("https://dnd2024.wikidot.com/")
+                        text: "<a href=\"wiki\">" + (fandom ? qsTr("Read it on the D&D 5e Wiki") : qsTr("Read it on dnd2024.wikidot.com")) + "</a>"
                         textFormat: Text.StyledText
                         linkColor: theme.accent
                         font.pixelSize: 12
-                        onLinkActivated: if (pick.wiki && String(pick.wiki.url).startsWith("https://dnd-5e.fandom.com/")) Qt.openUrlExternally(pick.wiki.url)
+                        onLinkActivated: if (visible) Qt.openUrlExternally(url)
                     }
                     Item { Layout.fillHeight: true }
                 }

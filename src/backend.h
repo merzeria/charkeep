@@ -67,7 +67,9 @@ class Backend : public QObject {
     // components, duration, text, url}, or {missing: true}.
     Q_PROPERTY(QVariantMap spellTexts READ spellTexts NOTIFY spellTextsChanged)
     // The D&D 5e Wiki's magic items, once asked for.
-    Q_PROPERTY(QVariantList wikiItems READ wikiItems NOTIFY wikiItemsChanged)
+    // Species, backgrounds and magic items from the wikis and Open5e, by
+    // kind and rules ("items-2024"), fetched when first searched.
+    Q_PROPERTY(QVariantMap catalogs READ catalogs NOTIFY catalogsChanged)
 
 public:
     // Tests pass a temp store and a fake helper; the app uses the plugin's
@@ -104,7 +106,7 @@ public:
     QVariantList feats() const { return m_feats; }
     QVariantList spells() const { return m_spells; }
     QStringList loading() const { return m_loading; }
-    QVariantList wikiItems() const { return m_wikiItems; }
+    QVariantMap catalogs() const { return m_catalogs; }
     // Why the last quiet job failed, for its caller to say.
     QString quietError() const { return m_quietError; }
     QVariantMap result() const { return m_result; }
@@ -151,8 +153,8 @@ public:
     Q_INVOKABLE void setCoin(const QString &coin, int value);
     Q_INVOKABLE void changeAcBonus(int amount);
     // Bonuses, feats, proficiencies and traits added by hand.
-    Q_INVOKABLE void loadWikiItems();
-    Q_INVOKABLE void addWikiItem(const QString &name);
+    Q_INVOKABLE void loadCatalog(const QString &kind, const QString &rules);
+    Q_INVOKABLE void addCatalogItem(const QVariantMap &entry);
     Q_INVOKABLE void changeBonus(const QString &key, int amount);
     Q_INVOKABLE void addExtra(const QVariantMap &entry);
     Q_INVOKABLE void removeExtra(const QString &kind, int index);
@@ -268,7 +270,7 @@ signals:
     void wizardChanged();
     void listsChanged();
     void loadingChanged();
-    void wikiItemsChanged();
+    void catalogsChanged();
     void resultChanged();
     void errorChanged();
     void noticeChanged();
@@ -350,7 +352,7 @@ private:
     QVariantList m_spells;
     QString m_spellsFor;
     QStringList m_loading;
-    QVariantList m_wikiItems;
+    QVariantMap m_catalogs;
     QString m_quietError;
     QVariantMap m_result;
     QString m_error;

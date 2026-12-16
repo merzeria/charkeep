@@ -59,6 +59,7 @@ void Builder::lookup(const QString &kind) {
     if (name.isEmpty() || m_lookups.value(kind) == "searching")
         return;
     m_draft.remove(kind + "Wiki");
+    m_draft.remove(kind + "Ref");
     m_lookups[kind] = "searching";
     emit changed();
     m_backend->runHelper("builder-" + kind, {kind, name}, [this, kind, name](const QJsonObject &reply) {
@@ -66,6 +67,37 @@ void Builder::lookup(const QString &kind) {
         if (!m_active || m_draft.value(kind + "Name").toString().simplified() != name)
             return;
         m_draft[kind + "Wiki"] = reply.value(kind).toObject();
+        m_lookups[kind] = "found";
+        m_draft["bonuses"] = QJsonObject();
+        m_draft["skills"] = QJsonArray();
+        emit changed();
+    }, true);
+}
+
+void Builder::pickEntry(const QString &kind, const QVariantMap &entry) {
+    static const QStringList sources{"fandom", "wikidot", "open5e"};
+    const QString name = cleanText(entry.value("name").toString());
+    const QString from = entry.value("from").toString();
+    const QString ref = entry.value("ref").toString().left(100);
+    if (!m_active || (kind != "species" && kind != "background") || name.isEmpty() || ref.isEmpty()
+        || !sources.contains(from))
+        return;
+    const QString key = from + ":" + ref;
+    m_draft[kind] = kCustom;
+    m_draft[kind + "Name"] = name;
+    m_draft[kind + "Ref"] = key;
+    m_draft.remove(kind + "Wiki");
+    m_draft["bonuses"] = QJsonObject();
+    m_draft["skills"] = QJsonArray();
+    m_lookups[kind] = "searching";
+    emit changed();
+    m_backend->runHelper("builder-" + kind,
+                         {"entry", ref, "--rules", m_draft.value("rules").toString(), "--from", from, "--kind", kind},
+                         [this, kind, key](const QJsonObject &reply) {
+        // Another may have been picked while this was read.
+        if (!m_active || m_draft.value(kind + "Ref").toString() != key)
+            return;
+        m_draft[kind + "Wiki"] = reply.value("entry").toObject();
         m_lookups[kind] = "found";
         m_draft["bonuses"] = QJsonObject();
         m_draft["skills"] = QJsonArray();
@@ -204,6 +236,7 @@ void Builder::set(const QString &key, const QVariant &value) {
         m_draft[key] = value.toString().replace(control, " ").left(key == "alignment" ? 30 : 60);
         if (key == "speciesName" || key == "backgroundName") {
             const QString kind = key == "speciesName" ? "species" : "background";
+            m_draft.remove(kind + "Ref");
             if (m_draft.contains(kind + "Wiki") || !m_lookups.value(kind).toString().isEmpty()) {
                 m_draft.remove(kind + "Wiki");
                 m_lookups.remove(kind);
@@ -245,6 +278,7 @@ void Builder::set(const QString &key, const QVariant &value) {
         if (!known)
             return;
         m_draft[key] = name;
+        m_draft.remove(key + "Ref");
         m_draft["bonuses"] = QJsonObject();
         m_draft["skills"] = QJsonArray();
     } else if (key == "method") {
@@ -351,11 +385,11 @@ QVariantMap Builder::bonusRule() const {
     QVariantList patterns;
     const QVariantList twoOne{QVariantList{2, 1}, QVariantList{1, 1, 1}};
     if (rules == "2024") {
-        // The 2024 rules put the increases on the background.
-        if (m_draft.value("background").toString() == kCustom)
+        // The 2024 rules put the increases on the background: its three, or
+        // any for one of the player's own.
+        allowed = strings(backgroundData().value("abilities").toArray());
+        if (allowed.size() != 3 && m_draft.value("background").toString() == kCustom)
             allowed = kAbilities;
-        else
-            allowed = strings(backgroundData().value("abilities").toArray());
         if (!m_draft.value("background").toString().isEmpty())
             patterns = twoOne;
     } else if (m_draft.value("species").toString() == kCustom && !speciesData().contains("bonus")) {
@@ -654,9 +688,13 @@ QJsonObject Builder::character() const {
             build["hpPerLevel"] = sp.value("hpPerLevel").toInt();
     }
     QJsonObject sources;
-    if (sp.value("url").toString().startsWith("https://dnd-5e.fandom.com/"))
+    // Where a species or background from a wiki was read, to go back to.
+    const auto linkable = [](const QString &url) {
+        return url.size() < 300 && (url.startsWith("https://dnd-5e.fandom.com/") || url.startsWith("https://dnd2024.wikidot.com/"));
+    };
+    if (linkable(sp.value("url").toString()))
         sources["species"] = sp.value("url");
-    if (bg.value("url").toString().startsWith("https://dnd-5e.fandom.com/"))
+    if (linkable(bg.value("url").toString()))
         sources["background"] = bg.value("url");
     if (!sources.isEmpty())
         build["sources"] = sources;

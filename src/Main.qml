@@ -58,6 +58,11 @@ ApplicationWindow {
                   species: qsTr("Species"), background: qsTr("Background"), abilities: qsTr("Abilities"),
                   bonuses: qsTr("Increases"), skills: qsTr("Skills"), style: qsTr("Fighting style"), equipment: qsTr("Equipment") })[step] || step
     }
+    // Where a catalog entry is from: its book or setting, and the site.
+    function sourceName(e) {
+        const site = ({ fandom: qsTr("D&D 5e Wiki"), wikidot: "dnd2024.wikidot.com", open5e: "Open5e" })[e.from] || ""
+        return e.group && e.group !== "D&D 5e Wiki" ? qsTr("%1, %2").arg(e.group).arg(site) : site
+    }
     function skillName(key) {
         return ({ acrobatics: qsTr("Acrobatics"), animalHandling: qsTr("Animal Handling"), arcana: qsTr("Arcana"),
                   athletics: qsTr("Athletics"), deception: qsTr("Deception"), history: qsTr("History"),

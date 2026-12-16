@@ -183,6 +183,16 @@ QString fakeHelper(const QString &directory) {
                   "  species) if [ \"$2\" = Nothing ]; then echo '{\"ok\": false, \"error\": \"no-such-page\"}'; else echo '{\"ok\": true, \"species\": {\"name\": \"Giff\", \"traits\": [\"Astral Spark\", \"Firearms Mastery\", \"Hippo Build\"], \"skills\": [], \"weapons\": [\"firearms\"], \"armor\": [], \"flexible\": true, \"size\": \"Medium\", \"speed\": 30, \"speeds\": [\"swimming 30\"], \"carryLarger\": true, \"url\": \"https://dnd-5e.fandom.com/wiki/Giff_(Race)\"}}'; fi ;;\n"
                   "  background) echo '{\"ok\": true, \"background\": {\"name\": \"Haunted One\", \"skills\": [], \"tool\": \"\", \"languages\": \"Two exotic\", \"kit\": [\"Trinket\", \"Common clothes\"], \"kitGold\": 1, \"url\": \"https://dnd-5e.fandom.com/wiki/Haunted_One\"}}' ;;\n"
                   "  items) echo '{\"ok\": true, \"items\": [{\"name\": \"Cloak of Displacement\", \"attunement\": true}, {\"name\": \"Cloak of Protection\", \"attunement\": true}]}' ;;\n"
+                  "  catalog) case \"$2\" in\n"
+                  "    items) echo '{\"ok\": true, \"entries\": [{\"name\": \"Cloak of Displacement\", \"from\": \"fandom\", \"ref\": \"Cloak of Displacement\", \"group\": \"D&D 5e Wiki\", \"attunement\": true}, {\"name\": \"Cloak of Protection\", \"from\": \"open5e\", \"ref\": \"srd_cloak-of-protection\", \"group\": \"5e 2014 Rules\"}, {\"name\": \"Bracers of the Table\", \"from\": \"wikidot\", \"ref\": \"bracers-of-the-table\", \"group\": \"Rare\", \"rarity\": \"Rare\", \"attunement\": true}, {\"name\": \"Bad\", \"from\": \"elsewhere\", \"ref\": \"x\"}]}' ;;\n"
+                  "    species) echo '{\"ok\": true, \"entries\": [{\"name\": \"Giff\", \"from\": \"fandom\", \"ref\": \"Giff (Race)\", \"group\": \"D&D 5e Wiki\"}, {\"name\": \"Mushroomfolk\", \"from\": \"open5e\", \"ref\": \"toh_mushroomfolk\", \"group\": \"Tome of Heroes\"}]}' ;;\n"
+                  "    *) echo '{\"ok\": true, \"entries\": [{\"name\": \"Farmer\", \"from\": \"wikidot\", \"ref\": \"farmer\", \"group\": \"Common\"}]}' ;;\n"
+                  "  esac ;;\n"
+                  "  entry) case \"$8\" in\n"
+                  "    items) echo '{\"ok\": true, \"entry\": {\"name\": \"Bracers of the Table\", \"attunement\": true, \"effect\": {\"ac\": 9, \"score\": {\"str\": 19}}, \"url\": \"https://dnd2024.wikidot.com/magic-item:bracers-of-the-table\", \"rarity\": \"Rare\"}}' ;;\n"
+                  "    background) echo '{\"ok\": true, \"entry\": {\"name\": \"Farmer\", \"skills\": [\"animalHandling\", \"nature\"], \"tool\": \"Carpenters Tools\", \"kit\": [\"Sickle\"], \"kitGold\": 30, \"abilities\": [\"str\", \"con\", \"wis\"], \"feat\": \"Tough\", \"url\": \"https://dnd2024.wikidot.com/background:farmer\"}}' ;;\n"
+                  "    *) echo '{\"ok\": true, \"entry\": {\"name\": \"Mushroomfolk\", \"traits\": [\"Clan Athlete\"], \"skills\": [\"athletics\"], \"weapons\": [], \"armor\": [], \"bonus\": {\"wis\": 2}, \"size\": \"Small\", \"speed\": 25, \"url\": \"https://open5e.com/\"}}' ;;\n"
+                  "  esac ;;\n"
                   "  item) echo '{\"ok\": true, \"item\": {\"name\": \"Bracers of the Table\", \"attunement\": true, \"effect\": {\"ac\": 9, \"score\": {\"str\": 19}}, \"url\": \"https://dnd-5e.fandom.com/wiki/Bracers_of_the_Table\", \"rarity\": \"Rare\"}}' ;;\n"
                   "  read) echo '{\"ok\": true, \"name\": \"Wren Ashby\", \"className\": \"Wizard\", \"xp\": 900, \"level\": 3, \"milestone\": false, \"rules\": \"2014\"}' ;;\n"
                   "  write) echo '{\"ok\": true}' ;;\n"
@@ -1644,28 +1654,70 @@ private slots:
         QVERIFY(trinket);
         QTRY_VERIFY(backend.loading().isEmpty());
     }
-    void magicItemsComeFromTheWiki() {
+    void magicItemsComeFromTheCatalogs() {
         Table table;
         Backend backend(table.store(), table.helper());
         backend.selectId("tove");
-        backend.loadWikiItems();
-        // The cloak the rules already know isn't listed twice.
-        QTRY_COMPARE(backend.wikiItems().size(), 1);
-        QCOMPARE(backend.wikiItems()[0].toMap().value("name").toString(), QString("Cloak of Displacement"));
+        backend.loadCatalog("items", "2014");
+        // The cloak the rules already know isn't listed twice, nor an entry
+        // from a source that isn't one.
+        QTRY_COMPARE(backend.catalogs().value("items-2014").toList().size(), 2);
+        const QVariantList items = backend.catalogs().value("items-2014").toList();
+        QCOMPARE(items[0].toMap().value("name").toString(), QString("Cloak of Displacement"));
+        QCOMPARE(items[1].toMap().value("rarity").toString(), QString("Rare"));
 
         const int before = backend.derived().value("ac").toInt();
-        backend.addWikiItem("Bracers of the Table");
+        backend.addCatalogItem(items[1].toMap());
+        QTRY_VERIFY(table.calls().contains("entry bracers-of-the-table --rules 2014 --from wikidot --kind items"));
         QTRY_COMPARE(table.character("tove").value("equipment").toObject().value("magic").toArray().size(), 1);
         const QJsonObject item = table.character("tove").value("equipment").toObject().value("magic").toArray()[0].toObject();
         QVERIFY(item.value("attunement").toBool());
         QCOMPARE(item.value("effect").toObject().value("ac").toInt(), 3);  // nine is not a sane bonus
-        QCOMPARE(item.value("url").toString(), QString("https://dnd-5e.fandom.com/wiki/Bracers_of_the_Table"));
+        QCOMPARE(item.value("url").toString(), QString("https://dnd2024.wikidot.com/magic-item:bracers-of-the-table"));
         QCOMPARE(backend.derived().value("ac").toInt(), before);  // not until attuned
         backend.changeEquipment("magic", 0, "attune");
         QCOMPARE(backend.derived().value("ac").toInt(), before + 3);
         QCOMPARE(backend.derived().value("abilities").toMap().value("str").toMap().value("score").toInt(), 19);
         QTRY_VERIFY(backend.loading().isEmpty());
     }
+    void builderPicksFromTheCatalogs() {
+        Table table;
+        Backend backend(table.store(), table.helper());
+        Builder builder(&backend);
+        builder.start();
+        builder.set("name", "Ysolde Marr");
+        builder.set("className", "Fighter");
+        backend.loadCatalog("species", "2024");
+        QTRY_COMPARE(backend.catalogs().value("species-2024").toList().size(), 2);
+        // A species from Open5e: what it brings arrives once it's read.
+        const QVariantMap mushroom = backend.catalogs().value("species-2024").toList().at(1).toMap();
+        builder.pickEntry("species", mushroom);
+        QCOMPARE(builder.draft().value("species").toString(), QString("custom"));
+        QCOMPARE(builder.draft().value("speciesName").toString(), QString("Mushroomfolk"));
+        QTRY_COMPARE(builder.lookups().value("species").toString(), QString("found"));
+        QVERIFY(table.calls().contains("entry toh_mushroomfolk --rules 2024 --from open5e --kind species"));
+        QCOMPARE(builder.draft().value("speciesWiki").toMap().value("speed").toInt(), 25);
+        // A 2024 background from the wiki: its own three abilities.
+        backend.loadCatalog("background", "2024");
+        QTRY_COMPARE(backend.catalogs().value("background-2024").toList().size(), 1);
+        builder.pickEntry("background", backend.catalogs().value("background-2024").toList().at(0).toMap());
+        QTRY_COMPARE(builder.lookups().value("background").toString(), QString("found"));
+        QCOMPARE(builder.bonusRule().value("allowed").toStringList(), (QStringList{"str", "con", "wis"}));
+        // A source that isn't one is refused.
+        builder.pickEntry("species", QVariantMap{{"name", "X"}, {"from", "elsewhere"}, {"ref", "x"}});
+        QCOMPARE(builder.draft().value("speciesName").toString(), QString("Mushroomfolk"));
+        // Choosing one of the rules' own forgets the picked one.
+        builder.set("species", "Human");
+        QVERIFY(!builder.draft().contains("speciesRef"));
+        builder.set("species", "custom");
+        const QJsonObject made = builder.character();
+        QCOMPARE(made.value("build").toObject().value("background").toString(), QString("Farmer"));
+        QCOMPARE(made.value("build").toObject().value("feats").toArray(), QJsonArray{"Tough"});
+        QCOMPARE(made.value("build").toObject().value("sources").toObject().value("background").toString(),
+                 QString("https://dnd2024.wikidot.com/background:farmer"));
+        QTRY_VERIFY(backend.loading().isEmpty());
+    }
+
     void builderMakesACharacterWithAKit() {
         Table table;
         Backend backend(table.store(), table.helper());

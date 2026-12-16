@@ -724,10 +724,18 @@ def parse_species(page):
     plain = wiki_text(text)
     species = {"name": re.sub(r"\s*\((Race|Species)\)\s*$", "", page["title"]), "traits": [], "skills": [],
                "weapons": [], "armor": [], "url": fandom_url(page["title"])}
-    skip = {"ability score increase", "ability score increases", "creature type", "size", "speed", "languages",
-            "age", "alignment", "subrace", "subraces", "life span"}
+    return species_facts(species, terms, plain)
+
+
+SPECIES_SKIP = {"ability score increase", "ability score increases", "creature type", "size", "speed", "languages",
+                "age", "alignment", "subrace", "subraces", "life span"}
+
+
+def species_facts(species, terms, plain):
+    """What a species' named traits (name, text) and its text as a whole say:
+    its increases, size, speeds, training and skills."""
     for name, body in terms:
-        if name.lower() not in skip and name not in species["traits"]:
+        if name.lower() not in SPECIES_SKIP and name not in species["traits"]:
             species["traits"].append(clean(name, 60))
         if name.lower().startswith("ability score increase"):
             fixed = {}
@@ -741,8 +749,8 @@ def parse_species(page):
         if name.lower() == "size":
             sizes = re.findall(r"\b(Tiny|Small|Medium|Large)\b", body)
             species["size"] = "Medium" if "Medium" in sizes else sizes[0] if sizes else "Medium"
-    m = re.search(r"walking speed is (\d{2,3}) feet", plain, re.I)
-    species["speed"] = int(m.group(1)) if m else 30
+    m = re.search(r"walking speed is (\d{2,3}) feet|^Speed[.:]?\s*(\d{2,3}) feet", plain, re.I | re.M)
+    species["speed"] = int(m.group(1) or m.group(2)) if m else 30
     other = re.findall(r"(swimming|climbing|flying|burrowing) speed (?:equal to your walking speed|of (\d{2,3}) feet)", plain, re.I)
     species["speeds"] = ["%s %s" % (kind.lower(), feet or species["speed"]) for kind, feet in other][:4]
     if re.search(r"proficiency with (all )?firearms", plain, re.I):
@@ -760,7 +768,8 @@ def parse_species(page):
             species["skills"].append(key)
     if re.search(r"one size larger when determining your carrying capacity", plain, re.I):
         species["carryLarger"] = True
-    if re.search(r"hit point maximum increases by 1, and it increases by 1 every time you gain a level", plain, re.I):
+    if re.search(r"hit point maximum increases by 1, and it increases by 1 (?:again )?(?:every time|whenever) you gain a level",
+                 plain, re.I):
         species["hpPerLevel"] = 1
     species["traits"] = species["traits"][:20]
     return species
@@ -769,6 +778,12 @@ def parse_species(page):
 def parse_background(page):
     """Skills, tools, languages and belongings of a background."""
     plain = wiki_text(first_version(page["text"]))
+    return background_facts(re.sub(r"\s*\(Background\)\s*$", "", page["title"]), plain, fandom_url(page["title"]))
+
+
+def background_facts(name, plain, url):
+    """A background from its \"Label: value\" lines: skills, tools, languages
+    and belongings, and in the 2024 rules its three abilities and feat."""
 
     def line(label):
         m = re.search(r"^\*?\s*%s\s*:?\s*(.+)$" % label, plain, re.I | re.M)
@@ -779,17 +794,28 @@ def parse_background(page):
     equipment = line("Equipment")
     if not skills and not equipment:
         return None
-    gold = re.findall(r"(\d{1,3}) gp", equipment)
+    # The 2024 choice of belongings or gold: the belongings, with their coins.
+    m = re.search(r"\(A\)\s*(.*?)(?:;\s*or\s*)?\(B\)", equipment, re.I)
+    if m:
+        equipment = m.group(1).rstrip(" ;,")
+    gold = re.findall(r"(\d{1,3}) gp", equipment, re.I)
     items = []
     for piece in re.split(r",\s*(?:and\s+)?|\s+and\s+", re.sub(r"\(.*?\)", "", equipment)):
         piece = re.sub(r"^(a|an|one|some)\s+((?:set|bottle|pouch|vial|pair) of\s+)?", "", clean(piece, 80), flags=re.I).rstrip(".")
-        if not piece or re.search(r"\bgp\b|containing", piece, re.I) or re.search(r"\bof$", piece) or len(piece) < 3:
+        if not piece or re.search(r"\bgp\b|containing|^choose\b", piece, re.I) or re.search(r"\bof$", piece) or len(piece) < 3:
             continue
         piece = shorten(piece, 60)
         items.append(piece[:1].upper() + piece[1:])
-    return {"name": re.sub(r"\s*\(Background\)\s*$", "", page["title"]), "skills": skills[:4],
-            "tool": shorten(line("Tool Proficienc(?:y|ies)"), 120), "languages": shorten(line("Languages?"), 120),
-            "kit": items[:15], "kitGold": int(gold[-1]) if gold else 0, "url": fandom_url(page["title"])}
+    found = {"name": clean(name, 60), "skills": skills[:4],
+             "tool": shorten(line("Tool Proficienc(?:y|ies)"), 120), "languages": shorten(line("Languages?"), 120),
+             "kit": items[:15], "kitGold": int(gold[-1]) if gold else 0, "url": url}
+    abilities = [ABILITY_KEYS[a.lower()] for a in re.findall(r"\b(%s)\b" % "|".join(ABILITY_KEYS), line("Ability Scores"), re.I)]
+    if len(abilities) == 3:
+        found["abilities"] = abilities
+    feat = shorten(re.sub(r"\s*\(see chapter \d+\)", "", line("Feat")), 60)
+    if feat:
+        found["feat"] = feat
+    return found
 
 
 def shorten(text, limit):
@@ -797,14 +823,15 @@ def shorten(text, limit):
     return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0].rstrip(",;") + "…"
 
 
-def wiki_lookup(kind, name):
+def wiki_lookup(kind, name, exact=False):
     """A species or background by name: '<name> (Race)' and the like first,
-    then the name alone. Returns (data, error)."""
-    name = clean(name, 60)
+    then the name alone; with exact, only the page of that title. Returns
+    (data, error)."""
+    name = clean(name, 100 if exact else 60)
     if not name:
         return None, "no-such-page"
-    titles = {"species": ["%s (Race)" % name, "%s (Species)" % name, name],
-              "background": ["%s (Background)" % name, name]}[kind]
+    titles = [name] if exact else {"species": ["%s (Race)" % name, "%s (Species)" % name, name],
+                                   "background": ["%s (Background)" % name, name]}[kind]
     parse = parse_species if kind == "species" else parse_background
     error = "no-such-page"
     for title in titles:
@@ -941,6 +968,247 @@ def fandom_item(name):
     url = fandom_api(action="parse", prop="wikitext|categories", redirects="1", page=clean(name, 100))
     data, error = cached(cache_name("fandom-item", url), url, parse_magic_item)
     return (data, "") if data else (None, error or "no-such-page")
+
+
+# ---------------------------------------------------------------- catalogs
+#
+# Every species, background and magic item the sources list, to search
+# rather than know by name: the D&D 5e Wiki on Fandom (the 2014 books),
+# dnd2024.wikidot.com (the 2024 books, by setting or rarity) and Open5e
+# (api.open5e.com: the SRDs and openly licensed books, as JSON). A list keeps
+# names only; picking an entry reads it from where it was listed.
+
+OPEN5E = "https://api.open5e.com/v2/"
+OPEN5E_KINDS = {"species": "species", "background": "backgrounds", "items": "magicitems"}
+WIKIDOT_2024 = "https://dnd2024.wikidot.com/"
+WIKIDOT_KINDS = {"species": "species", "background": "background", "items": "magic-item"}
+FANDOM_CATEGORIES = {"species": "Races", "background": "Backgrounds"}
+REF = {"fandom": re.compile(r"^[^\x00-\x1f<>\[\]{}|#]{1,100}$"),
+       "wikidot": re.compile(r"^[a-z0-9-]{1,80}$"),
+       "open5e": re.compile(r"^[a-z0-9_-]{1,100}$")}
+
+
+def open5e_list(kind, rules):
+    """Open5e's entries for the rules, a thousand a request."""
+    def produce():
+        found, page = [], 1
+        while page <= 6:
+            url = OPEN5E + "%s/?%s" % (OPEN5E_KINDS[kind], urllib.parse.urlencode(
+                {"limit": 1000, "page": page, "document__gamesystem__key": "5e-" + rules,
+                 "fields": "key,name,document,rarity,requires_attunement,category,is_subspecies,subspecies_of"}))
+            data = json.loads(fetch_page(url))
+            for r in data.get("results") or []:
+                if not isinstance(r, dict) or not REF["open5e"].match(str(r.get("key", ""))):
+                    continue
+                doc = r.get("document") if isinstance(r.get("document"), dict) else {}
+                entry = {"name": clean(r.get("name"), 80), "from": "open5e", "ref": r["key"],
+                         "group": clean(doc.get("display_name") or doc.get("name"), 60)}
+                if kind == "items":
+                    rarity = r.get("rarity") if isinstance(r.get("rarity"), dict) else {}
+                    category = r.get("category") if isinstance(r.get("category"), dict) else {}
+                    entry["rarity"] = clean(rarity.get("name"), 20)
+                    entry["type"] = clean(category.get("name"), 40)
+                    entry["attunement"] = r.get("requires_attunement") is True
+                if entry["name"]:
+                    found.append(entry)
+            if not data.get("next"):
+                break
+            page += 1
+        return found or None
+    return cached("open5e-%s-%s.json" % (kind, rules), "", None, produce)
+
+
+def parse_wikidot_index(text, kind):
+    """A dnd2024.wikidot.com index page's entries, each with the tab it sits
+    under: a setting for species and backgrounds, a rarity for items."""
+    prefix = WIKIDOT_KINDS[kind]
+    tabs = [clean(html.unescape(t), 40) for t in re.findall(r'<li[^>]*><a href="javascript:;"><em>([^<]{1,40})</em>', text)]
+    blocks = re.split(r'<div id="wiki-tab-0-(\d+)"', text)
+    found, seen = [], set()
+    for i in range(1, len(blocks) - 1, 2):
+        group = tabs[int(blocks[i])] if int(blocks[i]) < len(tabs) else ""
+        for slug, name in re.findall(r'<a href="/%s:([a-z0-9-]{1,80})"[^>]*>([^<]{1,80})</a>' % re.escape(prefix), blocks[i + 1]):
+            # Pages about the items rather than items: how they're made,
+            # sorted by source or type.
+            if slug in seen or slug in ("all", "sources", "type", "crafting", "consumable", "rarity"):
+                continue
+            seen.add(slug)
+            entry = {"name": clean(html.unescape(name), 80), "from": "wikidot", "ref": slug, "group": group}
+            if kind == "items" and group in RARITIES:
+                entry["rarity"] = group
+            found.append(entry)
+    return found or None
+
+
+def wiki_list(kind, rules):
+    """The wiki's entries for the rules: wikidot's index for 2024, Fandom's
+    category for the 2014 books (and, for items, for both)."""
+    if rules == "2024":
+        url = WIKIDOT_2024 + "%s:all" % WIKIDOT_KINDS[kind]
+        found, error = cached("wikidot-%s-index.json" % kind, url, lambda text: parse_wikidot_index(text, kind))
+        if kind != "items":
+            return found, error
+        more, _ = fandom_list("items")
+        return (found or []) + (more or []), error if not found else ""
+    return fandom_list(kind)
+
+
+def fandom_list(kind):
+    if kind == "items":
+        items, error = fandom_items()
+        return [{"name": i["name"], "from": "fandom", "ref": i["name"], "group": "D&D 5e Wiki",
+                 "attunement": i.get("attunement", False)} for i in items or []], error
+
+    def produce():
+        titles = category_titles(FANDOM_CATEGORIES[kind], 1500)
+        strip = r"\s*\((Race|Species|Background)\)\s*$"
+        return [{"name": clean(re.sub(strip, "", t), 80), "from": "fandom", "ref": t, "group": "D&D 5e Wiki"}
+                for t in titles if t] or None
+    return cached("fandom-%s-list.json" % kind, "", None, produce)
+
+
+def catalog(kind, rules):
+    """Every entry the sources have for the rules, each name once a source.
+    Returns (entries, error): an error only when no source answered."""
+    found, errors = [], []
+    for source in (wiki_list, open5e_list):
+        entries, error = source(kind, rules)
+        found += entries or []
+        if error and not entries:
+            errors.append(error)
+    found.sort(key=lambda e: (e["name"].lower(), e["from"]))
+    return found[:6000], ("" if found else (errors[0] if errors else "wiki-unavailable"))
+
+
+def wikidot_content(text):
+    """The page's own content: from its first paragraph to its tags."""
+    m = re.search(r'<div id="page-content">(.*?)(?:<div class="page-tags">|$)', text, re.S)
+    body = m.group(1) if m else ""
+    return re.sub(r"<script.*?</script>", "", body, flags=re.S)
+
+
+def html_plain(body):
+    text = re.sub(r"<(?:/p|br\s*/?|/li|/h\d|/tr)>", "\n", body)
+    text = html.unescape(re.sub(r"<[^>]+>", "", text))
+    return "\n".join(clean(line, 2000) for line in text.splitlines() if line.strip())
+
+
+def wikidot_source(plain):
+    m = re.search(r"^Source:\s*(.+)$", plain, re.M)
+    return clean(m.group(1), 60) if m else ""
+
+
+def parse_wikidot_species(text, slug):
+    body = wikidot_content(text)
+    plain = html_plain(body)
+    if not re.search(r"^Speed:", plain, re.M):
+        return None
+    # A trait opens its paragraph with its name in bold. Once a paragraph
+    # without a name ends a line in a colon ("Here are the transformation
+    # options:"), bold names that follow are options within a trait, not
+    # traits of their own. (A trait's own list of options is in that trait's
+    # paragraph, or a list under it.)
+    terms, options = [], False
+    for paragraph in re.findall(r"<p>(.*?)</p>", body, re.S):
+        m = re.match(r"\s*<strong>([^<]{1,60}?)\.?</strong>", paragraph)
+        if m and not options and not m.group(1).endswith(":"):
+            terms.append((clean(html.unescape(m.group(1)), 60), ""))
+        if not m and any(line.rstrip().endswith(":") for line in html_plain(paragraph).splitlines()):
+            options = True
+    species = {"name": title_of(text) or slug.replace("-", " ").title(), "traits": [], "skills": [], "weapons": [],
+               "armor": [], "url": WIKIDOT_2024 + "species:" + slug, "source": wikidot_source(plain)}
+    species = species_facts(species, terms, plain)
+    m = re.search(r"^Size:\s*(.*)$", plain, re.M)
+    sizes = re.findall(r"\b(Tiny|Small|Medium|Large)\b", m.group(1) if m else "")
+    species["size"] = "Medium" if "Medium" in sizes or not sizes else sizes[0]
+    species["flexible"] = True   # the 2024 rules put the increases on the background
+    return species
+
+
+def parse_wikidot_background(text, slug):
+    plain = html_plain(wikidot_content(text))
+    found = background_facts(title_of(text) or slug.replace("-", " ").title(), plain, WIKIDOT_2024 + "background:" + slug)
+    if found:
+        found["source"] = wikidot_source(plain)
+    return found
+
+
+def parse_wikidot_item(text, slug):
+    body = wikidot_content(text)
+    plain = html_plain(body)
+    m = re.search(r"<p>\s*<em>([^<]{3,160})</em>\s*</p>", body)
+    kind = clean(html.unescape(m.group(1)), 120) if m else ""
+    if not kind:
+        return None
+    rarity = next((r for r in reversed(RARITIES) if r.lower() in kind.lower()), "")
+    return {"name": title_of(text) or slug.replace("-", " ").title(), "type": kind, "rarity": rarity,
+            "attunement": "attunement" in kind.lower(), "effect": magic_effect(plain),
+            "url": WIKIDOT_2024 + "magic-item:" + slug, "source": wikidot_source(plain)}
+
+
+def title_of(text):
+    m = re.search(r'<div class="page-title page-header"><span>([^<]{1,80})</span>', text)
+    return clean(html.unescape(m.group(1)), 80) if m else ""
+
+
+def open5e_entry(kind, key):
+    url = OPEN5E + "%s/%s/" % (OPEN5E_KINDS[kind], key)
+    return cached(cache_name("open5e-" + kind, url), url, lambda text: parse_open5e(kind, json.loads(text)))
+
+
+def parse_open5e(kind, data):
+    if not isinstance(data, dict) or not clean(data.get("name"), 80):
+        return None
+    name = clean(data.get("name"), 80)
+    doc = data.get("document") if isinstance(data.get("document"), dict) else {}
+    source = clean(doc.get("display_name") or doc.get("name"), 60)
+    url = "https://open5e.com/"
+    if kind == "species":
+        traits = [t for t in data.get("traits") or [] if isinstance(t, dict)][:30]
+        terms = [(clean(t.get("name"), 60), clean(t.get("desc"), 2000)) for t in traits if clean(t.get("name"), 60)]
+        plain = "\n".join("%s. %s" % (n, b) for n, b in terms)
+        for n, b in terms:
+            if n.lower() == "speed" and re.match(r"\d{2,3}", b):
+                plain = "Speed: %s\n" % b + plain
+        species = {"name": name, "traits": [], "skills": [], "weapons": [], "armor": [], "url": url, "source": source}
+        species = species_facts(species, terms, plain)
+        if (doc.get("gamesystem") or {}).get("key") == "5e-2024":
+            species["flexible"] = True
+        return species
+    if kind == "background":
+        benefits = [b for b in data.get("benefits") or [] if isinstance(b, dict)][:20]
+        plain = "\n".join("%s: %s" % (clean(b.get("name"), 60), clean(re.sub(r"[*_]", "", str(b.get("desc") or "")), 600))
+                          for b in benefits)
+        found = background_facts(name, plain, url)
+        if found:
+            found["source"] = source
+        return found
+    rarity = data.get("rarity") if isinstance(data.get("rarity"), dict) else {}
+    category = data.get("category") if isinstance(data.get("category"), dict) else {}
+    kind_text = clean(category.get("name"), 40)
+    if data.get("requires_attunement") is True:
+        kind_text += " (requires attunement)"
+    return {"name": name, "type": kind_text, "rarity": clean(rarity.get("name"), 20),
+            "attunement": data.get("requires_attunement") is True,
+            "effect": magic_effect(clean(data.get("desc"), 4000)), "url": url, "source": source}
+
+
+def entry(kind, source, ref):
+    """One species, background or magic item, read from where it was listed.
+    Returns (data, error)."""
+    if source not in REF or not REF[source].match(ref or ""):
+        return None, "no-such-page"
+    if source == "fandom":
+        found, error = fandom_item(ref) if kind == "items" else wiki_lookup(kind, ref, exact=True)
+    elif source == "wikidot":
+        url = WIKIDOT_2024 + "%s:%s" % (WIKIDOT_KINDS[kind], ref)
+        parse = {"species": parse_wikidot_species, "background": parse_wikidot_background, "items": parse_wikidot_item}[kind]
+        found, error = cached(cache_name("wikidot-" + kind, url), url, lambda text: parse(text, ref) or {"missing": True})
+    else:
+        found, error = open5e_entry(kind, ref)
+    if not found or found.get("missing"):
+        return None, error or "no-such-page"
+    return found, ""
 
 
 # ---------------------------------------------------------------- level-ups
@@ -2567,6 +2835,17 @@ def main(argv):
         if command in ("species", "background"):
             found, error = wiki_lookup(command, path)
             return out({"ok": True, command: found}) if found else fail(error)
+        if command in ("catalog", "entry"):
+            opts, _ = parse_args(rest, ["--rules", "--from", "--kind"])
+            rules = opts["--rules"] if opts["--rules"] in WIKI else "2014"
+            if command == "catalog":
+                if path not in OPEN5E_KINDS:
+                    return fail("usage", "catalog species|background|items")
+                found, error = catalog(path, rules)
+                return out({"ok": True, "entries": found}) if found else fail(error)
+            kind = opts["--kind"] if opts["--kind"] in OPEN5E_KINDS else ""
+            found, error = entry(kind, opts["--from"], clean(path, 100)) if kind else (None, "usage")
+            return out({"ok": True, "entry": found}) if found else fail(error)
         if command == "items":
             found, error = fandom_items()
             return out({"ok": True, "items": found}) if found else fail(error)

@@ -77,6 +77,8 @@ public:
     Q_INVOKABLE void toggleSpell(const QVariantMap &spell);
     // Looks the typed species or background up on the D&D 5e Wiki.
     Q_INVOKABLE void lookup(const QString &kind);
+    // A species or background from the catalogs, read from where it's listed.
+    Q_INVOKABLE void pickEntry(const QString &kind, const QVariantMap &entry);
     // Saves the character; returns its id, or "" when it couldn't be.
     Q_INVOKABLE QString create();
 

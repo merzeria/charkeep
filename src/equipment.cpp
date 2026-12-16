@@ -211,13 +211,14 @@ void Backend::addEquipment(const QVariantMap &entry) {
                 return false;
             const QJsonObject known = Character::magicItem(name);
             QJsonObject item{{"name", known.isEmpty() ? name : known.value("name").toString()}, {"attuned", false}};
-            // One from the D&D 5e Wiki brings what Omasheet read on its page.
+            // One from a wiki or Open5e brings what Omasheet read there.
             if (known.isEmpty() && entry.contains("wiki")) {
                 const QJsonObject wiki = QJsonObject::fromVariantMap(entry.value("wiki").toMap());
                 item["attunement"] = wiki.value("attunement").toBool();
                 item["effect"] = Character::checkedEffect(wiki.value("effect").toObject());
                 const QString url = wiki.value("url").toString();
-                if (url.startsWith("https://dnd-5e.fandom.com/wiki/") && url.size() < 300)
+                if ((url.startsWith("https://dnd-5e.fandom.com/wiki/") || url.startsWith("https://dnd2024.wikidot.com/magic-item:"))
+                    && url.size() < 300)
                     item["url"] = url;
                 const QString rarity = wiki.value("rarity").toString();
                 if (rarity.size() < 20)
@@ -623,36 +624,51 @@ void Backend::importPdf(const QString &path) {
         true);
 }
 
-void Backend::loadWikiItems() {
-    if (!m_wikiItems.isEmpty() || m_loading.contains("wiki-items"))
+void Backend::loadCatalog(const QString &kind, const QString &rules) {
+    static const QStringList kinds{"species", "background", "items"};
+    const QString r = rules == "2024" ? QStringLiteral("2024") : QStringLiteral("2014");
+    const QString key = kind + "-" + r;
+    if (!kinds.contains(kind) || m_catalogs.contains(key) || m_loading.contains("catalog-" + key))
         return;
-    runHelper("wiki-items", {"items", "-"}, [this](const QJsonObject &reply) {
-        QVariantList items;
-        for (const QJsonValue &v : reply.value("items").toArray()) {
-            const QJsonObject item = v.toObject();
-            const QString name = cleanName(item.value("name").toString());
-            if (!name.isEmpty() && Character::magicItem(name).isEmpty())
-                items << QVariantMap{{"name", name}, {"attunement", item.value("attunement").toBool()}};
-            if (items.size() >= 5000)
+    runHelper("catalog-" + key, {"catalog", kind, "--rules", r}, [this, key, kind](const QJsonObject &reply) {
+        QVariantList entries;
+        static const QStringList sources{"fandom", "wikidot", "open5e"};
+        for (const QJsonValue &v : reply.value("entries").toArray()) {
+            const QJsonObject e = v.toObject();
+            const QString name = cleanName(e.value("name").toString());
+            const QString from = e.value("from").toString();
+            const QString ref = e.value("ref").toString().left(100);
+            if (name.isEmpty() || ref.isEmpty() || !sources.contains(from))
+                continue;
+            // What the rules already know stays as the rules have it.
+            if (kind == "items" && !Character::magicItem(name).isEmpty())
+                continue;
+            entries << QVariantMap{{"name", name}, {"from", from}, {"ref", ref},
+                                   {"group", cleanName(e.value("group").toString())},
+                                   {"rarity", cleanName(e.value("rarity").toString(), 20)},
+                                   {"type", cleanName(e.value("type").toString())},
+                                   {"attunement", e.value("attunement").toBool()}};
+            if (entries.size() >= 6000)
                 break;
         }
-        m_wikiItems = items;
-        emit wikiItemsChanged();
+        m_catalogs[key] = entries;
+        emit catalogsChanged();
     }, true);
 }
 
-void Backend::addWikiItem(const QString &name) {
-    const QString clean = cleanName(name);
+// A magic item from a catalog: read from where it was listed, then carried.
+void Backend::addCatalogItem(const QVariantMap &entry) {
     const QString id = character().value("id").toString();
-    if (clean.isEmpty() || id.isEmpty())
+    const QString from = entry.value("from").toString(), ref = entry.value("ref").toString().left(100);
+    if (id.isEmpty() || from.isEmpty() || ref.isEmpty())
         return;
-    runHelper("wiki-item", {"item", clean}, [this, id](const QJsonObject &reply) {
+    runHelper("catalog-item", {"entry", ref, "--rules", rules(), "--from", from, "--kind", "items"},
+              [this, id](const QJsonObject &reply) {
         // Added to the character it was asked for, if that's still the one shown.
         if (character().value("id").toString() != id)
             return;
-        const QJsonObject item = reply.value("item").toObject();
-        addEquipment({{"kind", "magic"}, {"name", item.value("name").toString()},
-                      {"wiki", item.toVariantMap()}});
+        const QJsonObject item = reply.value("entry").toObject();
+        addEquipment({{"kind", "magic"}, {"name", item.value("name").toString()}, {"wiki", item.toVariantMap()}});
     });
 }
 

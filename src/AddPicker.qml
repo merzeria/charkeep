@@ -83,12 +83,18 @@ Popup {
             take("magic", m.name, m.attunement ? qsTr("Magic item, needs attunement") : qsTr("Magic item"))
         for (const g of backend.catalog.gear || [])
             take("gear", g.name, qsTr("Gear"))
-        // The D&D 5e Wiki's magic items, once something is typed: there are
-        // hundreds.
-        if (q.length >= 2)
-            for (const w of backend.wikiItems)
-                take("wikimagic", w.name, w.attunement ? qsTr("Magic item from the D&D 5e Wiki, needs attunement")
-                                                       : qsTr("Magic item from the D&D 5e Wiki"))
+        // The wikis' and Open5e's magic items, once something is typed: there
+        // are thousands.
+        if (q.length >= 2) {
+            for (const w of backend.catalogs["items-" + r] || []) {
+                if (out.length >= 300) break
+                const what = [w.rarity || w.type || "", w.attunement ? qsTr("needs attunement") : ""].filter(function (s) { return s }).join(", ")
+                const detail = what ? qsTr("Magic item, %1 · %2").arg(what).arg(win.sourceName(w))
+                                    : qsTr("Magic item · %1").arg(win.sourceName(w))
+                if (q === "" || w.name.toLowerCase().indexOf(q) >= 0)
+                    out.push({ kind: "catalogmagic", name: w.name, detail: detail, entry: w })
+            }
+        }
         if (query !== "") {
             out.push({ kind: "gear", name: query, detail: qsTr("Add as gear"), typed: true })
             out.push({ kind: "magic", name: query, detail: qsTr("Add as a magic item"), typed: true })
@@ -106,7 +112,7 @@ Popup {
             return
         }
         if (section === "extras") backend.addExtra({ kind: e.kind, name: e.name })
-        else if (e.kind === "wikimagic") backend.addWikiItem(e.name)
+        else if (e.kind === "catalogmagic") backend.addCatalogItem(e.entry)
         else backend.addEquipment({ kind: e.kind, name: e.name })
         close()
     }
@@ -133,7 +139,7 @@ Popup {
         radius: theme.radius
     }
     onOpened: {
-        if (section === "gear") backend.loadWikiItems()
+        if (section === "gear") backend.loadCatalog("items", rules)
         custom = false
         search.text = ""
         list.currentIndex = 0

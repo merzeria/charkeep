@@ -617,6 +617,99 @@ if __name__ == "__main__":
     unittest.main()
 
 
+WIKIDOT_INDEX = """<ul><li class="tabview-tab-selected"><a href="javascript:;"><em>Common</em></a></li>
+<li><a href="javascript:;"><em>Rare</em></a></li></ul>
+<div id="wiki-tab-0-0"><a href="/magic-item:bag-of-holding">Bag of Holding</a>
+<a href="/magic-item:sources">Magic Items by Source</a></div>
+<div id="wiki-tab-0-1"><a href="/magic-item:flame-tongue">Flame Tongue</a>
+<a href="/magic-item:bag-of-holding">Bag of Holding</a></div>"""
+
+WIKIDOT_SPECIES = """<div class="page-title page-header"><span>Aasimar</span></div>
+<div id="page-content"><p>Source: Player's Handbook</p>
+<p><strong>Creature Type:</strong> Humanoid<br /><strong>Size:</strong> Medium or Small<br />
+<strong>Speed:</strong> 30 feet</p><p>As an Aasimar, you have these special traits.</p>
+<p><strong>Darkvision.</strong> You have Darkvision with a range of 60 feet.</p>
+<p><strong>Giant Ancestry.</strong> Choose one of the following:</p><ul><li><strong>Cloud.</strong> Teleport.</li></ul>
+<p><strong>Dwarven Toughness.</strong> Your Hit Point maximum increases by 1, and it increases by 1 again whenever you gain a level.</p>
+<p><strong>Keen Senses.</strong> You have proficiency in the Perception skill.</p>
+<p>Here are the transformation options:<br /><strong>Heavenly Wings.</strong> Wings.</p>
+<p><strong>Inner Radiance.</strong> Light.</p>
+<script>ads()</script></div><div class="page-tags"></div>"""
+
+WIKIDOT_BACKGROUND = """<div class="page-title page-header"><span>Farmer</span></div>
+<div id="page-content"><p>Source: Player's Handbook</p>
+<p><strong>Ability Scores:</strong> Strength, Constitution, Wisdom<br />
+<strong>Feat:</strong> <a href="/feat:tough">Tough</a><br />
+<strong>Skill Proficiencies:</strong> Animal Handling and Nature<br />
+<strong>Tool Proficiency:</strong> Carpenter's Tools<br />
+<strong>Equipment:</strong> Choose A or B: (A) Sickle, Healer's Kit, Iron Pot, 30 GP; or (B) 50 GP</p>
+</div><div class="page-tags"></div>"""
+
+WIKIDOT_ITEM = """<div class="page-title page-header"><span>Cloak of Protection</span></div>
+<div id="page-content"><p>Source: Dungeon Master's Guide</p>
+<p><em>Wondrous Item, Uncommon (Requires Attunement)</em></p>
+<p>You gain a +1 bonus to Armor Class and saving throws while you wear this cloak.</p>
+</div><div class="page-tags"></div>"""
+
+
+class Catalogs(unittest.TestCase):
+    def test_wikidot_index(self):
+        found = sheet.parse_wikidot_index(WIKIDOT_INDEX, "items")
+        self.assertEqual([(e["name"], e["ref"], e["group"]) for e in found],
+                         [("Bag of Holding", "bag-of-holding", "Common"), ("Flame Tongue", "flame-tongue", "Rare")])
+        self.assertEqual(found[1]["rarity"], "Rare")
+
+    def test_wikidot_species(self):
+        s = sheet.parse_wikidot_species(WIKIDOT_SPECIES, "aasimar")
+        # The transformation options aren't traits of their own; a trait's
+        # own list doesn't end the traits.
+        self.assertEqual(s["traits"], ["Darkvision", "Giant Ancestry", "Dwarven Toughness", "Keen Senses"])
+        self.assertEqual((s["name"], s["size"], s["speed"], s["skills"]), ("Aasimar", "Medium", 30, ["perception"]))
+        self.assertEqual(s["hpPerLevel"], 1)
+        self.assertTrue(s["flexible"])
+        self.assertEqual(s["source"], "Player's Handbook")
+
+    def test_wikidot_background(self):
+        b = sheet.parse_wikidot_background(WIKIDOT_BACKGROUND, "farmer")
+        self.assertEqual(b["abilities"], ["str", "con", "wis"])
+        self.assertEqual(b["feat"], "Tough")
+        self.assertEqual(b["skills"], ["animalHandling", "nature"])
+        self.assertEqual(b["tool"], "Carpenter's Tools")
+        self.assertEqual((b["kit"], b["kitGold"]), (["Sickle", "Healer's Kit", "Iron Pot"], 30))
+
+    def test_wikidot_item(self):
+        i = sheet.parse_wikidot_item(WIKIDOT_ITEM, "cloak-of-protection")
+        self.assertEqual((i["rarity"], i["attunement"], i["effect"]), ("Uncommon", True, {"ac": 1, "saves": 1}))
+
+    def test_open5e(self):
+        doc = {"display_name": "Tome of Heroes", "gamesystem": {"key": "5e-2014"}}
+        s = sheet.parse_open5e("species", {"name": "Mushroomfolk", "document": doc, "traits": [
+            {"name": "Ability Score Increase", "desc": "Your Wisdom score increases by 2."},
+            {"name": "Size", "desc": "Your size is Small."},
+            {"name": "Speed", "desc": "Your base walking speed is 25 feet."},
+            {"name": "Clan Athlete", "desc": "You have proficiency in the Athletics skill."}]})
+        self.assertEqual((s["bonus"], s["size"], s["speed"], s["skills"], s["traits"]),
+                         ({"wis": 2}, "Small", 25, ["athletics"], ["Clan Athlete"]))
+        self.assertEqual(s["source"], "Tome of Heroes")
+        b = sheet.parse_open5e("background", {"name": "Acolyte", "document": doc, "benefits": [
+            {"name": "Ability Scores", "desc": "Intelligence, Wisdom, Charisma"},
+            {"name": "Feat", "desc": "Magic Initiate (Cleric)"},
+            {"name": "Skill Proficiencies", "desc": "Insight and Religion"},
+            {"name": "Equipment", "desc": "*Choose A or B:* (A) Book, Robe, 8 GP; or (B) 50 GP"}]})
+        self.assertEqual((b["abilities"], b["feat"], b["skills"], b["kit"], b["kitGold"]),
+                         (["int", "wis", "cha"], "Magic Initiate (Cleric)", ["insight", "religion"], ["Book", "Robe"], 8))
+        i = sheet.parse_open5e("items", {"name": "Ring of Protection", "requires_attunement": True,
+                                         "rarity": {"name": "Rare"}, "category": {"name": "Ring"},
+                                         "desc": "You gain a +1 bonus to AC and saving throws while wearing this ring."})
+        self.assertEqual((i["rarity"], i["attunement"], i["effect"]), ("Rare", True, {"ac": 1, "saves": 1}))
+
+    def test_refs_are_checked(self):
+        # A ref goes into a fixed site's address: nothing else gets through.
+        for source, ref in (("wikidot", "../admin"), ("wikidot", "a b"), ("open5e", "x/../y"),
+                            ("fandom", "a|b"), ("elsewhere", "x")):
+            self.assertEqual(sheet.entry("species", source, ref), (None, "no-such-page"))
+
+
 class PublishNew(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
