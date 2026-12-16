@@ -443,6 +443,8 @@ Item {
                 id: hpField
                 objectName: "partyHpField"
                 Layout.fillWidth: true
+                Layout.minimumWidth: 260
+                Layout.preferredWidth: 420
                 Layout.maximumWidth: 420
                 enabled: !!party.chosen
                 placeholderText: party.chosen ? (qsTr("Damage or healing for %1") + win.hint("hp")).arg(party.chosen.name) : ""
@@ -453,6 +455,8 @@ Item {
             }
             Label {
                 Layout.fillWidth: true
+                // Wraps into what the field leaves, rather than taking its room.
+                Layout.preferredWidth: 200
                 text: (win.mouseMode ? qsTr("7 is damage, +5 heals, t5 gives temporary hit points. A row's ⋯ button has the rest.") : qsTr("7 is damage, +5 heals, t5 gives temporary hit points. %1 conditions, Enter types the initiative, Delete takes them out of the fight.").arg(win.k("conditions")))
                 color: win.subtle
                 font.pixelSize: 12

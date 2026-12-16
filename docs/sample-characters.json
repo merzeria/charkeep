@@ -596,7 +596,45 @@
           }
         ]
       },
-      "xp": 300
+      "xp": 300,
+      "extras": {
+        "spellbook": {
+          "own": [
+            {
+              "level": 0,
+              "name": "Fire Bolt"
+            },
+            {
+              "level": 0,
+              "name": "Mage Hand"
+            },
+            {
+              "level": 0,
+              "name": "Prestidigitation"
+            },
+            {
+              "level": 1,
+              "name": "Magic Missile"
+            },
+            {
+              "level": 1,
+              "name": "Shield"
+            },
+            {
+              "level": 1,
+              "name": "Mage Armor"
+            },
+            {
+              "level": 1,
+              "name": "Detect Magic"
+            },
+            {
+              "level": 1,
+              "name": "Sleep"
+            }
+          ]
+        }
+      }
     },
     {
       "build": {

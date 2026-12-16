@@ -1,8 +1,18 @@
 # Omasheet
 
-![Omasheet showing a fighter's page: a level-up waiting, her Armor Class, initiative, speed and attacks](docs/character.png)
+![Omasheet showing a fighter's page: the page menu at the top, a level-up waiting, and her hit points with short and long rests](docs/character.png)
 
-Make D&D 5e characters, keep what they carry, and level them up one step at a time, with everything written to a PDF sheet. Omasheet shares its characters with the [Omasheet panel](https://github.com/merzeria/omasheet-plugin) in the Omarchy bar, which adds a dice tray; either can keep hit points and XP at the table.
+Make D&D 5e characters, keep what they carry, and level them up one step at a time, with everything written to a PDF sheet. At the table it keeps hit points, conditions, rests, spells and resources, runs the party's fights in initiative order, and writes down what happened, session by session. It prints a fresh sheet, a card to show the table who the character is, and spell cards to cut out.
+
+It runs on Omarchy and on Windows, and works from the keyboard or the mouse, as you like. On Omarchy it shares its characters with the [Omasheet panel](https://github.com/merzeria/omasheet-plugin) in the bar, which adds a dice tray; either can keep hit points and XP at the table.
+
+## Mouse or keyboard
+
+![The settings: keyboard or mouse, and a list of every action with its key, each one changeable](docs/settings.png)
+
+Everything can be done either way. The menu at the top left (☰) goes to every page (the character, equipment, bonuses and traits, features, spells, the party and the session log), and has New character, Add from PDF, Settings, the shortcuts and Quit. A right-click on a row in a list shows what can be done with it: cast a spell or prepare it, remove an item or change its magic bonus, attune, hide a feature, take someone out of the fight.
+
+**Settings** (in the menu, or **Ctrl+,**) has the choice of **Keyboard** or **Mouse**. In mouse mode the buttons say only what they do, without their keys, the hints under the lists that name keys are left out, and each row has a **⋯** button for its menu; the keys still work. Below that, every key can be changed: choose the action (a click, or Enter) and press the new key, or Esc to keep it. A key another action already has on the same page is refused, saying which; *Reset* puts one back, *Reset all keys* the lot. The arrows, Enter, Esc, Space, Delete, 1–9 and copy and paste stay as they are. The settings are kept in `omasheet.ini` in the app's settings folder.
 
 ## A new character
 
@@ -32,7 +42,7 @@ E opens the character's equipment, and A adds to it from the SRD's weapons, armo
 - **Fighting style**: the ones the class chooses from in its rules (Archery, Defense, Great Weapon Fighting, the Paladin's Blessed Warrior and the rest), as many as it has at its level, from 1 for a Fighter, 2 for a Paladin or Ranger, and the Champion's second. Archery, Defense, Dueling, Thrown Weapon Fighting and Unarmed Fighting count in the attacks and Armor Class, and the rest are noted on the weapons they apply to. A style the character's sheet names (D&D Beyond lists it under Feats) counts without choosing it here, and the character builder asks a new Fighter for one.
 - **Magic items** with attunement, up to three; attuned items that set a score or add to saves count.
 
-W writes the attacks, Armor Class, coins, gear and attuned items to the sheet.
+W, or *Write to the sheet*, writes the attacks, Armor Class, coins, gear and attuned items to the sheet.
 
 ## Bonuses and traits
 
@@ -47,6 +57,8 @@ For a character with a sheet, the sheet's own hit points, saves, skills and spee
 
 ## At the table
 
+![A wizard's spells in mouse mode: cantrips and first-level spells, Fire Bolt opened with what it does, and a ⋯ button on each](docs/spells.png)
+
 - **Features** (F): every feature on the character's sheet with what it does, as the table needs to read it out: the class's, the subclass's (a Gunslinger's trick shots, Gunsmith), the species' and the feats', with how often each can be used. Read from the sheet each time it changes, so a new D&D Beyond export shows straight away; `/` searches names and descriptions. **A** adds a feature of the character's own, with what it does and how often (it's one of the traits on **B**'s page too), **Enter** changes it and **Delete** removes it. **Delete** on one of the sheet's hides it instead, leaving the sheet as it is; **V** shows the hidden ones again. A character made in Omasheet lists the builder's features and their own.
 - **Spells** (M): the character's spells by level, from their sheet (a D&D Beyond export's spell pages, with casting time, range, duration, save and notes) or from the character builder, with the slots for each level on top. Highlighting a spell looks up what it does on the wiki for the character's rules, once. **Enter** casts it: with one slot it can use, that slot is spent; with a choice (a higher slot to upcast, a warlock's pact slot, or a ritual that needs none) a short list asks, and 1–9 pick. Clicking a slot uses it or gives it back. A long rest brings every slot back, a short rest a warlock's. Clerics, druids, wizards, paladins and artificers mark the spells prepared today with **P** (the sheet's marks to begin with; always-prepared spells stay prepared), and **V** lists only those. **A** adds a spell from the class's list, or by name; **Delete** removes one added here. The sheet itself isn't changed.
 - **Death saves**: at 0 hit points the hit point card counts successes and failures. **D** rolls one (10 or more succeeds, a 1 is two failures, a 20 brings the character back with 1 hit point); damage while down is a failure, healing ends them, and a click on a circle marks one by hand.
@@ -59,6 +71,8 @@ For a character with a sheet, the sheet's own hit points, saves, skills and spee
 - **XP** (X): `300` adds, `-50` takes away and `=6500` sets; for milestone levelling, `4` or `+1` sets the level. Once a level is reached, the level-up waits on the character's page.
 
 ## The party and the fight
+
+![A fight in round 1: the party and four bandits in initiative order, with hit points and Armor Class, one bandit down](docs/party.png)
 
 **P** shows everyone in the character list at once: portrait, hit points, Armor Class, passive Perception, conditions, and death saves for anyone down. It's also an initiative tracker for running a fight:
 
@@ -80,6 +94,8 @@ The **Prompt** tab makes a prompt to paste into any image generator, from what t
 
 ## The session log
 
+![A session titled The night barges: notes, damage, a spell cast, a fight, a condition, a short rest and XP, each with its time](docs/log.png)
+
 **J** opens the session log: what happened at the table, newest session first. Damage and healing, temporary hit points, XP and levels, conditions and exhaustion, rests, spells cast with a slot, resources used, and each fight's end (who you fought, how many rounds, how many fell) are written down as they happen, with the time. What the bar plugin changes goes in too: the app writes it when it next reads the list, so several changes made while it was closed show as one. **A** writes a note of your own ("Met the smuggler Varo at the docks"). A session is a run of play with no break of eight hours, or one begun with *New session*; **Enter** gives the highlighted one a title. *Everyone* or one character filters it, *Copy session* puts it on the clipboard as text for the group chat, and **Delete** removes a line, with **Ctrl+Z** to put it back. It's kept in `session-log.json` beside the character list.
 
 ## Spell cards
@@ -92,7 +108,7 @@ S makes a fresh copy of the official fillable sheet (downloaded once from Wizard
 
 ## Levelling up
 
-![A wizard's level-up asking how many hit points level 2 adds: the average or a roll](docs/levelup.png)
+![A wizard's level-up at its first step: which class gains the level, with what multiclassing into each of the others needs](docs/levelup.png)
 
 A level-up goes through:
 
@@ -109,12 +125,6 @@ Writing a level updates the class and level, proficiency bonus and everything pr
 A character with several classes shows them as "Fighter 3 / Wizard 2", read that way from a D&D Beyond sheet and written that way on it. Hit dice are counted per die, spent largest first; spell slots follow the multiclass spellcaster table, with a warlock's pact slots apart; resources and fighting styles come from each class at its own level. The Spells page shows a casting line for each class, finds spells to add in every class's list (each marked with its classes), and asks only the spells of a class that prepares (Cleric, Druid, Wizard, Paladin, Artificer) to be prepared; a Sorcerer's or Bard's are always ready.
 
 It works with the official fillable 5e sheet and with D&D Beyond's PDF exports. Characters without a sheet level up in the character list only. G opens rpgbot.net's guide to the character's class, for what to pick.
-
-## Mouse or keyboard
-
-Everything can be done either way. The menu at the top left (☰) goes to every page (the character, equipment, bonuses and traits, features, spells, the party and the session log), and has New character, Add from PDF, Settings, the shortcuts and Quit. A right-click on a row in a list shows what can be done with it: cast a spell or prepare it, remove an item or change its magic bonus, attune, hide a feature, take someone out of the fight.
-
-**Settings** (in the menu, or **Ctrl+,**) has the choice of **Keyboard** or **Mouse**. In mouse mode the buttons say only what they do, without their keys, the hints under the lists that name keys are left out, and each row has a **⋯** button for its menu; the keys still work. Below that, every key can be changed: choose the action (a click, or Enter) and press the new key, or Esc to keep it. A key another action already has on the same page is refused, saying which; *Reset* puts one back, *Reset all keys* the lot. The arrows, Enter, Esc, Space, Delete, 1–9 and copy and paste stay as they are. The settings are kept in `omasheet.ini` in the app's settings folder.
 
 ## Shortcuts
 
@@ -184,7 +194,7 @@ These are the keys as they come; Settings changes them, and the buttons and **?*
 
 Omasheet also runs on Windows, for players at the table who don't use Omarchy. Download `Omasheet-windows-x64.zip` from the [latest release](https://github.com/merzeria/omasheet/releases/latest), unpack it anywhere (a USB stick works), and run `Omasheet.exe`. It needs no installer, and has Python and pypdf inside.
 
-Characters are kept in `Documents\Omasheet`, as on Linux, so the folder can be copied between computers. Press I to add a character from their PDF sheet. The app follows the Windows display language, light or dark mode, and accent colour, and uses the [Inter](https://rsms.me/inter/) font, which is bundled under the SIL Open Font License.
+Characters are kept in `Documents\Omasheet`, as on Linux, so the folder can be copied between computers. *Add from PDF*, under the character list or in the ☰ menu, adds a character from their PDF sheet. For using it with the mouse, choose *Mouse* in Settings (see [Mouse or keyboard](#mouse-or-keyboard)). The app follows the Windows display language, light or dark mode, and accent colour, and uses the [Inter](https://rsms.me/inter/) font, which is bundled under the SIL Open Font License.
 
 Windows may warn about an app from an unknown publisher the first time, since the build isn't signed: choose *More info*, then *Run anyway*.
 
@@ -202,6 +212,6 @@ cmake --install build --prefix ~/.local   # adds it to the app launcher
 
 The Windows zip is built by `.github/workflows/windows.yml` on every push, and attached to the release when a `v*` tag is pushed.
 
-`bin/screenshots` remakes the pictures in `docs/` from the made-up characters in `docs/sample-characters.json`.
+`bin/screenshots` remakes the pictures in `docs/` from the made-up characters in `docs/sample-characters.json`, with their session log and a fight going on (`docs/sample-session-log.json` and `docs/sample-encounter.json`).
 
-`bin/test` runs the app's tests offscreen, including a level-up, a new character and equipment driven through the window with the keyboard, and `tests/test_sheet.py` for the sheet and wiki handling.
+`bin/test` runs the app's tests offscreen, including a level-up, a new character, equipment, the party, the session log and the settings driven through the window with the keyboard and the mouse, and `tests/test_sheet.py` for the sheet and wiki handling.

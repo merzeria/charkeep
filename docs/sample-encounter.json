@@ -1,0 +1,78 @@
+{
+    "combatants": [
+        {
+            "id": "ysolde-marr",
+            "init": 14,
+            "key": "p1",
+            "kind": "pc"
+        },
+        {
+            "id": "brindle-underbough",
+            "init": 9,
+            "key": "p2",
+            "kind": "pc"
+        },
+        {
+            "id": "pell",
+            "init": 12,
+            "key": "p3",
+            "kind": "pc"
+        },
+        {
+            "ac": 12,
+            "bonus": 1,
+            "hp": {
+                "current": 6,
+                "max": 10,
+                "temp": 0
+            },
+            "init": 11,
+            "key": "m7",
+            "kind": "monster",
+            "name": "Bandit 1"
+        },
+        {
+            "ac": 12,
+            "bonus": 1,
+            "hp": {
+                "current": 0,
+                "max": 10,
+                "temp": 0
+            },
+            "init": 6,
+            "key": "m8",
+            "kind": "monster",
+            "name": "Bandit 2"
+        },
+        {
+            "ac": 12,
+            "bonus": 1,
+            "hp": {
+                "current": 10,
+                "max": 10,
+                "temp": 0
+            },
+            "init": 19,
+            "key": "m9",
+            "kind": "monster",
+            "name": "Bandit 3"
+        },
+        {
+            "ac": 15,
+            "bonus": 3,
+            "hp": {
+                "current": 60,
+                "max": 60,
+                "temp": 0
+            },
+            "init": 17,
+            "key": "m10",
+            "kind": "monster",
+            "name": "Bandit Captain"
+        }
+    ],
+    "next": 11,
+    "round": 1,
+    "turn": "p3",
+    "version": 1
+}

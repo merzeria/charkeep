@@ -1,0 +1,90 @@
+{
+    "entries": [
+        {
+            "kind": "start",
+            "n": 1,
+            "t": 1797080700000
+        },
+        {
+            "kind": "note",
+            "n": 2,
+            "t": 1797080820000,
+            "text": "Hired by the harbourmaster to find out who is sinking the night barges."
+        },
+        {
+            "amount": 6,
+            "current": 3,
+            "id": "ysolde-marr",
+            "kind": "damage",
+            "max": 12,
+            "n": 3,
+            "name": "Ysolde Marr",
+            "t": 1797082320000
+        },
+        {
+            "id": "brindle-underbough",
+            "kind": "cast",
+            "n": 4,
+            "name": "Brindle Underbough",
+            "slot": 1,
+            "spell": "Sleep",
+            "t": 1797082380000
+        },
+        {
+            "defeated": 3,
+            "kind": "fight",
+            "monsters": "Smuggler ×3",
+            "n": 5,
+            "rounds": 1,
+            "t": 1797083460000,
+            "total": 3
+        },
+        {
+            "condition": "Poisoned",
+            "id": "pell",
+            "kind": "condition",
+            "n": 6,
+            "name": "Pell",
+            "on": true,
+            "t": 1797083640000
+        },
+        {
+            "kind": "note",
+            "n": 7,
+            "t": 1797084180000,
+            "text": "The barges sink at the old chain. Someone pulls it up at night, and Varo at the docks knows who."
+        },
+        {
+            "dice": 1,
+            "healed": 8,
+            "id": "ysolde-marr",
+            "kind": "rest",
+            "long": false,
+            "n": 8,
+            "name": "Ysolde Marr",
+            "t": 1797085980000
+        },
+        {
+            "condition": "Poisoned",
+            "id": "pell",
+            "kind": "condition",
+            "n": 9,
+            "name": "Pell",
+            "on": false,
+            "t": 1797086100000
+        },
+        {
+            "amount": 150,
+            "id": "brindle-underbough",
+            "kind": "xp",
+            "n": 10,
+            "name": "Brindle Underbough",
+            "t": 1797088500000,
+            "total": 450
+        }
+    ],
+    "titles": {
+        "1797080700000": "The night barges"
+    },
+    "version": 1
+}
