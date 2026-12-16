@@ -260,7 +260,8 @@ Item {
                 }
                 Label {
                     Layout.fillWidth: true
-                    visible: maker.draft.className !== "" && (builder.classes.find(function (c) { return c.name === maker.draft.className }) || {}).guide
+                    // Blood Hunters and Mystics have no guide: no link.
+                    visible: !!maker.draft.className && !!(builder.classes.find(function (c) { return c.name === maker.draft.className }) || {}).guide
                     text: "<a href=\"guide\">" + qsTr("Read rpgbot.net's guide to the %1").arg(win.className(maker.draft.className)) + "</a>"
                     textFormat: Text.StyledText
                     linkColor: theme.accent
