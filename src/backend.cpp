@@ -1,4 +1,5 @@
 #include "backend.h"
+#include "datafolder.h"
 #include "encounter.h"
 #include "sessionlog.h"
 #include "settings.h"
@@ -88,6 +89,8 @@ QString signedNumber(int n) {
 Backend::Backend(const QString &storePath, const QStringList &helper, QObject *parent)
     : QObject(parent), m_storePath(storePath.isEmpty() ? defaultStorePath() : storePath),
       m_helper(helper.isEmpty() ? bundledHelper() : helper) {
+    // Tests and screenshots point the app at a list of their own.
+    m_storeFixed = !qEnvironmentVariableIsEmpty("OMASHEET_STORE");
     m_settingsPath = storePath.isEmpty() && qEnvironmentVariableIsEmpty("OMASHEET_STORE")
                          ? QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation) + "/omasheet.ini"
                          : QFileInfo(m_storePath).absolutePath() + "/.omasheet-window.ini";
@@ -117,6 +120,11 @@ QString Backend::defaultStorePath() {
     const QString other = qEnvironmentVariable("OMASHEET_STORE");
     if (!other.isEmpty())
         return other;
+    // A folder chosen in Settings, such as one OneDrive or Dropbox keeps.
+    const QString chosen =
+        DataFolder::chosen(QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation) + "/omasheet.ini");
+    if (!chosen.isEmpty())
+        return chosen + "/characters.json";
     // In the Documents folder, beside the sheets the app makes, where it is
     // easy to find, back up, or copy to another computer as one folder.
     const QString path = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + "/Omasheet/characters.json";
@@ -853,6 +861,8 @@ void Backend::toggleSpell(const QVariantMap &spell) {
 void Backend::write() {
     if (!m_leveling || m_loading.contains("write") || stepName() != "review" || !canGoOn())
         return;
+    // The level-up rewrites the sheet and the list: a backup first.
+    backUpIfChanged("levelUp");
     const QVariantMap c = character();
     const QString pdf = c.value("pdf").toString();
     const int gain = m_choices.value("hp").toMap().value("gain").toInt();

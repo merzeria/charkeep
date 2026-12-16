@@ -19,12 +19,14 @@ public:
 
     void openPdf() override;
     void openImage() override;
+    void openFolder() override;
 
 private slots:
     void handleResponse(uint response, const QVariantMap &results);
 
 private:
-    void open(bool image);
+    enum class Kind { Pdf, Image, Folder };
+    void open(Kind kind);
     bool connectToRequestPath(const QString &path);
     void clearPending();
     // Best-effort Close of the pending portal request, if there is one.

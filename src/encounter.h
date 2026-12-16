@@ -74,6 +74,12 @@ public:
     // "2d6+2" rolled, or a plain number; -1 for anything else.
     static int rollHp(const QString &text, const std::function<int(int)> &roll);
 
+    // Reads the file again, after a backup was put back.
+    void reload() {
+        load();
+        emit changed();
+    }
+
 signals:
     void changed();
     void monstersChanged();

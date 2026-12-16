@@ -13,9 +13,11 @@ public:
 
     void openPdf() override;
     void openImage() override;
+    void openFolder() override;
 
 private:
     void show();
     bool m_open = false;
     bool m_image = false;
+    bool m_folder = false;
 };

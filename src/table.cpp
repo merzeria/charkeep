@@ -440,7 +440,10 @@ void Backend::setFilePicker(FilePicker *picker) {
         return;
     connect(picker, &FilePicker::openSelected, this, [this](const QUrl &url) {
         const QString kind = std::exchange(m_pickFor, QString());
-        if (!kind.isEmpty())
+        if (kind == "folder") {
+            if (url.isLocalFile())
+                dataFolderChosen(url.toLocalFile());
+        } else if (!kind.isEmpty())
             setPicture(kind, url);
         else if (url.isLocalFile())
             importPdf(url.toLocalFile());

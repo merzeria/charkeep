@@ -84,6 +84,17 @@ class Backend : public QObject {
     // Species, backgrounds and magic items from the wikis and Open5e, by
     // kind and rules ("items-2024"), fetched when first searched.
     Q_PROPERTY(QVariantMap catalogs READ catalogs NOTIFY catalogsChanged)
+    // Where the characters are kept, and their backups (backups.cpp).
+    Q_PROPERTY(QString dataFolder READ dataFolder CONSTANT)
+    Q_PROPERTY(bool dataFolderIsDefault READ dataFolderIsDefault CONSTANT)
+    // Given by OMASHEET_STORE: not changed in Settings.
+    Q_PROPERTY(bool dataFolderFixed READ dataFolderFixed CONSTANT)
+    Q_PROPERTY(QVariantList backups READ backups NOTIFY backupsChanged)
+    // A folder chosen and waiting to be confirmed: {path, mode: "copy" or
+    // "use", characters}, or empty.
+    Q_PROPERTY(QVariantMap pendingFolder READ pendingFolder NOTIFY dataNoteChanged)
+    // What the last backup, restore or move came to: {kind, ...}, or empty.
+    Q_PROPERTY(QVariantMap dataNote READ dataNote NOTIFY dataNoteChanged)
 
 public:
     // Tests pass a temp store and a fake helper; the app uses the plugin's
@@ -249,6 +260,29 @@ public:
     static QVariantMap applyLevelInput(const QString &text, int current);
     static QVariantMap applyHpInput(const QString &text, const QVariantMap &hp);
 
+    QString dataFolder() const;
+    bool dataFolderIsDefault() const;
+    bool dataFolderFixed() const { return m_storeFixed; }
+    QVariantList backups() const { return m_backups; }
+    QVariantMap pendingFolder() const { return m_pendingFolder; }
+    QVariantMap dataNote() const { return m_dataNote; }
+    // A backup now, unless nothing changed since the last; the app calls it
+    // as it starts, and every two hours while it runs.
+    void startAutoBackups();
+    QString backUpIfChanged(const QString &reason);
+    Q_INVOKABLE void backUpNow();
+    // Backs up what's there now, then puts the backup back.
+    Q_INVOKABLE void restoreBackup(const QString &name);
+    Q_INVOKABLE void openDataFolder();
+    // The desktop's folder chooser; then pendingFolder asks to confirm.
+    Q_INVOKABLE void chooseDataFolder();
+    void dataFolderChosen(const QString &path);
+    Q_INVOKABLE void confirmDataFolder();
+    Q_INVOKABLE void cancelDataFolder();
+    Q_INVOKABLE void dismissDataNote();
+    // How many backups are kept.
+    static constexpr int kBackupsKept = 20;
+
     bool listOpen() const { return m_listOpen; }
     QString storePath() const { return m_storePath; }
     QVariantList traits() const { return m_traits; }
@@ -322,6 +356,10 @@ signals:
     void resultChanged();
     void errorChanged();
     void noticeChanged();
+    void backupsChanged();
+    void dataNoteChanged();
+    // The data folder changed: the app starts again on the new one.
+    void restartWanted();
 
 private:
     void rememberSheetStyles(const QString &id, const QString &pdf, const QJsonArray &sections);
@@ -417,6 +455,13 @@ private:
     FilePicker *m_picker = nullptr;
     // What the open file chooser is for: "portrait" or "full", or a sheet.
     QString m_pickFor;
+    bool m_storeFixed = false;
+    QVariantList m_backups;
+    QVariantMap m_pendingFolder;
+    QVariantMap m_dataNote;
+    QTimer m_autoBackup;
+    void setDataNote(const QVariantMap &note);
+    void refreshBackups();
     void writeCard(const QString &id, const QVariantMap &appearance);
     void writeSpellCards(const QString &id, const QVariantList &spells, const QJsonObject &texts);
     // How the current character's sheet describes them, for the prompt.

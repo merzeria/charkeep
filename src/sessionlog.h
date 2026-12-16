@@ -53,6 +53,12 @@ public:
     // For tests: the clock.
     void setNow(qint64 ms) { m_now = ms; }
 
+    // Reads the file again, after a backup was put back.
+    void reload() {
+        load();
+        emit changed();
+    }
+
 signals:
     void changed();
 

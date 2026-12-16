@@ -21,6 +21,7 @@
 #include "builder.h"
 #include "encounter.h"
 #include "sessionlog.h"
+#include "datafolder.h"
 #include "settings.h"
 #include "character.h"
 #include "theme.h"
@@ -219,7 +220,9 @@ public:
     int asked = 0;
     void openPdf() override { ++asked; }
     void openImage() override { ++images; }
+    void openFolder() override { ++folders; }
     int images = 0;
+    int folders = 0;
 };
 
 // A fighter at level 3 going to 4: an ASI, and a subclass the app doesn't
@@ -1513,6 +1516,169 @@ private slots:
         QTest::keyClick(w.window, Qt::Key_Escape);
         QTRY_COMPARE(w.window->property("view").toString(), QString("overview"));
         QVERIFY2(w.warnings.isEmpty(), qPrintable(w.warnings.join("\n")));
+    }
+
+    void backupsKeepWhatMattersAndPutItBack() {
+        QTemporaryDir dir;
+        const QString f = dir.path();
+        const auto read = [&](const QString &rel) {
+            QFile file(f + "/" + rel);
+            return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray("(missing)");
+        };
+        write(f + "/characters.json", kStore);
+        write(f + "/session-log.json", "{\"entries\": []}");
+        write(f + "/encounter.json", "{\"list\": []}");
+        write(f + "/Hollis.pdf", "%PDF sheet one");
+        write(f + "/Hollis.pdf.bak", "%PDF the helper's own");
+        write(f + "/.omasheet-window.ini", "[ui]\n");
+        QDir().mkpath(f + "/pictures");
+        write(f + "/pictures/hollis-token-1.png", "png bytes");
+        QCOMPARE(DataFolder::contents(f), QStringList({"Hollis.pdf", "characters.json", "encounter.json",
+                                                       "pictures/hollis-token-1.png", "session-log.json"}));
+
+        QString error;
+        const QString first = DataFolder::backUp(f, "start", true, &error);
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+        QVERIFY(!first.isEmpty());
+        QVERIFY(QFileInfo::exists(f + "/backups/" + first + "/pictures/hollis-token-1.png"));
+        QVERIFY(!QFileInfo::exists(f + "/backups/" + first + "/Hollis.pdf.bak"));
+        QVERIFY(!QFileInfo::exists(f + "/backups/" + first + "/.omasheet-window.ini"));
+        // Nothing changed: no second backup.
+        QCOMPARE(DataFolder::backUp(f, "start", true, &error), QString());
+        QVERIFY(error.isEmpty());
+        QCOMPARE(DataFolder::list(f).size(), 1);
+        QCOMPARE(DataFolder::list(f).first().toMap().value("characters").toInt(), 4);
+        QCOMPARE(DataFolder::list(f).first().toMap().value("reason").toString(), QString("start"));
+
+        // Things go wrong: the list rewritten, a picture gone, the sheet changed.
+        const QByteArray list = read("characters.json");
+        write(f + "/characters.json", "{\"version\": 1, \"characters\": []}");
+        QFile::remove(f + "/pictures/hollis-token-1.png");
+        write(f + "/Hollis.pdf", "%PDF sheet two");
+        write(f + "/pictures/hollis-token-2.png", "a newer picture");
+        QVERIFY(DataFolder::restore(f, first, &error));
+        QCOMPARE(read("characters.json"), list);
+        QCOMPARE(read("pictures/hollis-token-1.png"), QByteArray("png bytes"));
+        QCOMPARE(read("Hollis.pdf"), QByteArray("%PDF sheet one"));
+        QCOMPARE(read("pictures/hollis-token-2.png"), QByteArray("a newer picture"));   // left as it was
+
+        // A damaged backup, or a name from outside, changes nothing.
+        write(f + "/backups/" + first + "/characters.json", "tampered");
+        write(f + "/characters.json", "{\"version\": 1, \"characters\": []}");
+        QVERIFY(!DataFolder::restore(f, first, &error));
+        QCOMPARE(error, QString("backup-damaged"));
+        QCOMPARE(read("characters.json"), QByteArray("{\"version\": 1, \"characters\": []}"));
+        QVERIFY(!DataFolder::restore(f, "../" + first, &error));
+        QVERIFY(!DataFolder::restore(f, "", &error));
+
+        // Only the newest are kept, and a half-made one is cleared away.
+        for (int i = 0; i < 4; ++i) {
+            write(f + "/session-log.json", QByteArray("{\"n\": ") + QByteArray::number(i) + "}");
+            QVERIFY(!DataFolder::backUp(f, "auto", true, &error).isEmpty());
+        }
+        QDir().mkpath(f + "/backups/.new-half");
+        QCOMPARE(DataFolder::list(f).size(), 5);
+        DataFolder::prune(f, 2);
+        QCOMPARE(DataFolder::list(f).size(), 2);
+        QVERIFY(!QFileInfo::exists(f + "/backups/.new-half"));
+        QCOMPARE(QDir(f + "/backups").entryList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden).size(), 2);
+    }
+
+    void dataFolderMovesWithoutLosingAnything() {
+        QTemporaryDir dir;
+        const QString f = dir.path();
+        // Where a chosen folder leads.
+        QDir().mkpath(f + "/empty");
+        QDir().mkpath(f + "/OneDrive/Work");
+        QDir().mkpath(f + "/omasheet");
+        write(f + "/omasheet/notes.txt", "x");
+        QDir().mkpath(f + "/Shared");
+        write(f + "/Shared/characters.json", kStore);
+        QCOMPARE(DataFolder::target(f + "/empty"), f + "/empty");
+        QCOMPARE(DataFolder::target(f + "/OneDrive"), f + "/OneDrive/Omasheet");
+        QCOMPARE(DataFolder::target(f + "/omasheet"), f + "/omasheet");
+        QCOMPARE(DataFolder::target(f + "/Shared"), f + "/Shared");
+
+        // The app on a list of its own; the folder chosen in Settings.
+        Table table;
+        Backend backend(table.store(), table.helper());
+        FakePicker picker;
+        backend.setFilePicker(&picker);
+        QVERIFY(!backend.dataFolderFixed());
+        QDir().mkpath(table.dir.filePath("pictures"));
+        write(table.dir.filePath("pictures/hollis-token-1.png"), "png bytes");
+        QVERIFY(!backend.backUpIfChanged("start").isEmpty());
+        QCOMPARE(backend.backups().size(), 1);
+
+        backend.chooseDataFolder();
+        QCOMPARE(picker.folders, 1);
+        // Inside the folder itself: refused.
+        emit picker.openSelected(QUrl::fromLocalFile(table.dir.filePath("pictures")));
+        QCOMPARE(backend.dataNote().value("kind").toString(), QString("inside"));
+        QVERIFY(backend.pendingFolder().isEmpty());
+        // Somewhere new: asks first, and copies.
+        backend.chooseDataFolder();
+        emit picker.openSelected(QUrl::fromLocalFile(f + "/OneDrive"));
+        QCOMPARE(backend.pendingFolder().value("mode").toString(), QString("copy"));
+        QCOMPARE(backend.pendingFolder().value("path").toString(), f + "/OneDrive/Omasheet");
+        QSignalSpy restart(&backend, &Backend::restartWanted);
+        backend.confirmDataFolder();
+        QCOMPARE(restart.count(), 1);
+        const QString moved = f + "/OneDrive/Omasheet";
+        QVERIFY(QFileInfo::exists(moved + "/characters.json"));
+        QVERIFY(QFileInfo::exists(moved + "/pictures/hollis-token-1.png"));
+        QCOMPARE(DataFolder::list(moved).size(), 1);               // the backups went along
+        QVERIFY(QFileInfo::exists(table.store()));                // the old folder is left as it was
+        QVERIFY(!QFileInfo::exists(moved + "/.characters.json.part"));
+        QCOMPARE(DataFolder::chosen(table.dir.filePath(".omasheet-window.ini")), moved);
+
+        // A folder that already has characters: used as it is, never written over.
+        write(f + "/Shared/session-log.json", "theirs");
+        backend.chooseDataFolder();
+        emit picker.openSelected(QUrl::fromLocalFile(f + "/Shared"));
+        QCOMPARE(backend.pendingFolder().value("mode").toString(), QString("use"));
+        QCOMPARE(backend.pendingFolder().value("characters").toInt(), 4);
+        backend.confirmDataFolder();
+        QCOMPARE(restart.count(), 2);
+        QFile theirs(f + "/Shared/session-log.json");
+        QVERIFY(theirs.open(QIODevice::ReadOnly));
+        QCOMPARE(theirs.readAll(), QByteArray("theirs"));
+        QCOMPARE(DataFolder::chosen(table.dir.filePath(".omasheet-window.ini")), f + "/Shared");
+
+        // Cancelled: nothing happens.
+        backend.chooseDataFolder();
+        emit picker.openSelected(QUrl::fromLocalFile(f + "/empty"));
+        backend.cancelDataFolder();
+        QVERIFY(backend.pendingFolder().isEmpty());
+        QCOMPARE(restart.count(), 2);
+        QVERIFY(QDir(f + "/empty").isEmpty());
+    }
+
+    void restoringABackupReloadsTheApp() {
+        Table table;
+        Backend backend(table.store(), table.helper());
+        QVERIFY(backend.changeHp("7"));           // the session log has a line
+        QVERIFY(!backend.backUpIfChanged("start").isEmpty());
+        const QString name = backend.backups().first().toMap().value("name").toString();
+        const int hp = table.character("hollis").value("hp").toObject().value("current").toInt();
+        QVERIFY(backend.changeHp("10"));
+        QCOMPARE(table.character("hollis").value("hp").toObject().value("current").toInt(), hp - 10);
+
+        backend.restoreBackup(name);
+        QCOMPARE(backend.dataNote().value("kind").toString(), QString("restored"));
+        QCOMPARE(table.character("hollis").value("hp").toObject().value("current").toInt(), hp);
+        QCOMPARE(backend.character().value("hp").toMap().value("current").toInt(), hp);
+        // What was there before the restore is a backup of its own.
+        QCOMPARE(backend.backups().size(), 2);
+        QCOMPARE(backend.backups().first().toMap().value("reason").toString(), QString("beforeRestore"));
+
+        // A backup now has the restored state; a second one, nothing new.
+        backend.backUpNow();
+        QCOMPARE(backend.dataNote().value("kind").toString(), QString("backedUp"));
+        QCOMPARE(backend.backups().size(), 3);
+        backend.backUpNow();
+        QCOMPARE(backend.dataNote().value("kind").toString(), QString("unchanged"));
+        QCOMPARE(backend.backups().size(), 3);
     }
 
     void settingsKeepKeysApart() {

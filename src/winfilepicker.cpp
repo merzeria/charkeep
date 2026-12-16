@@ -34,6 +34,7 @@ void WinFilePicker::openImage() {
     if (m_open)
         return;
     m_image = true;
+    m_folder = false;
     m_open = true;
     QTimer::singleShot(0, this, &WinFilePicker::show);
 }
@@ -42,9 +43,19 @@ void WinFilePicker::openPdf() {
     if (m_open)
         return;
     m_image = false;
+    m_folder = false;
     m_open = true;
     // The dialog runs its own message loop until it closes, so it opens once
     // the key press or click that asked for it has finished.
+    QTimer::singleShot(0, this, &WinFilePicker::show);
+}
+
+void WinFilePicker::openFolder() {
+    if (m_open)
+        return;
+    m_image = false;
+    m_folder = true;
+    m_open = true;
     QTimer::singleShot(0, this, &WinFilePicker::show);
 }
 
@@ -63,20 +74,26 @@ void WinFilePicker::show() {
             const std::wstring name = wide(m_image ? QCoreApplication::translate("PortalFilePicker", "Pictures")
                                                    : QCoreApplication::translate("PortalFilePicker", "PDF character sheets"));
             const COMDLG_FILTERSPEC filter[] = {{name.c_str(), m_image ? L"*.jpg;*.jpeg;*.png;*.webp" : L"*.pdf"}};
-            dialog->SetFileTypes(1, filter);
-            dialog->SetDefaultExtension(m_image ? L"jpg" : L"pdf");
-            const std::wstring title = wide(m_image ? tr("Choose a picture") : tr("Add a character sheet"));
-            const std::wstring add = wide(m_image ? tr("Use") : tr("Add"));
+            if (!m_folder) {
+                dialog->SetFileTypes(1, filter);
+                dialog->SetDefaultExtension(m_image ? L"jpg" : L"pdf");
+            }
+            const std::wstring title = wide(m_folder ? tr("Choose a folder for your characters")
+                                            : m_image ? tr("Choose a picture") : tr("Add a character sheet"));
+            const std::wstring add = wide(m_image || m_folder ? tr("Use") : tr("Add"));
             dialog->SetTitle(title.c_str());
             dialog->SetOkButtonLabel(add.c_str());
             DWORD options = 0;
             dialog->GetOptions(&options);
-            dialog->SetOptions(options | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST | FOS_PATHMUSTEXIST);
+            dialog->SetOptions(options | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST
+                               | (m_folder ? FOS_PICKFOLDERS : FOS_FILEMUSTEXIST));
             // Sheets arrive by download, so that's where it starts, the first
-            // time; afterwards Windows remembers the last folder.
-            Com<IShellItem> downloads;
-            if (SUCCEEDED(SHGetKnownFolderItem(FOLDERID_Downloads, KF_FLAG_DEFAULT, nullptr, IID_PPV_ARGS(&downloads))))
-                dialog->SetDefaultFolder(downloads.p);
+            // time; afterwards Windows remembers the last folder. A folder
+            // for the characters starts at Documents, where OneDrive lives.
+            Com<IShellItem> start;
+            if (SUCCEEDED(SHGetKnownFolderItem(m_folder ? FOLDERID_Documents : FOLDERID_Downloads, KF_FLAG_DEFAULT,
+                                               nullptr, IID_PPV_ARGS(&start))))
+                dialog->SetDefaultFolder(start.p);
 
             QWindow *owner = QGuiApplication::focusWindow();
             if (!owner && !QGuiApplication::topLevelWindows().isEmpty())

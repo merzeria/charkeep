@@ -90,7 +90,7 @@ QByteArray portalPathBytes(const QString &path) {
 }
 
 // Sheets from D&D Beyond and the like usually arrive in Downloads.
-QString openFolder() {
+QString startFolder() {
     const QString downloads = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
     return QDir(downloads).exists() ? downloads : QDir::homePath();
 }
@@ -122,11 +122,15 @@ void PortalFilePicker::closePendingRequest() {
                                        QStringLiteral("org.freedesktop.portal.Request"), QStringLiteral("Close")));
 }
 
-void PortalFilePicker::openPdf() { open(false); }
+void PortalFilePicker::openPdf() { open(Kind::Pdf); }
 
-void PortalFilePicker::openImage() { open(true); }
+void PortalFilePicker::openImage() { open(Kind::Image); }
 
-void PortalFilePicker::open(bool image) {
+void PortalFilePicker::openFolder() { open(Kind::Folder); }
+
+void PortalFilePicker::open(Kind kind) {
+    const bool image = kind == Kind::Image;
+    const bool folder = kind == Kind::Folder;
     // A request whose Response never arrives (the portal crashed or was
     // killed with the dialog up) must not wedge every later dialog behind
     // it: close the stuck one best-effort and replace it.
@@ -144,13 +148,19 @@ void PortalFilePicker::open(bool image) {
     }
 
     QVariantMap options;
-    options.insert(QStringLiteral("accept_label"), image ? tr("Use") : tr("Add"));
+    options.insert(QStringLiteral("accept_label"), image || folder ? tr("Use") : tr("Add"));
     options.insert(QStringLiteral("modal"), true);
     options.insert(QStringLiteral("multiple"), false);
-    options.insert(QStringLiteral("current_folder"), portalPathBytes(openFolder()));
-    const PortalFileFilter filter = image ? imageFilter() : pdfFilter();
-    options.insert(QStringLiteral("filters"), QVariant::fromValue(PortalFileFilters{filter}));
-    options.insert(QStringLiteral("current_filter"), QVariant::fromValue(filter));
+    if (folder) {
+        // A folder, not a file in it (FileChooser version 3 and later).
+        options.insert(QStringLiteral("directory"), true);
+        options.insert(QStringLiteral("current_folder"), portalPathBytes(QDir::homePath()));
+    } else {
+        options.insert(QStringLiteral("current_folder"), portalPathBytes(startFolder()));
+        const PortalFileFilter filter = image ? imageFilter() : pdfFilter();
+        options.insert(QStringLiteral("filters"), QVariant::fromValue(PortalFileFilters{filter}));
+        options.insert(QStringLiteral("current_filter"), QVariant::fromValue(filter));
+    }
 
     // Subscribe to the Response signal at the request path the portal will
     // derive from our handle_token *before* making the call, so a response
@@ -170,7 +180,10 @@ void PortalFilePicker::open(bool image) {
 
     const int generation = ++m_pendingGeneration;
     auto *watcher = new QDBusPendingCallWatcher(
-        portal.asyncCall(QStringLiteral("OpenFile"), QString(), image ? tr("Choose a picture") : tr("Add a character sheet"), options),
+        portal.asyncCall(QStringLiteral("OpenFile"), QString(),
+                         folder ? tr("Choose a folder for your characters")
+                                : image ? tr("Choose a picture") : tr("Add a character sheet"),
+                         options),
         this);
     m_pendingWatcher = watcher;
 

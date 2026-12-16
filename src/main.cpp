@@ -6,6 +6,7 @@
 #include <QGuiApplication>
 #include <QIcon>
 #include <QKeySequence>
+#include <QProcess>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QWindow>
@@ -85,6 +86,16 @@ int main(int argc, char *argv[]) {
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;
+    if (!looking)
+        backend.startAutoBackups();
+    // A new data folder: the app starts again on it, on the same character.
+    // The new one listens under the new folder's name, so it doesn't hand
+    // itself back to this one.
+    QObject::connect(&backend, &Backend::restartWanted, &app, [&] {
+        const QString id = backend.character().value("id").toString();
+        QProcess::startDetached(QCoreApplication::applicationFilePath(), id.isEmpty() ? QStringList() : QStringList{id});
+        QCoreApplication::quit();
+    });
     QObject::connect(&instance, &SingleInstance::messageReceived, &app, [&](const QString &id) {
         // Not while a character is being built: that would leave it.
         if (!id.isEmpty() && !builder.active())

@@ -126,6 +126,12 @@ A character with several classes shows them as "Fighter 3 / Wizard 2", read that
 
 It works with the official fillable 5e sheet and with D&D Beyond's PDF exports. Characters without a sheet level up in the character list only. G opens rpgbot.net's guide to the character's class, for what to pick.
 
+## Backups and where characters are kept
+
+Omasheet backs up the characters, their pictures and sheets, the session log and the fight each time it opens, every two hours while it's open, and before a level-up, whenever something changed since the last backup. The newest 20 are kept in a `backups` folder beside the characters. **Settings → Restore…** puts one back: everything as it was then, after backing up what's there now so that can be had again. *Back up now* makes one there and then.
+
+Characters live in `Documents/Omasheet` unless **Settings → Change…** chooses another folder, such as one OneDrive or Dropbox keeps, which backs them up and has them on other computers too. Everything is copied there, backups included, and the old folder is left as it was; a folder that already has characters (from another computer) is used as it is, with nothing copied over it. Omasheet then starts again on the new folder. The Omarchy bar plugin keeps reading `Documents/Omasheet`.
+
 ## Shortcuts
 
 These are the keys as they come; Settings changes them, and the buttons and **?** follow.
@@ -194,7 +200,7 @@ These are the keys as they come; Settings changes them, and the buttons and **?*
 
 Omasheet also runs on Windows, for players at the table who don't use Omarchy. Download `Omasheet-windows-x64.zip` from the [latest release](https://github.com/merzeria/omasheet/releases/latest), unpack it anywhere (a USB stick works), and run `Omasheet.exe`. It needs no installer, and has Python and pypdf inside.
 
-Characters are kept in `Documents\Omasheet`, as on Linux, so the folder can be copied between computers. *Add from PDF*, under the character list or in the ☰ menu, adds a character from their PDF sheet. For using it with the mouse, choose *Mouse* in Settings (see [Mouse or keyboard](#mouse-or-keyboard)). The app follows the Windows display language, light or dark mode, and accent colour, and uses the [Inter](https://rsms.me/inter/) font, which is bundled under the SIL Open Font License.
+Characters are kept in `Documents\Omasheet`, as on Linux, or in a folder of your choosing, such as OneDrive's (see [Backups](#backups-and-where-characters-are-kept)). *Add from PDF*, under the character list or in the ☰ menu, adds a character from their PDF sheet. For using it with the mouse, choose *Mouse* in Settings (see [Mouse or keyboard](#mouse-or-keyboard)). The app follows the Windows display language, light or dark mode, and accent colour, and uses the [Inter](https://rsms.me/inter/) font, which is bundled under the SIL Open Font License.
 
 Windows may warn about an app from an unknown publisher the first time, since the build isn't signed: choose *More info*, then *Run anyway*.
 
