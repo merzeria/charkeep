@@ -211,6 +211,8 @@ class FakePicker : public FilePicker {
 public:
     int asked = 0;
     void openPdf() override { ++asked; }
+    void openImage() override { ++images; }
+    int images = 0;
 };
 
 // A fighter at level 3 going to 4: an ASI, and a subclass the app doesn't
@@ -1271,6 +1273,72 @@ private slots:
         // A pick with nothing chosen, followed by species traits, names nothing.
         const QJsonArray none{section("Rogue Features", {feature("Rogue Subclass")}), section("Elf Species Traits", {})};
         QVERIFY(Character::subclassesOnSheet(none).isEmpty());
+    }
+
+    void picturesAreCopiedAndCropped() {
+        Table table;
+        Backend backend(table.store(), table.helper());
+        backend.selectId("hollis");
+        // A tall picture: red on top (the head), blue below.
+        QTemporaryDir outside;
+        QImage tall(400, 600, QImage::Format_RGB32);
+        tall.fill(Qt::blue);
+        for (int y = 0; y < 300; ++y)
+            for (int x = 0; x < 400; ++x)
+                tall.setPixel(x, y, qRgb(255, 0, 0));
+        const QString source = outside.filePath("portrait.jpeg");
+        QVERIFY(tall.save(source, "JPEG", 95));
+        QVERIFY(backend.setPicture("portrait", QUrl::fromLocalFile(source)));
+        QVERIFY(QFileInfo::exists(source));  // the user's file stays
+
+        auto picture = [&] { return table.character("hollis").value("build").toObject().value("picture").toObject(); };
+        const QString portrait = picture().value("portrait").toString();
+        QVERIFY(portrait.startsWith("pictures/hollis-portrait-") && portrait.endsWith(".jpg"));
+        QVERIFY(picture().value("token").toString().endsWith(".png"));
+        QCOMPARE(picture().value("crop").toObject().value("y").toDouble(), 0.4);
+        const QString token = picture().value("token").toString();
+        const QString folder = QFileInfo(table.store()).absolutePath() + "/";
+        QImage small(folder + token);
+        QCOMPARE(small.size(), QSize(320, 320));
+        QCOMPARE(qAlpha(small.pixel(0, 0)), 0);       // round: the corners are clear
+        QCOMPARE(qAlpha(small.pixel(160, 160)), 255);
+        // The list entry carries file URLs.
+        const QVariantMap shown = backend.character().value("pictures").toMap();
+        QCOMPARE(shown.value("token").toString(), QUrl::fromLocalFile(folder + token).toString());
+
+        // Moving the crop to the top makes the token red, and the old one goes.
+        backend.setPortraitCrop(0.5, 0.0, 0.5);
+        const QString moved = picture().value("token").toString();
+        QVERIFY(moved != token);
+        QVERIFY(!QFileInfo::exists(folder + token));
+        QCOMPARE(QColor(QImage(folder + moved).pixel(160, 160)).red() > 200, true);
+        backend.setPortraitCrop(0.5, 1.0, 0.5);
+        QCOMPARE(QColor(QImage(folder + picture().value("token").toString()).pixel(160, 160)).blue() > 200, true);
+
+        // A full picture alongside keeps the portrait's token.
+        const QString kept = picture().value("token").toString();
+        QVERIFY(backend.setPicture("full", QUrl::fromLocalFile(source)));
+        QCOMPARE(picture().value("token").toString(), kept);
+        QVERIFY(picture().value("full").toString().startsWith("pictures/hollis-full-"));
+        // Without the portrait, the token comes from the full picture.
+        backend.removePicture("portrait");
+        QVERIFY(!QFileInfo::exists(folder + portrait));
+        QVERIFY(!QFileInfo::exists(folder + kept));
+        QVERIFY(!picture().value("token").toString().isEmpty());
+        QCOMPARE(picture().value("crop").toObject().value("y").toDouble(), 0.2);
+        backend.removePicture("full");
+        QVERIFY(!table.character("hollis").value("build").toObject().contains("picture"));
+        QCOMPARE(QDir(folder + "pictures").entryList(QDir::Files).size(), 0);
+
+        // Not a picture, whatever its name: refused, nothing copied.
+        const QString fake = outside.filePath("fake.jpg");
+        write(fake, "not an image");
+        QVERIFY(!backend.setPicture("portrait", QUrl::fromLocalFile(fake)));
+        QCOMPARE(QDir(folder + "pictures").entryList(QDir::Files).size(), 0);
+        // A path edited by hand to point elsewhere is never shown or removed.
+        QVERIFY(backend.picturesOf(QVariantMap{{"id", "hollis"},
+                                               {"build", QVariantMap{{"picture", QVariantMap{{"full", "../characters.json"}}}}}})
+                    .value("full").isNull());
     }
 
     void builderAssignsScoresByTheRules() {

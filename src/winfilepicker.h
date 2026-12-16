@@ -12,8 +12,10 @@ public:
     explicit WinFilePicker(QObject *parent = nullptr) : FilePicker(parent) {}
 
     void openPdf() override;
+    void openImage() override;
 
 private:
     void show();
     bool m_open = false;
+    bool m_image = false;
 };

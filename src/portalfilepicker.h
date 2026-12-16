@@ -18,11 +18,13 @@ public:
     ~PortalFilePicker() override;
 
     void openPdf() override;
+    void openImage() override;
 
 private slots:
     void handleResponse(uint response, const QVariantMap &results);
 
 private:
+    void open(bool image);
     bool connectToRequestPath(const QString &path);
     void clearPending();
     // Best-effort Close of the pending portal request, if there is one.

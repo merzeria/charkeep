@@ -30,9 +30,18 @@ std::wstring wide(const QString &text) {
 
 } // namespace
 
+void WinFilePicker::openImage() {
+    if (m_open)
+        return;
+    m_image = true;
+    m_open = true;
+    QTimer::singleShot(0, this, &WinFilePicker::show);
+}
+
 void WinFilePicker::openPdf() {
     if (m_open)
         return;
+    m_image = false;
     m_open = true;
     // The dialog runs its own message loop until it closes, so it opens once
     // the key press or click that asked for it has finished.
@@ -51,12 +60,13 @@ void WinFilePicker::show() {
         if (FAILED(hr)) {
             error = tr("The desktop's file chooser failed: %1").arg(QString::number(quint32(hr), 16));
         } else {
-            const std::wstring name = wide(QCoreApplication::translate("PortalFilePicker", "PDF character sheets"));
-            const COMDLG_FILTERSPEC filter[] = {{name.c_str(), L"*.pdf"}};
+            const std::wstring name = wide(m_image ? QCoreApplication::translate("PortalFilePicker", "Pictures")
+                                                   : QCoreApplication::translate("PortalFilePicker", "PDF character sheets"));
+            const COMDLG_FILTERSPEC filter[] = {{name.c_str(), m_image ? L"*.jpg;*.jpeg;*.png;*.webp" : L"*.pdf"}};
             dialog->SetFileTypes(1, filter);
-            dialog->SetDefaultExtension(L"pdf");
-            const std::wstring title = wide(tr("Add a character sheet"));
-            const std::wstring add = wide(tr("Add"));
+            dialog->SetDefaultExtension(m_image ? L"jpg" : L"pdf");
+            const std::wstring title = wide(m_image ? tr("Choose a picture") : tr("Add a character sheet"));
+            const std::wstring add = wide(m_image ? tr("Use") : tr("Add"));
             dialog->SetTitle(title.c_str());
             dialog->SetOkButtonLabel(add.c_str());
             DWORD options = 0;

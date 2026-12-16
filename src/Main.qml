@@ -40,8 +40,8 @@ ApplicationWindow {
                               : view === "spells" ? spellsView : null
     // Letter keys are off while a text field has the keyboard, or typing a
     // spell's name would roll hit points.
-    readonly property bool typing: activeFocusItem instanceof TextInput
-    readonly property bool asking: help.opened || quitDialog.opened || (equipmentView.picking === true) || overviewPage.asking || featuresView.asking || spellsView.asking
+    readonly property bool typing: activeFocusItem instanceof TextInput || activeFocusItem instanceof TextEdit
+    readonly property bool asking: help.opened || quitDialog.opened || pictureView.opened || (equipmentView.picking === true) || overviewPage.asking || featuresView.asking || spellsView.asking
     readonly property bool hasSheet: (character.pdf || "") !== ""
 
     function abilityName(key) {
@@ -241,6 +241,7 @@ ApplicationWindow {
     }
     Shortcut { sequence: "/"; enabled: !win.typing && (backend.leveling || builder.active || win.view === "features" || win.view === "spells"); onActivated: win.call("focusSearch") }
     Shortcut { sequence: "O"; enabled: win.free && win.hasSheet; onActivated: backend.openSheet() }
+    Shortcut { sequence: "V"; enabled: win.free && backend.current >= 0 && win.view !== "features" && win.view !== "spells"; onActivated: pictureView.open() }
 
     // Right-to-left languages mirror the window; the Translator sets the
     // application's layout direction.
@@ -311,10 +312,21 @@ ApplicationWindow {
                             radius: Math.min(4, theme.radius)
                             color: index === backend.current ? theme.colors.selection : "transparent"
 
-                            ColumnLayout {
+                            RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 12
+                                anchors.leftMargin: 10
                                 anchors.rightMargin: 12
+                                spacing: 10
+
+                            Portrait {
+                                size: 38
+                                name: modelData.name
+                                source: (modelData.pictures || {}).token || ""
+                            }
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
                                 spacing: 2
 
                                 Item { Layout.fillHeight: true }
@@ -353,6 +365,7 @@ ApplicationWindow {
                                     elide: Text.ElideRight
                                 }
                                 Item { Layout.fillHeight: true }
+                            }
                             }
                             MouseArea {
                                 anchors.fill: parent
@@ -433,6 +446,23 @@ ApplicationWindow {
                                 Material.roundedScale: theme.radius
                                 focusPolicy: Qt.NoFocus
                                 onClicked: backend.listOpen = true
+                            }
+                            // The portrait: a click (or V) shows the pictures.
+                            Portrait {
+                                objectName: "headerPortrait"
+                                size: 64
+                                name: win.character.name || ""
+                                source: (win.character.pictures || {}).token || ""
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    enabled: !builder.active
+                                    onClicked: pictureView.open()
+                                }
+                                ToolTip.visible: portraitHover.hovered
+                                ToolTip.text: qsTr("Pictures  (V)")
+                                ToolTip.delay: 600
+                                HoverHandler { id: portraitHover }
                             }
                             ColumnLayout {
                                 Layout.fillWidth: true
@@ -592,6 +622,8 @@ ApplicationWindow {
     // The wizard's current page, for the window's keys.
     property alias wizardLoader: wizard.loader
 
+    Picture { id: pictureView }
+
     Popup {
         id: help
         objectName: "help"
@@ -629,6 +661,7 @@ ApplicationWindow {
                     { keys: "F", action: qsTr("Switch between ability scores and a feat") },
                     { keys: "/", action: qsTr("Search the list") },
                     { keys: "O", action: qsTr("Open the character's sheet") },
+                    { keys: "V", action: qsTr("The character's pictures: portrait and full picture") },
                     { keys: "?", action: qsTr("Show or hide the shortcuts") },
                     { keys: "C", action: qsTr("Hide or show the character list") },
                     { keys: "F", action: qsTr("The character's features, and what they do") },

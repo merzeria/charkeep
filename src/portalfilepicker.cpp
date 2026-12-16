@@ -72,6 +72,13 @@ PortalFileFilter pdfFilter() {
             {{1, QStringLiteral("application/pdf")}, {0, QStringLiteral("*.pdf")}, {0, QStringLiteral("*.PDF")}}};
 }
 
+PortalFileFilter imageFilter() {
+    return {QCoreApplication::translate("PortalFilePicker", "Pictures"),
+            {{1, QStringLiteral("image/jpeg")}, {1, QStringLiteral("image/png")}, {1, QStringLiteral("image/webp")},
+             {0, QStringLiteral("*.jpg")}, {0, QStringLiteral("*.jpeg")}, {0, QStringLiteral("*.png")}, {0, QStringLiteral("*.webp")},
+             {0, QStringLiteral("*.JPG")}, {0, QStringLiteral("*.JPEG")}, {0, QStringLiteral("*.PNG")}, {0, QStringLiteral("*.WEBP")}}};
+}
+
 QString portalToken() {
     return QStringLiteral("omasheet_%1").arg(QRandomGenerator::global()->generate());
 }
@@ -115,7 +122,11 @@ void PortalFilePicker::closePendingRequest() {
                                        QStringLiteral("org.freedesktop.portal.Request"), QStringLiteral("Close")));
 }
 
-void PortalFilePicker::openPdf() {
+void PortalFilePicker::openPdf() { open(false); }
+
+void PortalFilePicker::openImage() { open(true); }
+
+void PortalFilePicker::open(bool image) {
     // A request whose Response never arrives (the portal crashed or was
     // killed with the dialog up) must not wedge every later dialog behind
     // it: close the stuck one best-effort and replace it.
@@ -133,12 +144,13 @@ void PortalFilePicker::openPdf() {
     }
 
     QVariantMap options;
-    options.insert(QStringLiteral("accept_label"), tr("Add"));
+    options.insert(QStringLiteral("accept_label"), image ? tr("Use") : tr("Add"));
     options.insert(QStringLiteral("modal"), true);
     options.insert(QStringLiteral("multiple"), false);
     options.insert(QStringLiteral("current_folder"), portalPathBytes(openFolder()));
-    options.insert(QStringLiteral("filters"), QVariant::fromValue(PortalFileFilters{pdfFilter()}));
-    options.insert(QStringLiteral("current_filter"), QVariant::fromValue(pdfFilter()));
+    const PortalFileFilter filter = image ? imageFilter() : pdfFilter();
+    options.insert(QStringLiteral("filters"), QVariant::fromValue(PortalFileFilters{filter}));
+    options.insert(QStringLiteral("current_filter"), QVariant::fromValue(filter));
 
     // Subscribe to the Response signal at the request path the portal will
     // derive from our handle_token *before* making the call, so a response
@@ -158,7 +170,8 @@ void PortalFilePicker::openPdf() {
 
     const int generation = ++m_pendingGeneration;
     auto *watcher = new QDBusPendingCallWatcher(
-        portal.asyncCall(QStringLiteral("OpenFile"), QString(), tr("Add a character sheet"), options), this);
+        portal.asyncCall(QStringLiteral("OpenFile"), QString(), image ? tr("Choose a picture") : tr("Add a character sheet"), options),
+        this);
     m_pendingWatcher = watcher;
 
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, generation]() {

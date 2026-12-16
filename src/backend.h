@@ -225,6 +225,14 @@ public:
     // Reads them for the current character, unless they're read already and
     // the sheet hasn't changed since.
     Q_INVOKABLE void loadTraits();
+    // The character's pictures (pictures.cpp): a portrait, a full picture,
+    // and the portrait's round crop.
+    Q_INVOKABLE void choosePicture(const QString &kind);
+    Q_INVOKABLE bool setPicture(const QString &kind, const QUrl &url);
+    Q_INVOKABLE void setPortraitCrop(double x, double y, double size);
+    Q_INVOKABLE void removePicture(const QString &kind);
+    // File URLs for a stored character's pictures, as its list entry has them.
+    QVariantMap picturesOf(const QVariantMap &c) const;
     // The level-up's first step: which class gains the levels. Each option
     // is {name, level, own, chosen, missing: abilities short of 13}.
     Q_INVOKABLE void chooseLevelClass(const QString &name);
@@ -277,6 +285,10 @@ signals:
 
 private:
     void rememberSheetStyles(const QString &id, const QString &pdf, const QJsonArray &sections);
+    QString picturesFolder() const;
+    QString pictureFile(const QString &id, const QString &stored) const;
+    void removePictureFile(const QString &id, const QString &stored);
+    QString makeToken(const QString &id, const QString &file, const QJsonObject &crop);
     void rememberSheetSubclasses(const QString &id, const QString &pdf, const QJsonArray &sections);
     void load();
     void watch();
@@ -360,6 +372,8 @@ private:
     QVariantMap m_notice;
     QString m_sheetFolder;
     FilePicker *m_picker = nullptr;
+    // What the open file chooser is for: "portrait" or "full", or a sheet.
+    QString m_pickFor;
     QTimer m_sheetWrite;
     QStringList m_sheetWrites;
 };

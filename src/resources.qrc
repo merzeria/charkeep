@@ -2,6 +2,8 @@
     <qresource prefix="/">
         <file alias="Main.qml">Main.qml</file>
         <file alias="Overview.qml">Overview.qml</file>
+        <file alias="Portrait.qml">Portrait.qml</file>
+        <file alias="Picture.qml">Picture.qml</file>
         <file alias="Wizard.qml">Wizard.qml</file>
         <file alias="ChoiceCard.qml">ChoiceCard.qml</file>
         <file alias="Pill.qml">Pill.qml</file>

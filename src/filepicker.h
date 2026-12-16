@@ -14,6 +14,8 @@ public:
 
     // A character sheet to add: one PDF.
     virtual void openPdf() = 0;
+    // A picture of the character: one JPEG, PNG or WebP.
+    virtual void openImage() = 0;
 
 signals:
     void openSelected(const QUrl &url);

@@ -428,13 +428,18 @@ void Backend::setFilePicker(FilePicker *picker) {
     if (!picker)
         return;
     connect(picker, &FilePicker::openSelected, this, [this](const QUrl &url) {
-        if (url.isLocalFile())
+        const QString kind = std::exchange(m_pickFor, QString());
+        if (!kind.isEmpty())
+            setPicture(kind, url);
+        else if (url.isLocalFile())
             importPdf(url.toLocalFile());
     });
     connect(picker, &FilePicker::failed, this, [this](const QString &) { fail("file-chooser"); });
 }
 
 void Backend::addFromPdf() {
-    if (m_picker && !m_leveling)
+    if (m_picker && !m_leveling) {
+        m_pickFor.clear();
         m_picker->openPdf();
+    }
 }

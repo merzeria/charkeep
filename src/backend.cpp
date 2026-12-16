@@ -212,6 +212,7 @@ void Backend::load() {
             c["levelNow"] = levelOf(c);
             c["sheetLevel"] = sheetLevelOf(c);
             c["due"] = levelOf(c) > sheetLevelOf(c);
+            c["pictures"] = picturesOf(c);
             list << c;
             if (list.size() >= kMaxCharacters)
                 break;
