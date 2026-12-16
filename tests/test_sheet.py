@@ -9,6 +9,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 # Importing sheet.py would leave a __pycache__ in the source tree.
 sys.dont_write_bytecode = True
@@ -614,6 +615,35 @@ You reroll one die.
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PublishNew(unittest.TestCase):
+    def test_failed_copy_leaves_nothing(self):
+        with tempfile.TemporaryDirectory() as d:
+            tmp, path = os.path.join(d, "staged.pdf"), os.path.join(d, "sheet.pdf")
+            with open(tmp, "wb") as f:
+                f.write(b"%PDF-1.7 whole")
+            # No hard links here, and the copy breaks halfway.
+            def broken_copy(source, target):
+                target.write(b"%PDF-1.7 ha")
+                raise OSError("disk full")
+            with mock.patch.object(sheet.os, "link", side_effect=OSError("no links")), \
+                 mock.patch.object(sheet.shutil, "copyfileobj", side_effect=broken_copy):
+                with self.assertRaises(OSError):
+                    sheet.publish_new(tmp, path)
+            self.assertFalse(os.path.exists(path))
+            self.assertTrue(os.path.exists(tmp))
+            # The retry goes through.
+            with mock.patch.object(sheet.os, "link", side_effect=OSError("no links")):
+                sheet.publish_new(tmp, path)
+            with open(path, "rb") as f:
+                self.assertEqual(f.read(), b"%PDF-1.7 whole")
+            # A file already there is refused, and left as it was.
+            with mock.patch.object(sheet.os, "link", side_effect=OSError("no links")):
+                with self.assertRaises(FileExistsError):
+                    sheet.publish_new(tmp, path)
+            with open(path, "rb") as f:
+                self.assertEqual(f.read(), b"%PDF-1.7 whole")
 
 
 class Multiclass(unittest.TestCase):

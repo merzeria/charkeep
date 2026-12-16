@@ -2430,15 +2430,7 @@ def cmd_fill(path, data, source=None):
         with os.fdopen(fd, "wb") as handle:
             writer.write(handle)
         os.chmod(tmp, 0o644 & ~current_umask())
-        try:
-            os.link(tmp, path)  # fails rather than replace a file that appeared meanwhile
-        except FileExistsError:
-            raise
-        except OSError:
-            # A drive without hard links (FAT, as on many USB sticks): create
-            # the file exclusively instead, which fails the same way.
-            with open(tmp, "rb") as source, open(path, "xb") as target:
-                shutil.copyfileobj(source, target)
+        publish_new(tmp, path)
     except FileExistsError:
         return fail("exists", path)
     except Exception as error:
@@ -2447,6 +2439,35 @@ def cmd_fill(path, data, source=None):
         if os.path.exists(tmp):
             os.unlink(tmp)
     return out({"ok": True, "path": path, "notes": notes, "stats": stats_after(path)})
+
+
+def publish_new(tmp, path):
+    """Put the staged file tmp in place as path, a new file: never replacing
+    one, and never leaving a partial one behind."""
+    try:
+        os.link(tmp, path)  # fails rather than replace a file that appeared meanwhile
+        return
+    except FileExistsError:
+        raise
+    except OSError:
+        pass
+    # A drive without hard links (FAT, as on many USB sticks): create the file
+    # exclusively instead, which fails the same way. If the copy then fails,
+    # the file this made is removed, so a retry isn't refused by a corrupt
+    # sheet; a file that was already there is never touched.
+    with open(tmp, "rb") as source:
+        target = open(path, "xb")
+        try:
+            with target:
+                shutil.copyfileobj(source, target)
+                target.flush()
+                os.fsync(target.fileno())
+        except BaseException:
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+            raise
 
 
 def current_umask():
