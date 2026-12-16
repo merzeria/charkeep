@@ -397,20 +397,93 @@ void Backend::startLevelUp() {
     m_steps.clear();
     m_step = 0;
     m_choices = {{"asiMode", "scores"}};
+    m_result.clear();
+    clearError();
+    emit resultChanged();
+    // The levels go to the character's first class, unless another is chosen.
+    m_levelClass = Character::classesOf(QJsonObject::fromVariantMap(c)).at(0).toObject().value("name").toString();
+    requestPlan();
+}
+
+// The plan for the class the levels go to, from its own level: features,
+// ability increases, subclass and spells follow the class's levels, while
+// XP, the proficiency bonus and the sheet follow the total.
+void Backend::requestPlan() {
+    const QVariantMap c = character();
+    m_classFrom = 0;
+    for (const QJsonValue &v : Character::classesOf(QJsonObject::fromVariantMap(c)))
+        if (Character::slug(v.toObject().value("name").toString()) == Character::slug(m_levelClass))
+            m_classFrom = v.toObject().value("level").toInt();
+    m_classTo = std::min(20, m_classFrom + (m_to - m_from));
+    m_plan.clear();
+    m_steps = {QStringLiteral("class")};
     m_subclasses.clear();
     m_feats.clear();
     m_spells.clear();
     m_spellsFor.clear();
-    m_result.clear();
-    clearError();
-    emit resultChanged();
+    for (const char *key : {"hp", "asi", "feat", "subclass", "spells"})
+        m_choices.remove(key);
+    m_choices["asiMode"] = "scores";
     emit listsChanged();
     emit wizardChanged();
     const QString pdf = c.value("pdf").toString();
+    const int session = m_session;
     run("plan",
-        {"plan", pdf.isEmpty() ? "-" : pdf, "--class", c.value("className").toString(), "--rules", rules(), "--from",
-         QString::number(m_from), "--to", QString::number(m_to)},
-        [this](const QJsonObject &reply) { planArrived(reply.value("plan").toObject().toVariantMap()); });
+        {"plan", pdf.isEmpty() ? "-" : pdf, "--class", m_levelClass, "--rules", rules(), "--from",
+         QString::number(m_classFrom), "--to", QString::number(m_classTo)},
+        [this, session](const QJsonObject &reply) {
+            if (session == m_session)
+                planArrived(reply.value("plan").toObject().toVariantMap());
+        });
+}
+
+void Backend::chooseLevelClass(const QString &name) {
+    const QString known = Character::classData(name).isEmpty() ? QString() : name.trimmed();
+    if (!m_leveling || known.isEmpty() || m_loading.contains("plan")
+        || Character::slug(known) == Character::slug(m_levelClass))
+        return;
+    m_levelClass = known;
+    ++m_session;
+    requestPlan();
+}
+
+QVariantList Backend::levelClassOptions() const {
+    const QJsonObject c = QJsonObject::fromVariantMap(character());
+    if (!m_leveling || c.isEmpty())
+        return {};
+    // Multiclassing needs 13 in the abilities of the classes the character
+    // has and of the new one; a warning, as tables bend it.
+    QHash<QString, int> scores;
+    const QJsonObject abilities = Character::derive(c).value("abilities").toObject();
+    for (const QString &a : kAbilities)
+        scores[a] = abilities.value(a).toObject().value("score").toInt(10);
+    const QJsonArray have = Character::classesOf(c);
+    QStringList ownMissing;
+    if (have.size() >= 1)
+        for (const QJsonValue &v : have)
+            ownMissing += Character::missingForClass(v.toObject().value("name").toString(), scores);
+    QVariantList out;
+    QStringList seen;
+    for (const QJsonValue &v : have) {
+        const QString name = v.toObject().value("name").toString();
+        seen << Character::slug(name);
+        out << QVariantMap{{"name", name}, {"level", v.toObject().value("level").toInt()}, {"own", true},
+                           {"chosen", Character::slug(name) == Character::slug(m_levelClass)}, {"missing", QStringList()}};
+    }
+    QStringList names = Character::rules().value("classes").toObject().keys();
+    std::sort(names.begin(), names.end());
+    for (const QString &key : names) {
+        if (seen.contains(key))
+            continue;
+        QStringList missing = Character::missingForClass(key, scores);
+        for (const QString &m : ownMissing)
+            if (!missing.contains(m))
+                missing << m;
+        const QString name = key.left(1).toUpper() + key.mid(1);
+        out << QVariantMap{{"name", name}, {"level", 0}, {"own", false},
+                           {"chosen", key == Character::slug(m_levelClass)}, {"missing", missing}};
+    }
+    return out;
 }
 
 void Backend::cancelLevelUp() {
@@ -450,8 +523,11 @@ void Backend::planArrived(const QVariantMap &plan) {
         m_plan["hpExtraPerLevel"] = extra;
         m_plan["hpAverage"] = std::max(1, die / 2 + 1 + con + extra) * gained;
     }
+    // The proficiency bonus follows the character's total level.
+    m_plan["profFrom"] = 2 + (std::max(1, m_from) - 1) / 4;
+    m_plan["profTo"] = 2 + (std::max(1, m_to) - 1) / 4;
     updateSteps();
-    const QString className = character().value("className").toString();
+    const QString className = m_levelClass;
     if (m_steps.contains("asi"))
         run("feats", {"feats", "-", "--rules", rules()}, [this](const QJsonObject &reply) {
             m_feats = reply.value("feats").toArray().toVariantList();
@@ -468,19 +544,22 @@ void Backend::planArrived(const QVariantMap &plan) {
 
 void Backend::updateSteps() {
     const QString was = stepName();
-    QStringList steps;
+    QStringList steps{QStringLiteral("class")};
     if (m_plan.value("hitDie").toInt() > 0)
         steps << "hp";
     for (const QVariant &reminder : m_plan.value("reminders").toList()) {
         const QVariantMap r = reminder.toMap();
-        if (r.value("kind") == "asi" && r.value("level").toInt() == m_to && !steps.contains("asi"))
+        if (r.value("kind") == "asi" && r.value("level").toInt() == m_classTo && !steps.contains("asi"))
             steps << "asi";
     }
     // A subclass picked earlier, but never told to the app, is asked for
     // once, so its later features arrive with their levels.
     const int subclassLevel = m_plan.value("subclassLevel").toInt();
-    const bool known = !character().value("subclass").toMap().value("name").toString().isEmpty();
-    if (!known && subclassLevel > 0 && m_to >= subclassLevel)
+    bool known = false;
+    for (const QJsonValue &v : Character::classesOf(QJsonObject::fromVariantMap(character())))
+        if (Character::slug(v.toObject().value("name").toString()) == Character::slug(m_levelClass))
+            known = !v.toObject().value("subclass").toObject().value("name").toString().isEmpty();
+    if (!known && subclassLevel > 0 && m_classTo >= subclassLevel)
         steps << "subclass";
     if (!spellList().isEmpty() && spellMax() > 0)
         steps << "spells";
@@ -491,7 +570,12 @@ void Backend::updateSteps() {
 
 QString Backend::subclassName() const {
     const QString chosen = m_choices.value("subclass").toMap().value("name").toString();
-    return chosen.isEmpty() ? character().value("subclass").toMap().value("name").toString() : chosen;
+    if (!chosen.isEmpty())
+        return chosen;
+    for (const QJsonValue &v : Character::classesOf(QJsonObject::fromVariantMap(character())))
+        if (Character::slug(v.toObject().value("name").toString()) == Character::slug(m_levelClass))
+            return v.toObject().value("subclass").toObject().value("name").toString();
+    return {};
 }
 
 QString Backend::spellList() const {
@@ -503,7 +587,7 @@ int Backend::spellMax() const {
     const int max = m_plan.value("spellMax").toInt();
     if (max > 0 || !thirdCaster(subclassName()))
         return max;
-    return m_to < 3 ? 0 : m_to < 7 ? 1 : m_to < 13 ? 2 : m_to < 19 ? 3 : 4;
+    return m_classTo < 3 ? 0 : m_classTo < 7 ? 1 : m_classTo < 13 ? 2 : m_classTo < 19 ? 3 : 4;
 }
 
 void Backend::fetchSpells() {
@@ -646,12 +730,12 @@ void Backend::chooseSubclass(const QString &nameOrLink) {
         return;
     clearError();
     run("features",
-        {"features", target, "--class", character().value("className").toString(), "--rules", rules()},
+        {"features", target, "--class", m_levelClass, "--rules", rules()},
         [this](const QJsonObject &reply) {
             QVariantMap subclass = reply.value("subclass").toObject().toVariantMap();
             const int level = m_plan.value("subclassLevel").toInt();
             // Chosen at this very level, rather than told to the app late.
-            subclass["new"] = m_from < level && m_to >= level;
+            subclass["new"] = m_classFrom < level && m_classTo >= level;
             m_choices["subclass"] = subclass;
             updateSteps();
             fetchSpells();
@@ -701,9 +785,9 @@ void Backend::write() {
         finish(c, {}, {QStringLiteral("no-sheet")});
         return;
     }
-    QStringList args{"levelup",  pdf,     "--class", c.value("className").toString(),
-                     "--rules",  rules(), "--from",  QString::number(m_from),
-                     "--to",     QString::number(m_to), "--hp-gain", QString::number(gain)};
+    QStringList args{"levelup",  pdf,     "--class", m_levelClass,
+                     "--rules",  rules(), "--from",  QString::number(m_classFrom),
+                     "--to",     QString::number(m_classTo), "--hp-gain", QString::number(gain)};
     if (c.value("milestone").toBool())
         args << "--milestone";
     else
@@ -713,6 +797,10 @@ void Backend::write() {
         args << "--hp-current" << QString::number(qBound(0, hp.value("current").toInt() + gain, 9999)) << "--hp-temp"
              << QString::number(qBound(0, hp.value("temp").toInt(), 9999));
     args << "--choices" << QString::fromUtf8(QJsonDocument(choices).toJson(QJsonDocument::Compact));
+    // With several classes: the total, and every class for the class box.
+    const QJsonObject after = withLevelClass(QJsonObject::fromVariantMap(c));
+    if (Character::multiclassed(after))
+        args << "--total" << QString::number(m_to) << "--class-text" << Character::classText(after);
     run("write", args, [this, c](const QJsonObject &reply) {
         finish(c, reply.value("written").toObject().toVariantMap(), reply.value("notes").toArray().toVariantList());
     });
@@ -729,12 +817,11 @@ void Backend::finish(const QVariantMap &c, const QVariantMap &written, const QVa
     const QVariantList spells = m_choices.value("spells").toList();
 
     const bool saved = saveCharacter(id, [&](QJsonObject &o) {
+        const QJsonObject sub{{"name", subclass.value("name").toString()}, {"url", subclass.value("url").toString()}};
+        o = withLevelClass(o, subclass.isEmpty() ? QJsonObject() : sub);
         o["sheetLevel"] = to;
         if (o.value("milestone").toBool() && o.value("level").toInt() < to)
             o["level"] = to;
-        if (!subclass.isEmpty())
-            o["subclass"] = QJsonObject{{"name", subclass.value("name").toString()},
-                                        {"url", subclass.value("url").toString()}};
         if (!feat.isEmpty()) {
             QJsonArray feats = o.value("feats").toArray();
             if (feats.size() < 40)
@@ -866,4 +953,50 @@ void Backend::rememberSheetStyles(const QString &id, const QString &pdf, const Q
     });
     if (saved && changed)
         load();
+}
+
+// The character with this level-up's levels in the chosen class: its own
+// level raised, or the class added; a subclass chosen goes on that class.
+QJsonObject Backend::withLevelClass(QJsonObject o, const QJsonObject &subclass) const {
+    QJsonArray list = Character::classesOf(o);
+    const int gained = m_classTo - m_classFrom;
+    bool found = false;
+    for (int i = 0; i < list.size(); ++i) {
+        QJsonObject e = list[i].toObject();
+        if (Character::slug(e.value("name").toString()) != Character::slug(m_levelClass))
+            continue;
+        e["level"] = e.value("level").toInt() + gained;
+        if (!subclass.isEmpty())
+            e["subclass"] = subclass;
+        list[i] = e;
+        found = true;
+    }
+    if (!found)
+        list.append(QJsonObject{{"name", m_levelClass}, {"level", gained}, {"subclass", subclass}});
+    // The first class's subclass stays where it always was.
+    const QJsonObject first = list.at(0).toObject();
+    if (!first.value("subclass").toObject().isEmpty())
+        o["subclass"] = first.value("subclass");
+    QJsonObject build = o.value("build").toObject();
+    if (list.size() > 1) {
+        QJsonArray stored;
+        for (const QJsonValue &v : std::as_const(list)) {
+            QJsonObject e = v.toObject();
+            if (e.value("subclass").toObject().isEmpty())
+                e.remove("subclass");
+            stored.append(e);
+        }
+        build["classes"] = stored;
+    } else {
+        build.remove("classes");
+    }
+    if (build.isEmpty())
+        o.remove("build");
+    else
+        o["build"] = build;
+    int total = 0;
+    for (const QJsonValue &v : std::as_const(list))
+        total += v.toObject().value("level").toInt();
+    o["sheetLevel"] = std::min(20, total);
+    return o;
 }

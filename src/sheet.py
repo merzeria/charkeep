@@ -2511,9 +2511,9 @@ def main(argv):
                                          "--hp-current", "--hp-temp", "--choices", "--class-text", "--total"], ["--milestone"])
             rules = opts["--rules"] if opts["--rules"] in WIKI else "2014"
             class_name = clean(opts["--class"] or "", 40)
-            # A new character's plan goes from level 0, with no sheet yet.
-            first = 0 if command == "plan" and path == "-" else 1
-            level_from, level_to = whole(opts["--from"], first, 20), whole(opts["--to"], 1, 20)
+            # From level 0: a new character's plan, or a class taken up by
+            # multiclassing.
+            level_from, level_to = whole(opts["--from"], 0, 20), whole(opts["--to"], 1, 20)
             if command == "plan":
                 return cmd_plan(path, class_name, rules, level_from, level_to)
             xp = None if "--milestone" in on or opts["--xp"] is None else whole(opts["--xp"], 0, 10_000_000)

@@ -58,7 +58,7 @@ Item {
             objectName: "wizardPage"
             Layout.fillWidth: true
             Layout.fillHeight: true
-            source: ({ hp: "StepHp.qml", asi: "StepAbilities.qml", subclass: "StepSubclass.qml",
+            source: ({ "class": "StepClass.qml", hp: "StepHp.qml", asi: "StepAbilities.qml", subclass: "StepSubclass.qml",
                        spells: "StepSpells.qml", review: "StepReview.qml" })[backend.stepName] || ""
         }
 
@@ -97,7 +97,7 @@ Item {
                 id: nextButton
                 objectName: "nextButton"
                 visible: backend.steps.length > 0
-                text: wizard.last ? qsTr("Write level %1").arg(backend.plan.to || 0) : qsTr("Next")
+                text: wizard.last ? qsTr("Write level %1").arg(backend.targetLevel || backend.plan.to || 0) : qsTr("Next")
                 highlighted: true
                 enabled: backend.canGoOn
                 Material.roundedScale: theme.radius

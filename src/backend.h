@@ -220,6 +220,10 @@ public:
     // Reads them for the current character, unless they're read already and
     // the sheet hasn't changed since.
     Q_INVOKABLE void loadTraits();
+    // The level-up's first step: which class gains the levels. Each option
+    // is {name, level, own, chosen, missing: abilities short of 13}.
+    Q_INVOKABLE void chooseLevelClass(const QString &name);
+    Q_INVOKABLE QVariantList levelClassOptions() const;
     // "Fighter 3 / Wizard 2", or "Fighter 5": the classes and their levels.
     Q_INVOKABLE QString classLine(const QVariantMap &c) const;
 
@@ -318,6 +322,12 @@ private:
     QString m_levelingId;
     int m_from = 0;
     int m_to = 0;
+    // The class the level-up's levels go to, and its own levels.
+    QString m_levelClass;
+    int m_classFrom = 0;
+    int m_classTo = 0;
+    void requestPlan();
+    QJsonObject withLevelClass(QJsonObject o, const QJsonObject &subclass = {}) const;
     QVariantMap m_plan;
     QStringList m_steps;
     int m_step = 0;

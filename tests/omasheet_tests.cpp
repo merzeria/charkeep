@@ -365,10 +365,12 @@ private slots:
         Backend backend(table.store(), table.helper());
         backend.startLevelUp();
         QVERIFY(backend.leveling());
-        QTRY_COMPARE(backend.steps(), QStringList({"hp", "asi", "subclass", "review"}));
+        QTRY_COMPARE(backend.steps(), QStringList({"class", "hp", "asi", "subclass", "review"}));
         QTRY_COMPARE(backend.feats().size(), 2);
         QTRY_COMPARE(backend.subclasses().size(), 2);
         QVERIFY(table.calls().contains("plan /sheets/hollis.pdf --class Fighter --rules 2024 --from 3 --to 4"));
+        QVERIFY(backend.canGoOn());   // the class it has
+        backend.next();
         QVERIFY(!backend.canGoOn());
         backend.cancelLevelUp();
         QVERIFY(!backend.leveling());
@@ -378,7 +380,8 @@ private slots:
         Table table;
         Backend backend(table.store(), table.helper());
         backend.startLevelUp();
-        QTRY_VERIFY(!backend.steps().isEmpty());
+        QTRY_VERIFY(backend.steps().size() > 1);
+        backend.next();   // past the class: the one it has
         backend.chooseHp("roll");
         const QVariantMap hp = backend.choices().value("hp").toMap();
         QCOMPARE(hp.value("how").toString(), QString("roll"));
@@ -393,7 +396,8 @@ private slots:
         Table table;
         Backend backend(table.store(), table.helper());
         backend.startLevelUp();
-        QTRY_VERIFY(!backend.steps().isEmpty());
+        QTRY_VERIFY(backend.steps().size() > 1);
+        backend.next();   // past the class: the one it has
         backend.chooseHp("average");
         backend.next();
         QCOMPARE(backend.stepName(), QString("asi"));
@@ -419,7 +423,8 @@ private slots:
         Table table;
         Backend backend(table.store(), table.helper());
         backend.startLevelUp();
-        QTRY_VERIFY(!backend.steps().isEmpty());
+        QTRY_VERIFY(backend.steps().size() > 1);
+        backend.next();   // past the class: the one it has
         backend.chooseHp("average");
         backend.next();
         backend.changeAbility("dex", 1);
@@ -453,6 +458,64 @@ private slots:
         QCOMPARE(table.character("mira").value("name").toString(), QString("Mira"));
     }
 
+    void levelUpIntoANewClass() {
+        Table table;
+        QVERIFY(write(table.dir.filePath("plan.json"), QByteArray(kFighterPlan).replace("\"to\": 4", "\"to\": 1")
+                                                                     .replace("\"from\": 3", "\"from\": 0")
+                                                                     .replace("\"reminders\": [{\"kind\": \"asi\", \"level\": 4}]", "\"reminders\": []")
+                                                                     .replace("\"subclassLevel\": 3", "\"subclassLevel\": 0")));
+        // Mira, a wizard 2 without a sheet, takes up fighting.
+        Backend backend(table.store(), table.helper());
+        backend.selectId("mira");
+        backend.startLevelUp();
+        QTRY_VERIFY(backend.steps().size() > 1);
+        const QVariantList options = backend.levelClassOptions();
+        QCOMPARE(options.first().toMap().value("name").toString(), QString("Wizard"));
+        QVERIFY(options.first().toMap().value("chosen").toBool());
+        QVariantMap fighter;
+        for (const QVariant &o : options)
+            if (o.toMap().value("name") == "Fighter")
+                fighter = o.toMap();
+        QVERIFY(!fighter.value("own").toBool());
+        QVERIFY(fighter.value("missing").toStringList().contains("int"));   // the wizard's own 13, at 10
+        backend.chooseLevelClass("Fighter");
+        QTRY_VERIFY(table.calls().contains("plan - --class Fighter --rules 2014 --from 0 --to 1"));
+        QTRY_COMPARE(backend.steps(), QStringList({"class", "hp", "review"}));
+        backend.next();
+        backend.chooseHp("average");
+        backend.next();
+        backend.next();
+        QTRY_VERIFY(backend.result().value("ok").toBool());
+        const QJsonObject mira = table.character("mira");
+        QCOMPARE(mira.value("sheetLevel").toInt(), 3);
+        QCOMPARE(mira.value("className").toString(), QString("Wizard"));
+        QCOMPARE(mira.value("build").toObject().value("classes").toArray(),
+                 (QJsonArray{QJsonObject{{"name", "Wizard"}, {"level", 2}}, QJsonObject{{"name", "Fighter"}, {"level", 1}}}));
+        QCOMPARE(backend.classLine(backend.character()), QString("Wizard 2 / Fighter 1"));
+
+        // Hollis, a fighter 3 with a sheet, takes a level of wizard: the
+        // sheet gets every class and the proficiency bonus of level 4.
+        backend.selectId("hollis");
+        backend.startLevelUp();
+        QTRY_VERIFY(backend.steps().size() > 1);
+        backend.chooseLevelClass("Wizard");
+        QTRY_VERIFY(table.calls().contains("plan /sheets/hollis.pdf --class Wizard --rules 2024 --from 0 --to 1"));
+        QTRY_COMPARE(backend.steps(), QStringList({"class", "hp", "review"}));
+        backend.next();
+        backend.chooseHp("average");
+        backend.next();
+        backend.next();
+        QTRY_VERIFY(backend.result().value("ok").toBool());
+        QString call;
+        for (const QString &line : table.calls().split('\n'))
+            if (line.startsWith("levelup"))
+                call = line;
+        QVERIFY2(call.contains("--class Wizard --rules 2024 --from 0 --to 1"), qPrintable(call));
+        QVERIFY2(call.contains("--total 4 --class-text Fighter 3 / Wizard 1"), qPrintable(call));
+        QCOMPARE(table.character("hollis").value("build").toObject().value("classes").toArray().size(), 2);
+        QCOMPARE(table.character("hollis").value("sheetLevel").toInt(), 4);
+    }
+
     void withoutASheetOnlyTheListChanges() {
         Table table;
         QVERIFY(write(table.dir.filePath("plan.json"), QByteArray(kFighterPlan).replace("\"to\": 4", "\"to\": 3")
@@ -462,7 +525,8 @@ private slots:
         Backend backend(table.store(), table.helper());
         backend.selectId("mira");
         backend.startLevelUp();
-        QTRY_COMPARE(backend.steps(), QStringList({"hp", "review"}));
+        QTRY_COMPARE(backend.steps(), QStringList({"class", "hp", "review"}));
+        backend.next();
         backend.chooseHp("average");
         backend.next();
         backend.next();
@@ -1700,7 +1764,10 @@ private slots:
         QCOMPARE(backend.character().value("name").toString(), QString("Mira"));
         QTest::keyClick(window, Qt::Key_Up);
 
-        // Space starts the level-up; A takes the average.
+        // Space starts the level-up and keeps the class; A takes the average.
+        QTest::keyClick(window, Qt::Key_Space);
+        QTRY_COMPARE(backend.stepName(), QString("class"));
+        QTRY_VERIFY(backend.canGoOn());
         QTest::keyClick(window, Qt::Key_Space);
         QTRY_COMPARE(backend.stepName(), QString("hp"));
         QTest::keyClick(window, Qt::Key_A);

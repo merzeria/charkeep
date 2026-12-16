@@ -25,7 +25,7 @@ Item {
         if (hp)
             out.push({ label: qsTr("Hit points"), value: hp.how === "roll" ? qsTr("+%1, rolled").arg(hp.gain) : qsTr("+%1, the average").arg(hp.gain) })
         if (plan.hitDie)
-            out.push({ label: qsTr("Hit dice"), value: plan.to + "d" + plan.hitDie })
+            out.push({ label: qsTr("Hit dice"), value: "+" + (plan.to - plan.from) + "d" + plan.hitDie })
         const scores = Object.keys(raised).map(function (a) {
             const was = (plan.abilities || {})[a]
             return was !== undefined ? qsTr("%1 %2 → %3").arg(win.abilityName(a)).arg(was).arg(Math.min(20, was + raised[a]))
@@ -55,7 +55,7 @@ Item {
 
         Label {
             Layout.fillWidth: true
-            text: qsTr("Ready to write level %1").arg(step.plan.to || 0)
+            text: qsTr("Ready to write level %1").arg(backend.targetLevel || step.plan.to || 0)
             font.pixelSize: 20
             font.bold: true
         }

@@ -19,7 +19,7 @@ Item {
 
         Label {
             Layout.fillWidth: true
-            text: qsTr("How many hit points does level %1 add?").arg(step.plan.to || 0)
+            text: qsTr("How many hit points does level %1 add?").arg(backend.targetLevel || step.plan.to || 0)
             font.pixelSize: 20
             font.bold: true
             wrapMode: Text.Wrap

@@ -66,6 +66,7 @@ S makes a fresh copy of the official fillable sheet (downloaded once from Wizard
 
 A level-up goes through:
 
+- **Class**: the one the character has, or another, which is multiclassing. A new class starts at level 1 with its hit die and the proficiencies multiclassing brings; the 13 its abilities need is a warning, not a lock. The class's own level decides its features, Ability Score Improvements, subclass and spells; the total decides the proficiency bonus and XP.
 - **Hit points**: the average, or one roll (from the system's random source) that stands once it's made.
 - **Ability or feat**, at an Ability Score Improvement: +2 to one score or +1 to two, or a feat from the wiki's list (the 2024 rules' General feats, Epic Boons from level 19), with the +1 most 2024 feats bring. A raised score carries through to everything that uses it: the modifier, saves, skills, passives, initiative, spell save DC and attack, the attack and damage of weapons that use it, and hit points for Constitution.
 - **Subclass**, when its level comes, or once for a character whose subclass Omasheet doesn't know yet. Pick from the wikis' list, look one up by name, or paste a link to its page on dnd5e.wikidot.com, dnd2024.wikidot.com, dandwiki.com or dnd-5e.fandom.com (such as `https://dnd-5e.fandom.com/wiki/Fighter#Rune_Knight`). Its features arrive at their levels from then on.
@@ -73,6 +74,8 @@ A level-up goes through:
 - **Review**: everything that changes, before anything is written.
 
 Writing a level updates the class and level, proficiency bonus and everything proficient, maximum hit points and hit dice, spell slots, the chosen spells (on the official sheet's lines for their level, or in a D&D Beyond export's spell table), and adds the new features with links to their pages. The previous file is kept beside the sheet as `<name>.pdf.bak`. Anything Omasheet can't decide for the player, such as Armor Class after a Dexterity increase, is listed when it's done.
+
+A character with several classes shows them as "Fighter 3 / Wizard 2", read that way from a D&D Beyond sheet and written that way on it. Hit dice are counted per die, spent largest first; spell slots follow the multiclass spellcaster table, with a warlock's pact slots apart; resources and fighting styles come from each class at its own level.
 
 It works with the official fillable 5e sheet and with D&D Beyond's PDF exports. Characters without a sheet level up in the character list only. G opens rpgbot.net's guide to the character's class, for what to pick.
 

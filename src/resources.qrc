@@ -8,6 +8,7 @@
         <file alias="StepHp.qml">StepHp.qml</file>
         <file alias="StepAbilities.qml">StepAbilities.qml</file>
         <file alias="StepSubclass.qml">StepSubclass.qml</file>
+        <file alias="StepClass.qml">StepClass.qml</file>
         <file alias="StepSpells.qml">StepSpells.qml</file>
         <file alias="StepReview.qml">StepReview.qml</file>
         <file alias="Equipment.qml">Equipment.qml</file>
