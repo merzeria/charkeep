@@ -6,6 +6,10 @@ Make D&D 5e characters, keep what they carry, and level them up one step at a ti
 
 It runs on Omarchy and on Windows, and works from the keyboard or the mouse, as you like. On Omarchy it shares its characters with the [Omasheet panel](https://github.com/merzeria/omasheet-plugin) in the bar, which adds a dice tray; either can keep hit points and XP at the table.
 
+## Getting started
+
+With no characters yet, Omasheet opens on a welcome page with three ways in: **add a character from their PDF sheet** (from D&D Beyond or the official fillable sheet), **build a new one** step by step, or **try it with a sample party**. The sample party lives in a folder of its own, away from your characters; a line at the top of the window says so, and *Leave the sample* goes back to your own and clears the sample away.
+
 ## Mouse or keyboard
 
 ![The settings: keyboard or mouse, and a list of every action with its key, each one changeable](docs/settings.png)

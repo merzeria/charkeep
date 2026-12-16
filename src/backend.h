@@ -94,6 +94,8 @@ class Backend : public QObject {
     // Given by OMASHEET_STORE: not changed in Settings.
     Q_PROPERTY(bool dataFolderFixed READ dataFolderFixed CONSTANT)
     Q_PROPERTY(QVariantList backups READ backups NOTIFY backupsChanged)
+    // Trying the app on the sample party, in a folder of its own.
+    Q_PROPERTY(bool sample READ sample CONSTANT)
     // A folder chosen and waiting to be confirmed: {path, mode: "copy" or
     // "use", characters}, or empty.
     Q_PROPERTY(QVariantMap pendingFolder READ pendingFolder NOTIFY dataNoteChanged)
@@ -286,6 +288,13 @@ public:
     Q_INVOKABLE void confirmDataFolder();
     Q_INVOKABLE void cancelDataFolder();
     Q_INVOKABLE void dismissDataNote();
+    bool sample() const;
+    // The sample party in its own folder, then the app starts again on it;
+    // leaving goes back to the user's own folder, and the sample folder is
+    // removed as the app starts there.
+    Q_INVOKABLE void startSample();
+    Q_INVOKABLE void leaveSample();
+    QString sampleFolder() const { return m_sampleFolder; }
     // How many backups are kept.
     static constexpr int kBackupsKept = 20;
 
@@ -462,6 +471,7 @@ private:
     // What the open file chooser is for: "portrait" or "full", or a sheet.
     QString m_pickFor;
     bool m_storeFixed = false;
+    QString m_sampleFolder;
     Updates *m_updates = nullptr;
     QVariantList m_backups;
     QVariantMap m_pendingFolder;

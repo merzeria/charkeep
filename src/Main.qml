@@ -498,6 +498,29 @@ ApplicationWindow {
                             focusPolicy: Qt.NoFocus
                             onClicked: pageMenu.opened ? pageMenu.close() : pageMenu.popup(pageMenuButton, 0, pageMenuButton.height)
                         }
+                        // Trying the app: say so, and the way back.
+                        RowLayout {
+                            objectName: "sampleNotice"
+                            visible: backend.sample
+                            Layout.leftMargin: 8
+                            spacing: 2
+                            Label {
+                                Layout.rightMargin: 6
+                                text: qsTr("Sample party: made-up characters, kept apart from yours")
+                                color: theme.accent
+                                font.bold: true
+                                elide: Text.ElideRight
+                                Layout.maximumWidth: 420
+                            }
+                            Button {
+                                objectName: "leaveSampleButton"
+                                text: qsTr("Leave the sample")
+                                flat: true
+                                Material.roundedScale: theme.radius
+                                focusPolicy: Qt.NoFocus
+                                onClicked: backend.leaveSample()
+                            }
+                        }
                         Item { Layout.fillWidth: true }
                         // A newer Omasheet is out: where to get it, until dismissed.
                         RowLayout {
@@ -648,29 +671,8 @@ ApplicationWindow {
                         Layout.fillHeight: true
                         currentIndex: ({ empty: 0, overview: 1, wizard: 2, equipment: 3, builder: 4, features: 5, spells: 6, party: 7, log: 8, settings: 9 })[win.view]
 
-                        // No characters: say where they come from.
-                        Item {
-                            ColumnLayout {
-                                anchors.centerIn: parent
-                                width: Math.min(parent.width, 460)
-                                spacing: 12
-                                Label {
-                                    Layout.fillWidth: true
-                                    horizontalAlignment: Text.AlignHCenter
-                                    text: qsTr("No characters yet")
-                                    font.pixelSize: 20
-                                    font.bold: true
-                                    wrapMode: Text.Wrap
-                                }
-                                Label {
-                                    Layout.fillWidth: true
-                                    horizontalAlignment: Text.AlignHCenter
-                                    text: (win.mouseMode ? qsTr("Make one with New character, or add one from their PDF sheet with Add from PDF. They're kept in Documents/Omasheet, together with their sheets.") : qsTr("Make one with %1, or add one from their PDF sheet with %2. They're kept in Documents/Omasheet, together with their sheets.").arg(win.k("newCharacter")).arg(win.k("addFromPdf")))
-                                    color: win.subtle
-                                    wrapMode: Text.Wrap
-                                }
-                            }
-                        }
+                        // No characters: the ways to start.
+                        Welcome { id: welcomeView }
 
                         Overview { id: overviewPage }
 

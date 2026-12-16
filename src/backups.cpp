@@ -11,6 +11,7 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QSettings>
 #include <QStandardPaths>
 #include <QUrl>
 
@@ -104,12 +105,35 @@ void Backend::restoreBackup(const QString &name) {
     setDataNote({{"kind", "restored"}, {"when", restored.value("when")}});
 }
 
+bool Backend::sample() const {
+    return QDir::cleanPath(dataFolder()) == QDir::cleanPath(m_sampleFolder);
+}
+
+void Backend::startSample() {
+    if (m_storeFixed || sample())
+        return;
+    QString error;
+    if (!DataFolder::makeSample(m_sampleFolder, &error)) {
+        setDataNote({{"kind", "failed"}, {"code", error}});
+        return;
+    }
+    QSettings(m_settingsPath, QSettings::IniFormat).setValue("data/sample", true);
+    emit restartWanted();
+}
+
+void Backend::leaveSample() {
+    if (!sample())
+        return;
+    QSettings(m_settingsPath, QSettings::IniFormat).remove("data/sample");
+    emit restartWanted();
+}
+
 void Backend::openDataFolder() {
     QDesktopServices::openUrl(QUrl::fromLocalFile(dataFolder()));
 }
 
 void Backend::chooseDataFolder() {
-    if (m_storeFixed || !m_picker)
+    if (m_storeFixed || !m_picker || sample())
         return;
     m_pickFor = "folder";
     m_picker->openFolder();

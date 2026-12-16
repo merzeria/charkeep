@@ -260,6 +260,41 @@ bool copyAll(const QString &from, const QString &to, QString *error) {
     return true;
 }
 
+bool makeSample(const QString &folder, QString *error) {
+    clearSample(folder, {});
+    if (!QDir().mkpath(folder)) {
+        *error = QStringLiteral("no-folder");
+        return false;
+    }
+    // Written out rather than copied: a copy of a compiled-in file is read-only.
+    for (const QString &name : {QStringLiteral(".omasheet-sample"), QStringLiteral("session-log.json"),
+                                QStringLiteral("encounter.json"), kList}) {
+        QByteArray bytes;
+        if (name != ".omasheet-sample") {
+            QFile in(":/sample/" + name);
+            if (!in.open(QIODevice::ReadOnly)) {
+                *error = QStringLiteral("no-sample");
+                return false;
+            }
+            bytes = in.readAll();
+        }
+        QSaveFile out(folder + "/" + name);
+        out.setDirectWriteFallback(false);
+        if (!out.open(QIODevice::WriteOnly) || out.write(bytes) < 0 || !out.commit()) {
+            *error = QStringLiteral("no-folder");
+            return false;
+        }
+    }
+    return true;
+}
+
+void clearSample(const QString &folder, const QString &inUse) {
+    if (folder.isEmpty() || QDir::cleanPath(folder) == QDir::cleanPath(inUse)
+        || !QFileInfo(folder + "/.omasheet-sample").isFile())
+        return;
+    QDir(folder).removeRecursively();
+}
+
 QString chosen(const QString &iniPath) {
     return QSettings(iniPath, QSettings::IniFormat).value("data/folder").toString();
 }

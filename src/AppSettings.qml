@@ -201,7 +201,7 @@ Item {
             }
             Button {
                 objectName: "changeFolderButton"
-                visible: !backend.dataFolderFixed
+                visible: !backend.dataFolderFixed && !backend.sample
                 text: qsTr("Change…")
                 flat: true
                 enabled: !backend.pendingFolder.path

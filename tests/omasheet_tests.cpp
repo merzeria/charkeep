@@ -1784,6 +1784,74 @@ private slots:
         QVERIFY2(w.warnings.isEmpty(), qPrintable(w.warnings.join("\n")));
     }
 
+    void samplePartyStaysApart() {
+        Table table;
+        const QString ini = table.dir.filePath(".omasheet-window.ini");
+        const QByteArray mine = [&] { QFile f(table.store()); return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray(); }();
+        QString sample;
+        {
+            Backend backend(table.store(), table.helper());
+            QVERIFY(!backend.sample());
+            sample = backend.sampleFolder();
+            QSignalSpy restart(&backend, &Backend::restartWanted);
+            backend.startSample();
+            QCOMPARE(restart.count(), 1);
+            QVERIFY(QSettings(ini, QSettings::IniFormat).value("data/sample").toBool());
+            QVERIFY(QFileInfo(sample + "/.omasheet-sample").isFile());
+            QVERIFY(QFileInfo(sample + "/session-log.json").isFile());
+            QVERIFY(QFileInfo(sample + "/characters.json").permissions() & QFileDevice::WriteOwner);
+        }
+        // The app on the sample: the made-up characters, and the folder in use
+        // is never cleared.
+        {
+            Backend onSample(sample + "/characters.json", table.helper());
+            QCOMPARE(onSample.characters().size(), 3);
+            QVERIFY(QFileInfo(sample + "/characters.json").isFile());   // in use: never removed
+        }
+        // Back on the user's own list: the sample is cleared, theirs is as it was.
+        QSettings(ini, QSettings::IniFormat).remove("data/sample");
+        {
+            Backend backend(table.store(), table.helper());
+            QVERIFY(!QFileInfo::exists(sample));
+            QFile f(table.store());
+            QVERIFY(f.open(QIODevice::ReadOnly));
+            QCOMPARE(f.readAll(), mine);
+        }
+        // A folder without the mark is never removed.
+        QDir().mkpath(sample);
+        write(sample + "/characters.json", kStore);
+        {
+            Backend backend(table.store(), table.helper());
+            QVERIFY(QFileInfo::exists(sample + "/characters.json"));
+        }
+    }
+
+    void welcomeShowsTheWaysToStart() {
+        Window w;
+        FakePicker picker;
+        w.backend.setFilePicker(&picker);
+        QVERIFY(QTest::qWaitForWindowExposed(w.window));
+        write(w.table.store(), "{\"version\": 1, \"characters\": []}");
+        QTRY_COMPARE(w.backend.characters().size(), 0);
+        std::function<QQuickItem *(QQuickItem *, const QString &)> find = [&](QQuickItem *i, const QString &name) -> QQuickItem * {
+            if (i->objectName() == name) return i;
+            for (QQuickItem *c : i->childItems()) if (QQuickItem *f = find(c, name)) return f;
+            return nullptr;
+        };
+        QQuickItem *welcome = find(w.window->contentItem(), "welcomeView");
+        QVERIFY(welcome);
+        QTRY_VERIFY(welcome->isVisible());
+        QQuickItem *pdf = find(welcome, "welcomeAddPdf"), *build = find(welcome, "welcomeBuild"), *sample = find(welcome, "welcomeSample");
+        QVERIFY(pdf && build && sample);
+        QVERIFY(sample->isVisible());
+        QTRY_VERIFY(pdf->width() > 150);
+        QTest::mouseClick(w.window, Qt::LeftButton, {}, pdf->mapToScene(QPointF(pdf->width() / 2, pdf->height() / 2)).toPoint());
+        QTRY_COMPARE(picker.asked, 1);
+        QTest::mouseClick(w.window, Qt::LeftButton, {}, build->mapToScene(QPointF(build->width() / 2, build->height() / 2)).toPoint());
+        QTRY_VERIFY(w.builder.active());
+        QVERIFY2(w.warnings.isEmpty(), qPrintable(w.warnings.join("\n")));
+    }
+
     void settingsKeepKeysApart() {
         QTemporaryDir dir;
         const QString ini = dir.path() + "/settings.ini";

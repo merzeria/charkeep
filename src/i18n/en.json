@@ -790,8 +790,6 @@
   "Features and what they do are read from the character's PDF sheet, such as a D&D Beyond export. Add one with Add from PDF in the menu, or add the character's own features with Add.": "Features and what they do are read from the character's PDF sheet, such as a D&D Beyond export. Add one with Add from PDF in the menu, or add the character's own features with Add.",
   "Hit points, saves, skills and speed come from the sheet; change those there. The bonuses here count in attacks and Armor Class, which %1 writes to the sheet.": "Hit points, saves, skills and speed come from the sheet; change those there. The bonuses here count in attacks and Armor Class, which %1 writes to the sheet.",
   "Hit points, saves, skills and speed come from the sheet; change those there. The bonuses here count in attacks and Armor Class, which Write to the sheet puts on it.": "Hit points, saves, skills and speed come from the sheet; change those there. The bonuses here count in attacks and Armor Class, which Write to the sheet puts on it.",
-  "Make one with %1, or add one from their PDF sheet with %2. They're kept in Documents/Omasheet, together with their sheets.": "Make one with %1, or add one from their PDF sheet with %2. They're kept in Documents/Omasheet, together with their sheets.",
-  "Make one with New character, or add one from their PDF sheet with Add from PDF. They're kept in Documents/Omasheet, together with their sheets.": "Make one with New character, or add one from their PDF sheet with Add from PDF. They're kept in Documents/Omasheet, together with their sheets.",
   "No spells are prepared. %1 prepares the highlighted one; %2 shows them all.": "No spells are prepared. %1 prepares the highlighted one; %2 shows them all.",
   "No spells are prepared. The circle by a spell prepares it; All spells shows them all.": "No spells are prepared. The circle by a spell prepares it; All spells shows them all.",
   "No spells yet. They're read from the character's sheet, such as a D&D Beyond export; Add… adds one.": "No spells yet. They're read from the character's sheet, such as a D&D Beyond export; Add… adds one.",
@@ -894,5 +892,17 @@
   "Not now": "Not now",
   "Omasheet %1 is out": "Omasheet %1 is out",
   "Say when a new version of Omasheet is out": "Say when a new version of Omasheet is out",
-  "This is version %1. Once a day Omasheet asks GitHub which version is newest; nothing about you or your characters is sent, and nothing is installed without you.": "This is version %1. Once a day Omasheet asks GitHub which version is newest; nothing about you or your characters is sent, and nothing is installed without you."
+  "This is version %1. Once a day Omasheet asks GitHub which version is newest; nothing about you or your characters is sent, and nothing is installed without you.": "This is version %1. Once a day Omasheet asks GitHub which version is newest; nothing about you or your characters is sent, and nothing is installed without you.",
+  "A character you already have, from D&D Beyond or the official fillable sheet. The PDF is copied, and yours stays as it was.": "A character you already have, from D&D Beyond or the official fillable sheet. The PDF is copied, and yours stays as it was.",
+  "Add from a PDF sheet": "Add from a PDF sheet",
+  "Build a new character": "Build a new character",
+  "Characters on another computer, or in OneDrive? Choose their folder in Settings.": "Characters on another computer, or in OneDrive? Choose their folder in Settings.",
+  "Leave the sample": "Leave the sample",
+  "Sample party: made-up characters, kept apart from yours": "Sample party: made-up characters, kept apart from yours",
+  "Step by step: rules, class, species, background, ability scores and equipment, with a sheet made at the end.": "Step by step: rules, class, species, background, ability scores and equipment, with a sheet made at the end.",
+  "The sample party couldn't be made. Is there room on the disk?": "The sample party couldn't be made. Is there room on the disk?",
+  "Three made-up adventurers to click around with, in a folder of their own. Leave them from the top of the window whenever you like.": "Three made-up adventurers to click around with, in a folder of their own. Leave them from the top of the window whenever you like.",
+  "Try it with a sample party": "Try it with a sample party",
+  "Welcome to Omasheet": "Welcome to Omasheet",
+  "Your D&D characters at the table: hit points and conditions, spells and rests, the party's fights and levelling up, kept together with their PDF sheets.": "Your D&D characters at the table: hit points and conditions, spells and rests, the party's fights and levelling up, kept together with their PDF sheets."
 }

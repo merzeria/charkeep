@@ -92,6 +92,11 @@ Backend::Backend(const QString &storePath, const QStringList &helper, QObject *p
       m_helper(helper.isEmpty() ? bundledHelper() : helper) {
     // Tests and screenshots point the app at a list of their own.
     m_storeFixed = !qEnvironmentVariableIsEmpty("OMASHEET_STORE");
+    // The sample party's folder: beside a list given by tests, so they never
+    // write in the user's own.
+    m_sampleFolder = storePath.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/sample"
+                                         : QFileInfo(m_storePath).absolutePath() + "/sample-party";
+    DataFolder::clearSample(m_sampleFolder, QFileInfo(m_storePath).absolutePath());
     m_settingsPath = storePath.isEmpty() && qEnvironmentVariableIsEmpty("OMASHEET_STORE")
                          ? QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation) + "/omasheet.ini"
                          : QFileInfo(m_storePath).absolutePath() + "/.omasheet-window.ini";
@@ -122,9 +127,12 @@ QString Backend::defaultStorePath() {
     const QString other = qEnvironmentVariable("OMASHEET_STORE");
     if (!other.isEmpty())
         return other;
+    const QString ini = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation) + "/omasheet.ini";
+    // Trying the app on the sample party.
+    if (QSettings(ini, QSettings::IniFormat).value("data/sample").toBool())
+        return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/sample/characters.json";
     // A folder chosen in Settings, such as one OneDrive or Dropbox keeps.
-    const QString chosen =
-        DataFolder::chosen(QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation) + "/omasheet.ini");
+    const QString chosen = DataFolder::chosen(ini);
     if (!chosen.isEmpty())
         return chosen + "/characters.json";
     // In the Documents folder, beside the sheets the app makes, where it is

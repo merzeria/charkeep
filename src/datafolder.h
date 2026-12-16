@@ -45,6 +45,12 @@ QString target(const QString &chosen);
 // a copy that stops halfway leaves no list there to be opened.
 bool copyAll(const QString &from, const QString &to, QString *error);
 
+// The sample party in a new folder: the lists, and a mark saying it's the
+// sample, so only that folder is ever removed.
+bool makeSample(const QString &folder, QString *error);
+// Removes the sample folder, unless the app is using it.
+void clearSample(const QString &folder, const QString &inUse);
+
 // The folder the user chose, from the app's settings file, or "".
 QString chosen(const QString &iniPath);
 void setChosen(const QString &iniPath, const QString &folder);
