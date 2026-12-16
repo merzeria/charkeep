@@ -15,6 +15,7 @@
 // them: the plan from the class table on the wiki, the player's choices one
 // step at a time, and the write to the character's sheet through sheet.py.
 class Encounter;
+class SessionLog;
 class QPainter;
 class QRectF;
 
@@ -26,6 +27,8 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantMap picturePrompts READ picturePrompts NOTIFY picturePromptsChanged)
     // The party and the fight at the table: see encounter.h.
     Q_PROPERTY(QObject *encounter READ encounterObject CONSTANT)
+    // What happened, session by session: see sessionlog.h.
+    Q_PROPERTY(QObject *sessionLog READ sessionLogObject CONSTANT)
     Q_PROPERTY(QString defaultPictureStyle READ defaultPictureStyle CONSTANT)
     Q_PROPERTY(int targetLevel READ targetLevel NOTIFY currentChanged)
     // A new character made above level 1: the level its level-ups run to.
@@ -98,6 +101,8 @@ public:
     QVariantMap characterWithId(const QString &id) const;
     Encounter *encounter() const { return m_encounter; }
     QObject *encounterObject() const;
+    SessionLog *sessionLog() const { return m_log; }
+    QObject *sessionLogObject() const;
     int current() const { return m_current; }
     void setCurrent(int index);
     QVariantMap character() const;
@@ -283,7 +288,8 @@ public:
     // Casts a spell of this level with a slot of slotLevel (0: a cantrip or
     // a ritual, no slot; -1: the warlock's pact slot). "" when cast,
     // "no-slot" when there's none of that level left.
-    Q_INVOKABLE QString castSpell(int spellLevel, int slotLevel);
+    // `name` is for the session log.
+    Q_INVOKABLE QString castSpell(int spellLevel, int slotLevel, const QString &name = QString());
     // Uses slots of a level by hand, or gives them back with a negative
     // count; level -1 is the pact slots.
     Q_INVOKABLE void useSlot(int level, int count = 1);
@@ -348,6 +354,7 @@ private:
 
     QString m_storePath;
     Encounter *m_encounter = nullptr;
+    SessionLog *m_log = nullptr;
     // This computer's window settings: in the config folder, or beside a
     // list given by path (a test's, or OMASHEET_STORE's), never the user's.
     QString m_settingsPath;

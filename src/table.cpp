@@ -3,6 +3,7 @@
 // rules match the plugin's Characters.js; both work on the same list.
 
 #include "backend.h"
+#include "sessionlog.h"
 #include "character.h"
 
 #include <QJsonArray>
@@ -208,7 +209,9 @@ void Backend::longRest() {
         return;
     const QString id = c.value("id").toString();
     const int max = c.value("hp").toMap().value("max").toInt();
+    const int before = c.value("hp").toMap().value("current").toInt();
     QStringList back;
+    m_log->hush(id);
     if (!saveCharacter(id, [&](QJsonObject &o) {
             if (max > 0)
                 o["hp"] = QJsonObject{{"max", max}, {"current", max}, {"temp", 0}};
@@ -238,6 +241,7 @@ void Backend::longRest() {
         }))
         return;
     load();
+    m_log->add({{"kind", "rest"}, {"long", true}, {"id", id}, {"name", c.value("name")}, {"healed", std::max(0, max - before)}});
     if (max > 0)
         queueSheetWrite(id, true);
     setNotice({{"kind", "longRest"}, {"name", c.value("name")}, {"back", back}});
@@ -253,6 +257,7 @@ void Backend::shortRest(int dice, int rolled) {
     int spent = 0;
     int con = 0;
     QStringList back;
+    m_log->hush(id);
     if (!saveCharacter(id, [&](QJsonObject &o) {
             const QJsonObject derived = Character::derive(o);
             const int die = derived.value("hitDie").toInt();
@@ -287,6 +292,7 @@ void Backend::shortRest(int dice, int rolled) {
         }))
         return;
     load();
+    m_log->add({{"kind", "rest"}, {"long", false}, {"id", id}, {"name", c.value("name")}, {"dice", spent}, {"healed", healed}});
     if (spent > 0)
         queueSheetWrite(id, true);
     setNotice({{"kind", "shortRest"}, {"name", c.value("name")}, {"dice", spent}, {"healed", healed},
@@ -297,6 +303,7 @@ void Backend::useResource(const QString &name, int count) {
     const QVariantMap c = character();
     if (c.isEmpty() || m_leveling || count == 0)
         return;
+    bool spent = false;
     if (saveCharacter(c.value("id").toString(), [&](QJsonObject &o) {
             for (const QJsonValue &v : Character::derive(o).value("resources").toArray()) {
                 const QJsonObject r = v.toObject();
@@ -305,6 +312,7 @@ void Backend::useResource(const QString &name, int count) {
                 QJsonObject table = tableOf(o);
                 QJsonObject used = table.value("used").toObject();
                 const int now = std::clamp(r.value("used").toInt() + count, 0, r.value("max").toInt());
+                spent = now > r.value("used").toInt();
                 if (now > 0)
                     used[name] = now;
                 else
@@ -312,8 +320,11 @@ void Backend::useResource(const QString &name, int count) {
                 table["used"] = used;
                 setTable(o, table);
             }
-        }))
+        })) {
         load();
+        if (spent)
+            m_log->add({{"kind", "resource"}, {"id", c.value("id")}, {"name", c.value("name")}, {"resource", name}});
+    }
 }
 
 QVariantMap Backend::knownResource(const QString &name) const {

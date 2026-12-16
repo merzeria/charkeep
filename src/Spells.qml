@@ -275,7 +275,7 @@ Item {
         castDialog.ask(s, ways)
     }
     function cast(s, way) {
-        if (backend.castSpell(s.level, way.slot) !== "") {
+        if (backend.castSpell(s.level, way.slot, plainName(s)) !== "") {
             note = qsTr("There was no slot left for it.")
             return
         }

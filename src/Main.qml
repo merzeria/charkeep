@@ -33,13 +33,15 @@ ApplicationWindow {
     Component.onCompleted: if (sheetPdf !== "") Qt.callLater(backend.loadTraits)
     readonly property string view: builder.active ? "builder" : backend.leveling ? "wizard"
                                    : mode === "party" ? "party"
+                                   : mode === "log" ? "log"
                                    : backend.current < 0 ? "empty" : mode === "extras" ? "equipment" : mode
     readonly property var page: view === "builder" ? builderView.loader.item
                               : view === "wizard" ? wizardLoader.item
                               : view === "equipment" ? equipmentView
                               : view === "features" ? featuresView
                               : view === "spells" ? spellsView
-                              : view === "party" ? partyView : null
+                              : view === "party" ? partyView
+                              : view === "log" ? sessionsView : null
     // Letter keys are off while a text field has the keyboard, or typing a
     // spell's name would roll hit points.
     readonly property bool typing: activeFocusItem instanceof TextInput || activeFocusItem instanceof TextEdit
@@ -131,7 +133,7 @@ ApplicationWindow {
     function back() {
         if (builder.active) builder.back()
         else if (backend.leveling) backend.back()
-        else if (view === "equipment" || view === "features" || view === "spells" || view === "party") mode = "overview"
+        else if (view === "equipment" || view === "features" || view === "spells" || view === "party" || view === "log") mode = "overview"
         else backend.dismissNotice()
     }
     function newCharacter() {
@@ -219,6 +221,12 @@ ApplicationWindow {
         onActivated: win.mode = win.mode === "party" ? "overview" : "party"
     }
     Shortcut { sequence: "Shift+Space"; enabled: win.free && win.view === "party"; onActivated: partyView.previousTurn() }
+    // The session log.
+    Shortcut { sequence: "J"; enabled: win.free; onActivated: win.mode = win.mode === "log" ? "overview" : "log" }
+    Shortcut { sequence: "A"; enabled: win.free && win.view === "log"; onActivated: sessionsView.focusNote() }
+    Shortcut { sequence: "Delete"; enabled: win.free && win.view === "log"; onActivated: sessionsView.remove() }
+    Shortcut { sequence: "Backspace"; enabled: win.free && win.view === "log"; onActivated: sessionsView.remove() }
+    Shortcut { sequences: [StandardKey.Undo]; enabled: win.free && win.view === "log"; onActivated: backend.sessionLog.restore() }
     Shortcut { sequence: "A"; enabled: win.free && win.view === "party"; onActivated: partyView.addMonsters() }
     Shortcut { sequence: "R"; enabled: win.free && win.view === "party"; onActivated: backend.encounter.rollInitiative() }
     Shortcut { sequence: "H"; enabled: win.free && win.view === "party"; onActivated: partyView.focusHp() }
@@ -454,7 +462,7 @@ ApplicationWindow {
                     GridLayout {
                         id: header
                         Layout.fillWidth: true
-                        visible: backend.current >= 0 && !builder.active && win.view !== "party"
+                        visible: backend.current >= 0 && !builder.active && win.view !== "party" && win.view !== "log"
                         columns: width >= actions.rowWidth + (backend.listOpen ? 280 : 420) ? 2 : 1
                         rowSpacing: 8
                         columnSpacing: 16
@@ -556,7 +564,7 @@ ApplicationWindow {
                     StackLayout {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        currentIndex: ({ empty: 0, overview: 1, wizard: 2, equipment: 3, builder: 4, features: 5, spells: 6, party: 7 })[win.view]
+                        currentIndex: ({ empty: 0, overview: 1, wizard: 2, equipment: 3, builder: 4, features: 5, spells: 6, party: 7, log: 8 })[win.view]
 
                         // No characters: say where they come from.
                         Item {
@@ -610,6 +618,10 @@ ApplicationWindow {
 
                         Party {
                             id: partyView
+                        }
+
+                        Sessions {
+                            id: sessionsView
                         }
                     }
 
@@ -696,6 +708,9 @@ ApplicationWindow {
                     { keys: "V", action: qsTr("On the features: show or leave out the hidden ones") },
                     { keys: "M", action: qsTr("The character's spells, with their slots") },
                     { keys: "P", action: qsTr("The party, and the fight in initiative order") },
+                    { keys: "J", action: qsTr("The session log: what happened, session by session") },
+                    { keys: "A  Enter  Del", action: qsTr("In the log: write a note, title a session, or remove a line") },
+                    { keys: "Ctrl+Z", action: qsTr("In the log: put back the line just removed") },
                     { keys: "Ctrl+P", action: qsTr("Make a printable card of the character, or on the spells, a card for each spell") },
                     { keys: "Space  ⇧Space", action: qsTr("In a fight: the next turn, or back one") },
                     { keys: "A  R", action: qsTr("In the party: add monsters, or roll the initiative still missing") },

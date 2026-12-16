@@ -2,6 +2,7 @@
 
 #include "backend.h"
 #include "character.h"
+#include "sessionlog.h"
 
 #include <QFile>
 #include <QJsonDocument>
@@ -444,6 +445,31 @@ void Encounter::remove(const QString &key) {
 }
 
 void Encounter::end() {
+    // The fight goes in the session log: who, how long, how many fell.
+    if (m_round > 0 && hasMonsters()) {
+        static const QRegularExpression numbered("^(.*) \\d{1,3}$");
+        QStringList kinds;
+        QHash<QString, int> counts;
+        int total = 0, defeated = 0;
+        for (const QVariant &v : rows()) {
+            const QVariantMap r = v.toMap();
+            if (r.value("kind") != "monster")
+                continue;
+            ++total;
+            if (r.value("down").toBool())
+                ++defeated;
+            const auto m = numbered.match(r.value("name").toString());
+            const QString kind = m.hasMatch() ? m.captured(1) : r.value("name").toString();
+            if (!counts.contains(kind))
+                kinds << kind;
+            ++counts[kind];
+        }
+        QStringList named;
+        for (const QString &kind : kinds)
+            named << (counts.value(kind) > 1 ? QStringLiteral("%1 ×%2").arg(kind).arg(counts.value(kind)) : kind);
+        m_backend->sessionLog()->add({{"kind", "fight"}, {"monsters", named.join(", ")}, {"rounds", m_round},
+                                      {"defeated", defeated}, {"total", total}});
+    }
     QJsonArray party;
     for (const QJsonValue &v : m_list) {
         QJsonObject o = v.toObject();

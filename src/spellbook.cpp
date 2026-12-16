@@ -8,6 +8,7 @@
 // Slots used are kept with the resources: see spells.cpp.
 
 #include "backend.h"
+#include "sessionlog.h"
 #include "character.h"
 
 #include <QFileInfo>
@@ -149,12 +150,19 @@ void Backend::loadSpell(const QString &rawName) {
     }, true, true);
 }
 
-QString Backend::castSpell(int spellLevel, int slotLevel) {
+QString Backend::castSpell(int spellLevel, int slotLevel, const QString &name) {
     const QVariantMap c = character();
     if (c.isEmpty() || m_leveling)
         return QStringLiteral("no-slot");
-    if (slotLevel == 0)
+    const QString spell = cleaned(name, 80);
+    auto logCast = [&] {
+        if (!spell.isEmpty())
+            m_log->add({{"kind", "cast"}, {"id", c.value("id")}, {"name", c.value("name")}, {"spell", spell}, {"slot", slotLevel}});
+    };
+    if (slotLevel == 0) {
+        logCast();
         return {};
+    }
     if (slotLevel > 0 && slotLevel < spellLevel)
         return QStringLiteral("no-slot");
     bool cast = false;
@@ -184,6 +192,7 @@ QString Backend::castSpell(int spellLevel, int slotLevel) {
     if (!saved || !cast)
         return QStringLiteral("no-slot");
     load();
+    logCast();
     return {};
 }
 

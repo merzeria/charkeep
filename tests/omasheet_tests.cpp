@@ -18,6 +18,7 @@
 #include "backend.h"
 #include "builder.h"
 #include "encounter.h"
+#include "sessionlog.h"
 #include "character.h"
 #include "theme.h"
 #include "singleinstance.h"
@@ -1377,6 +1378,140 @@ private slots:
         QCOMPARE(page.pixelColor(8, 200), QColor(Qt::white));   // the card, inside its edge
     }
 
+    void sessionLogWritesWhatHappens() {
+        Table table;
+        Backend backend(table.store(), table.helper());
+        SessionLog &log = *backend.sessionLog();
+        qint64 clock = 1797400000000;
+        log.setNow(clock);
+        auto entries = [&] {
+            QVariantList all;
+            const QVariantList sessions = log.sessions();
+            for (auto it = sessions.crbegin(); it != sessions.crend(); ++it)
+                all += it->toMap().value("entries").toList();
+            return all;
+        };
+        auto kinds = [&] {
+            QStringList out;
+            for (const QVariant &e : entries())
+                out << e.toMap().value("kind").toString();
+            return out;
+        };
+        QVERIFY(entries().isEmpty());                  // seeing them first says nothing
+
+        // Hollis: 30 of 36. Damage, healing, temporary hit points, damage through them.
+        QVERIFY(backend.changeHp("7"));
+        QVERIFY(backend.changeHp("+3"));
+        QVERIFY(backend.changeHp("t5"));
+        QVERIFY(backend.changeHp("8"));
+        QCOMPARE(kinds(), QStringList({"damage", "heal", "temp", "damage"}));
+        QCOMPARE(entries().at(0).toMap().value("amount").toInt(), 7);
+        QCOMPARE(entries().at(0).toMap().value("current").toInt(), 23);
+        QCOMPARE(entries().at(1).toMap().value("amount").toInt(), 3);
+        QCOMPARE(entries().at(3).toMap().value("amount").toInt(), 8);      // 5 temporary, then 3
+        QCOMPARE(entries().at(3).toMap().value("name").toString(), QString("Hollis"));
+
+        // Conditions on and off; a long rest says itself what it healed.
+        backend.toggleCondition("Prone");
+        backend.toggleCondition("Prone");
+        backend.longRest();
+        QCOMPARE(kinds().mid(4), QStringList({"condition", "condition", "rest"}));
+        QVERIFY(entries().at(4).toMap().value("on").toBool());
+        QCOMPARE(entries().at(6).toMap().value("healed").toInt(), 13);
+
+        // XP for one who levels by it; and what the plugin writes, read later.
+        backend.selectId("mira");
+        QVERIFY(backend.giveXp("300"));
+        QCOMPARE(kinds().last(), QString("xp"));
+        QCOMPARE(entries().last().toMap().value("amount").toInt(), 300);
+        QByteArray changed;
+        {
+            QFile f(table.store());
+            QVERIFY(f.open(QIODevice::ReadOnly));
+            changed = f.readAll();
+        }
+        QJsonObject root = QJsonDocument::fromJson(changed).object();
+        QJsonArray list = root.value("characters").toArray();
+        for (int i = 0; i < list.size(); ++i) {
+            QJsonObject c = list.at(i).toObject();
+            if (c.value("id").toString() == "hollis") {
+                c["hp"] = QJsonObject{{"max", 36}, {"current", 26}, {"temp", 0}};
+                list[i] = c;
+            }
+        }
+        root["characters"] = list;
+        QVERIFY(write(table.store() + ".new", QJsonDocument(root).toJson()));
+        QVERIFY(QFile::remove(table.store()));
+        QVERIFY(QFile::rename(table.store() + ".new", table.store()));
+        QTRY_COMPARE(kinds().last(), QString("damage"));
+        QCOMPARE(entries().last().toMap().value("amount").toInt(), 10);
+
+        // A note; a new session after eight hours; titles; removing a line.
+        QVERIFY(log.note("Met the smuggler Varo at the docks."));
+        QVERIFY(!log.note("   "));
+        QCOMPARE(log.sessions().size(), 1);
+        clock += 9LL * 60 * 60 * 1000;
+        log.setNow(clock);
+        QVERIFY(log.note("Back on the road."));
+        QCOMPARE(log.sessions().size(), 2);
+        const QVariantMap newest = log.sessions().first().toMap();
+        QCOMPARE(newest.value("number").toInt(), 2);
+        log.setTitle(newest.value("start").toString(), "  The road north ");
+        QCOMPARE(log.sessions().first().toMap().value("title").toString(), QString("The road north"));
+        log.startSession();
+        QCOMPARE(log.sessions().size(), 3);
+        QCOMPARE(log.sessions().first().toMap().value("entries").toList().size(), 0);
+        int varo = 0;
+        for (const QVariant &e : entries())
+            if (e.toMap().value("text").toString().startsWith("Met the smuggler"))
+                varo = e.toMap().value("n").toInt();
+        QVERIFY(varo > 0);
+        log.remove(varo);
+        for (const QVariant &e : entries())
+            QVERIFY(!e.toMap().value("text").toString().startsWith("Met the smuggler"));
+        QVERIFY(log.canRestore());
+        const int count = entries().size();
+        log.restore();
+        QCOMPARE(entries().size(), count + 1);
+        QVERIFY(!log.canRestore());
+        log.remove(varo);
+
+        // Kept: a new window finds it all.
+        Backend again(table.store(), table.helper());
+        QCOMPARE(again.sessionLog()->sessions().size(), 3);
+        QCOMPARE(again.sessionLog()->sessions().at(1).toMap().value("title").toString(), QString("The road north"));
+        QVERIFY(QFileInfo::exists(QFileInfo(table.store()).absolutePath() + "/session-log.json"));
+    }
+
+    void sessionLogPageFromTheKeyboard() {
+        Window w;
+        QVERIFY(QTest::qWaitForWindowExposed(w.window));
+        SessionLog &log = *w.backend.sessionLog();
+        QVERIFY(log.note("One."));
+        QVERIFY(log.note("Two."));
+        QTest::keyClick(w.window, Qt::Key_J);
+        QObject *page = w.window->findChild<QObject *>("sessionsView");
+        QTRY_VERIFY(page->property("visible").toBool());
+        QTest::keyClick(w.window, Qt::Key_Down);
+        QCOMPARE(page->property("selected").toInt(), 1);
+        QTest::keyClick(w.window, Qt::Key_Delete);
+        QCOMPARE(log.sessions().first().toMap().value("entries").toList().size(), 1);
+        QTest::keyClick(w.window, Qt::Key_Z, Qt::ControlModifier);
+        QCOMPARE(log.sessions().first().toMap().value("entries").toList().size(), 2);
+        QTest::keyClick(w.window, Qt::Key_Up);
+        QTest::keyClick(w.window, Qt::Key_Return);
+        QVERIFY(page->property("titling").toString() != "");
+        QTest::qWait(100);
+        for (const char ch : QByteArray("Docks"))
+            QTest::keyClick(w.window, ch);
+        QTest::keyClick(w.window, Qt::Key_Return);
+        QCOMPARE(page->property("titling").toString(), QString());
+        QCOMPARE(log.sessions().first().toMap().value("title").toString(), QString("Docks"));
+        QTest::keyClick(w.window, Qt::Key_Escape);
+        QTRY_COMPARE(w.window->property("view").toString(), QString("overview"));
+        QVERIFY2(w.warnings.isEmpty(), qPrintable(w.warnings.join("\n")));
+    }
+
     void encounterRunsTheFight() {
         Table table;
         Backend backend(table.store(), table.helper());
@@ -1466,6 +1601,12 @@ private slots:
         QVERIFY(fight.rows().first().toMap().value("init").isNull());
         QCOMPARE(fight.round(), 0);
         QVERIFY(!fight.hasMonsters());
+        // And goes in the session log.
+        const QVariantList logged = backend.sessionLog()->sessions().first().toMap().value("entries").toList();
+        const QVariantMap fought = logged.last().toMap();
+        QCOMPARE(fought.value("kind").toString(), QString("fight"));
+        QVERIFY2(fought.value("monsters").toString().startsWith("Goblin ×"), qPrintable(fought.value("monsters").toString()));
+        QVERIFY(fought.value("rounds").toInt() >= 1);
 
         QCOMPARE(Encounter::rollHp("2d8+4", [](int) { return 1; }), 6);
         QCOMPARE(Encounter::rollHp("1d4-9", [](int) { return 1; }), 1);

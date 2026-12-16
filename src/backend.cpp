@@ -1,5 +1,6 @@
 #include "backend.h"
 #include "encounter.h"
+#include "sessionlog.h"
 #include "character.h"
 
 #include <QCoreApplication>
@@ -95,6 +96,7 @@ Backend::Backend(const QString &storePath, const QStringList &helper, QObject *p
     m_reload.setInterval(150);
     connect(&m_reload, &QTimer::timeout, this, &Backend::load);
     m_encounter = new Encounter(this, QFileInfo(m_storePath).absolutePath() + "/encounter.json", this);
+    m_log = new SessionLog(QFileInfo(m_storePath).absolutePath() + "/session-log.json", this);
     // The picture prompt follows the character and what they carry.
     connect(this, &Backend::currentChanged, this, &Backend::picturePromptsChanged);
     connect(&m_watcher, &QFileSystemWatcher::fileChanged, &m_reload, qOverload<>(&QTimer::start));
@@ -224,6 +226,9 @@ void Backend::load() {
     }
     m_characters = list;
     m_current = list.isEmpty() ? -1 : 0;
+    // A store that couldn't be read says nothing about what changed.
+    if (!m_storeMissing && !list.isEmpty())
+        m_log->observe(list);
     // A character changed elsewhere (levelled up in the plugin, or saved by
     // an older Omasheet) gets the app's numbers again. Saving reloads, and
     // then they match, so this settles after one write.
@@ -299,6 +304,10 @@ QVariantMap Backend::character() const {
 
 QObject *Backend::encounterObject() const {
     return m_encounter;
+}
+
+QObject *Backend::sessionLogObject() const {
+    return m_log;
 }
 
 QVariantMap Backend::characterWithId(const QString &id) const {

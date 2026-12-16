@@ -78,6 +78,10 @@ The **Prompt** tab makes a prompt to paste into any image generator, from what t
 
 **Ctrl+P** (or *Printable card* under **V**) makes a one-page PDF to show the table who the character is: their full picture (or portrait), name, species, class, subclass and background, then Armor Class, hit points, initiative, speed, passive Perception and proficiency, the six abilities, their attacks, how the sheet describes their looks, and their features by where they come from. It's black on white so it prints well, on A4, or on Letter where that's the paper. It's saved in `~/Documents/Omasheet/` as `<Name> card.pdf`, never over an existing file, and opens to print from the note that says it's ready.
 
+## The session log
+
+**J** opens the session log: what happened at the table, newest session first. Damage and healing, temporary hit points, XP and levels, conditions and exhaustion, rests, spells cast with a slot, resources used, and each fight's end (who you fought, how many rounds, how many fell) are written down as they happen, with the time. What the bar plugin changes goes in too: the app writes it when it next reads the list, so several changes made while it was closed show as one. **A** writes a note of your own ("Met the smuggler Varo at the docks"). A session is a run of play with no break of eight hours, or one begun with *New session*; **Enter** gives the highlighted one a title. *Everyone* or one character filters it, *Copy session* puts it on the clipboard as text for the group chat, and **Delete** removes a line, with **Ctrl+Z** to put it back. It's kept in `session-log.json` beside the character list.
+
 ## Spell cards
 
 On the spells (**M**), **Ctrl+P** or *Spell cards* makes a card for each spell listed, playing-card size (63.5 by 88.9 mm), nine to a page, to cut out and keep at the table. Each has the spell's name and level, its school, casting time, range, components and duration, and what it does, looked up on the wiki all at once; a reaction's trigger and the material a spell needs lead the text. A spell too long for one card goes on over the next. The cards follow what's listed, so **V** (only the prepared) or a search prints just those. They're saved as `<Name> spell cards.pdf` beside the sheets, never over an existing file.
@@ -145,6 +149,8 @@ It works with the official fillable 5e sheet and with D&D Beyond's PDF exports. 
 | M | The character's spells, with their slots |
 | V | The character's pictures, and a prompt for making one (on the overview) |
 | P | The party, and the fight in initiative order |
+| J | The session log: what happened, session by session |
+| A, Enter, Delete, Ctrl+Z | In the log: write a note, title a session, remove a line, put it back |
 | Ctrl+P | Make a printable card of the character, or on the spells, a card for each spell |
 | Space, Shift+Space | In a fight: the next turn, or back one |
 | A, R | In the party: add monsters, or roll the initiative still missing |
