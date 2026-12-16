@@ -2055,9 +2055,7 @@ def keep_beside(revision, path):
     for n in range(1, 100):
         kept = "%s.kept-%s%s.pdf" % (stem, stamp, "" if n == 1 else "-%d" % n)
         try:
-            if os.name == "nt" or rename_no_replace(revision, kept):
-                if os.name == "nt":
-                    os.rename(revision, kept)
+            if rename_no_replace(revision, kept):
                 return kept
             os.link(revision, kept)
             os.unlink(revision)  # the revision has its lasting name now
