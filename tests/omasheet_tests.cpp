@@ -177,7 +177,7 @@ QString fakeHelper(const QString &directory) {
                   "  feats) echo '{\"ok\": true, \"feats\": [{\"name\": \"Tough\", \"category\": \"General Feats\", \"url\": \"https://dnd2024.wikidot.com/feat:tough\"}, {\"name\": \"Alert\", \"category\": \"Origin Feats\"}]}' ;;\n"
                   "  subclasses) echo '{\"ok\": true, \"subclasses\": [{\"name\": \"Champion\", \"url\": \"https://dnd2024.wikidot.com/fighter:champion\", \"rules\": \"2024\"}, {\"name\": \"Gunslinger\", \"url\": \"https://dnd5e.wikidot.com/fighter:gunslinger\", \"rules\": \"2014\"}]}' ;;\n"
                   "  features) echo '{\"ok\": true, \"subclass\": {\"name\": \"Gunslinger\", \"url\": \"https://dnd5e.wikidot.com/fighter:gunslinger\", \"homebrew\": true, \"features\": [{\"level\": 3, \"name\": \"Gunsmith\"}, {\"level\": 7, \"name\": \"Quickdraw\"}]}}' ;;\n"
-                  "  spells) echo '{\"ok\": true, \"spells\": [{\"name\": \"Shield\", \"level\": 1}, {\"name\": \"Fireball\", \"level\": 3}]}' ;;\n"
+                  "  spells) case \"$2\" in cleric) echo '{\"ok\": true, \"spells\": [{\"name\": \"Bless\", \"level\": 1}, {\"name\": \"Shield\", \"level\": 1}]}' ;; *) echo '{\"ok\": true, \"spells\": [{\"name\": \"Shield\", \"level\": 1}, {\"name\": \"Fireball\", \"level\": 3}]}' ;; esac ;;\n"
                   "  levelup) echo '{\"ok\": true, \"written\": {\"MaxHP\": \"46\", \"DEX\": \"20\"}, \"notes\": [\"ac\"]}' ;;\n"
                   "  stats) echo '{\"ok\": true, \"stats\": {\"maxHp\": 48, \"abilities\": {\"dex\": {\"score\": 20, \"mod\": 5}}}}' ;;\n"
                   "  species) if [ \"$2\" = Nothing ]; then echo '{\"ok\": false, \"error\": \"no-such-page\"}'; else echo '{\"ok\": true, \"species\": {\"name\": \"Giff\", \"traits\": [\"Astral Spark\", \"Firearms Mastery\", \"Hippo Build\"], \"skills\": [], \"weapons\": [\"firearms\"], \"armor\": [], \"flexible\": true, \"size\": \"Medium\", \"speed\": 30, \"speeds\": [\"swimming 30\"], \"carryLarger\": true, \"url\": \"https://dnd-5e.fandom.com/wiki/Giff_(Race)\"}}'; fi ;;\n"
@@ -514,6 +514,76 @@ private slots:
         QVERIFY2(call.contains("--total 4 --class-text Fighter 3 / Wizard 1"), qPrintable(call));
         QCOMPARE(table.character("hollis").value("build").toObject().value("classes").toArray().size(), 2);
         QCOMPARE(table.character("hollis").value("sheetLevel").toInt(), 4);
+    }
+
+    void spellbookListsEveryClass() {
+        Table table;
+        // Mira: a wizard 2 who took a level of cleric, without a sheet.
+        QJsonObject root = QJsonDocument::fromJson(kStore).object();
+        QJsonArray list = root.value("characters").toArray();
+        QJsonObject mira = list[1].toObject();
+        mira["sheetLevel"] = 3;
+        mira["build"] = QJsonObject{{"classes", QJsonArray{QJsonObject{{"name", "Wizard"}, {"level", 2}},
+                                                           QJsonObject{{"name", "Cleric"}, {"level", 1}}}}};
+        list[1] = mira;
+        root["characters"] = list;
+        QVERIFY(write(table.store(), QJsonDocument(root).toJson()));
+        Backend backend(table.store(), table.helper());
+        backend.selectId("mira");
+        backend.loadSpellbook();
+        QTRY_COMPARE(backend.classSpells().size(), 3);
+        QVERIFY(table.calls().contains("spells wizard --rules 2014"));
+        QVERIFY(table.calls().contains("spells cleric --rules 2014"));
+        QMap<QString, QStringList> classes;
+        for (const QVariant &v : backend.classSpells())
+            classes[v.toMap().value("name").toString()] = v.toMap().value("classes").toStringList();
+        QCOMPARE(classes.value("Shield"), (QStringList{"Wizard", "Cleric"}));
+        QCOMPARE(classes.value("Bless"), QStringList{"Cleric"});
+        QCOMPARE(classes.value("Fireball"), QStringList{"Wizard"});
+        // Added from the list, a spell keeps the class it's cast through.
+        QCOMPARE(backend.addSpell(backend.classSpells().at(2).toMap()), QString());
+        const QJsonArray own = table.character("mira").value("extras").toObject().value("spellbook").toObject().value("own").toArray();
+        QCOMPARE(own.at(0).toObject().value("class").toString(), QString("Cleric"));
+        // Both cast: a line for each.
+        QCOMPARE(backend.derived().value("castings").toList().size(), 2);
+    }
+
+    void windowPreparesOnlyWhatItsClassPrepares() {
+        Window w;
+        QVERIFY(w.window && QTest::qWaitForWindowExposed(w.window));
+        // Mira: wizard 2 / sorcerer 1, a spell added for each.
+        QJsonObject root = QJsonDocument::fromJson(kStore).object();
+        QJsonArray list = root.value("characters").toArray();
+        QJsonObject mira = list[1].toObject();
+        mira["sheetLevel"] = 3;
+        mira["build"] = QJsonObject{{"classes", QJsonArray{QJsonObject{{"name", "Wizard"}, {"level", 2}},
+                                                           QJsonObject{{"name", "Sorcerer"}, {"level", 1}}}}};
+        mira["extras"] = QJsonObject{{"spellbook", QJsonObject{{"own", QJsonArray{
+            QJsonObject{{"name", "Shield"}, {"level", 1}, {"class", "Wizard"}},
+            QJsonObject{{"name", "Chromatic Orb"}, {"level", 1}, {"class", "Sorcerer"}}}}}}};
+        list[1] = mira;
+        root["characters"] = list;
+        QVERIFY(write(w.table.store() + ".new", QJsonDocument(root).toJson()));
+        QVERIFY(QFile::remove(w.table.store()));
+        QVERIFY(QFile::rename(w.table.store() + ".new", w.table.store()));
+        QTRY_COMPARE(w.backend.characters().at(1).toMap().value("sheetLevel").toInt(), 3);
+        w.backend.selectId("mira");
+        w.window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(w.window));
+        QTest::keyClick(w.window, Qt::Key_M);
+        auto *page = w.window->findChild<QObject *>("spellsView");
+        QVERIFY(page);
+        const auto prepared = [&](const char *name, const char *cls) {
+            QVariant r;
+            const QVariant spell = QVariantMap{{"name", name}, {"level", 1}, {"class", cls}};
+            QMetaObject::invokeMethod(page, "isPrepared", Q_RETURN_ARG(QVariant, r), Q_ARG(QVariant, spell));
+            return r.toBool();
+        };
+        QTRY_VERIFY(page->property("severalClasses").toBool());
+        QVERIFY(!prepared("Shield", "Wizard"));          // a wizard prepares hers
+        QVERIFY(prepared("Chromatic Orb", "Sorcerer"));  // a sorcerer's are always ready
+        QCOMPARE(page->property("castings").toList().size(), 2);
+        QVERIFY2(w.warnings.isEmpty(), qPrintable(w.warnings.join('\n')));
     }
 
     void withoutASheetOnlyTheListChanges() {
@@ -2178,7 +2248,7 @@ private slots:
         QTRY_COMPARE(page->property("rows").toList().size(), 7);
         // The sheet's P marks Bless; Aid is always prepared and not counted.
         QCOMPARE(page->property("preparedCount").toInt(), 1);
-        QCOMPARE(page->property("casting").toMap().value("dc").toString(), QString("13"));
+        QCOMPARE(page->property("castings").toList().value(0).toMap().value("dc").toString(), QString("13"));
         // Only prepared: Bless and Aid, and the cantrip.
         QTest::keyClick(w.window, Qt::Key_V);
         QTRY_COMPARE(page->property("rows").toList().size(), 6);

@@ -308,6 +308,9 @@ private:
     QDateTime m_spellbookTime;
     QVariantList m_classSpells;
     QString m_classSpellsFor;
+    QHash<QString, QVariantList> m_classSpellsByList;
+    QList<QPair<QString, QString>> m_classSpellOwners;   // each list and the class it's for, in order
+    void mergeClassSpells();
     QVariantMap m_spellTexts;
     QStringList m_spellLookups;
     QStringList m_helper;

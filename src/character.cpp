@@ -890,6 +890,15 @@ QJsonObject forPlugin(const QJsonObject &d) {
         out["spellAtk"] = spells.value("attack");
         out["spellDc"] = spells.value("dc");
     }
+    // With several casting classes, each one's.
+    const QJsonArray castings = d.value("castings").toArray();
+    if (castings.size() > 1) {
+        QJsonArray list;
+        for (const QJsonValue &v : castings)
+            list.append(QJsonObject{{"class", v.toObject().value("class")}, {"dc", v.toObject().value("dc")},
+                                    {"attack", v.toObject().value("attack")}});
+        out["castings"] = list;
+    }
     return out;
 }
 

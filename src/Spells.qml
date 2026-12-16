@@ -30,13 +30,40 @@ Item {
     readonly property bool asking: castDialog.opened || addDialog.opened
     readonly property var row: rows[selected] || ({})
 
-    // How the character casts: the sheet's line, or the app's numbers.
-    readonly property var casting: {
+    // How the character casts, a line for each casting class: the sheet's,
+    // or the app's numbers.
+    readonly property var castings: {
         const sheet = current ? (backend.spellbook.casting || []) : []
         if (sheet.length > 0)
-            return sheet[0]
-        const own = derived.spellcasting
-        return own ? { class: own.class, ability: own.ability, dc: String(own.dc), attack: (own.attack >= 0 ? "+" : "") + own.attack } : null
+            return sheet
+        const out = []
+        for (const own of derived.castings || [])
+            out.push({ class: own.class, ability: own.ability, dc: String(own.dc), attack: (own.attack >= 0 ? "+" : "") + own.attack })
+        return out
+    }
+    readonly property bool severalClasses: (derived.classes || []).length > 1
+    // The classes that prepare their spells; the others' are always ready.
+    readonly property var preparers: ["cleric", "druid", "wizard", "paladin", "artificer"]
+    function classKey(name) {
+        const text = String(name || "").toLowerCase()
+        for (const k of ["barbarian", "bard", "cleric", "druid", "fighter", "monk", "paladin", "ranger", "rogue", "sorcerer", "warlock", "wizard", "artificer"])
+            if (new RegExp("\\b" + k + "\\b").test(text)) return k
+        return ""
+    }
+    // The character's classes a spell is cast through: the sheet's source
+    // ("Wizard", "Cleric (Always Prepared)"), the one it was added for, or
+    // the classes whose lists have it; the first class when nothing says.
+    function classesOf(s) {
+        if (s.class) return [classKey(s.class)]
+        const n = String(s.name).toLowerCase()
+        const found = backend.classSpells.find(function (x) { return String(x.name).toLowerCase() === n })
+        if (found && found.classes && found.classes.length > 0)
+            return found.classes.map(classKey)
+        return [classKey(c.className)]
+    }
+    function needsPreparing(s) {
+        if (!severalClasses) return prepares
+        return classesOf(s).some(function (k) { return preparers.indexOf(k) >= 0 })
     }
 
     // Every spell the character has, before the search: {spell, from, index}.
@@ -99,7 +126,7 @@ Item {
                   .map(function (e) { return String(e.spell.name).toLowerCase() })
     }
     function isPrepared(s) {
-        return !prepares || s.level === 0 || alwaysPrepared(s) || chosen.indexOf(String(s.name).toLowerCase()) >= 0
+        return !needsPreparing(s) || s.level === 0 || alwaysPrepared(s) || chosen.indexOf(String(s.name).toLowerCase()) >= 0
     }
     readonly property int preparedCount: all.filter(function (e) {
         return e.spell.level > 0 && !alwaysPrepared(e.spell) && chosen.indexOf(String(e.spell.name).toLowerCase()) >= 0
@@ -193,7 +220,7 @@ Item {
     // P: prepared today, or not. Cantrips and the always-prepared stay.
     function togglePrepared() {
         const s = row.spell
-        if (!prepares || row.kind !== "spell" || s.level === 0 || alwaysPrepared(s))
+        if (!prepares || !needsPreparing(row.spell || {}) || row.kind !== "spell" || s.level === 0 || alwaysPrepared(s))
             return
         const key = String(s.name).toLowerCase()
         const names = []
@@ -296,10 +323,13 @@ Item {
             visible: text !== ""
             text: {
                 const parts = []
-                if (page.casting) {
-                    if (page.casting.dc) parts.push(qsTr("Spell save DC %1").arg(page.casting.dc))
-                    if (page.casting.attack) parts.push(qsTr("Spell attack %1").arg(page.casting.attack))
-                    if (page.casting.ability) parts.push(page.casting.ability)
+                for (const one of page.castings) {
+                    const bits = []
+                    if (one.dc) bits.push(qsTr("Spell save DC %1").arg(one.dc))
+                    if (one.attack) bits.push(qsTr("Spell attack %1").arg(one.attack))
+                    if (one.ability) bits.push(one.ability)
+                    // With several, each line says whose it is.
+                    parts.push((page.castings.length > 1 && one.class ? one.class + ": " : "") + bits.join(", "))
                 }
                 if (page.prepares && page.all.length > 0) parts.push(qsTr("%Ln prepared", "", page.preparedCount))
                 return parts.join("   ·   ")
@@ -411,7 +441,7 @@ Item {
                                 // Prepared today, or not; only for a class
                                 // that prepares.
                                 Rectangle {
-                                    visible: page.prepares && card.s.level > 0
+                                    visible: page.prepares && card.s.level > 0 && page.needsPreparing(card.s)
                                     implicitWidth: 10
                                     implicitHeight: 10
                                     radius: 5
@@ -663,7 +693,7 @@ Item {
                 id: addName
                 objectName: "addSpellName"
                 Layout.fillWidth: true
-                placeholderText: backend.classSpells.length > 0 ? qsTr("Search the class's spells, or type a name")
+                placeholderText: backend.classSpells.length > 0 ? (page.severalClasses ? qsTr("Search the classes' spells, or type a name") : qsTr("Search the class's spells, or type a name"))
                                                                 : qsTr("The spell's name")
                 maximumLength: 80
                 Material.roundedScale: theme.radius
@@ -705,6 +735,7 @@ Item {
                         }
                         Label {
                             text: page.levelTitle(modelData.level) + (modelData.school ? "  ·  " + modelData.school : "")
+                                  + (page.severalClasses && modelData.classes ? "  ·  " + modelData.classes.join(", ") : "")
                             textFormat: Text.PlainText
                             color: win.subtle
                             font.pixelSize: 12

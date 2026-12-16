@@ -64,19 +64,43 @@ void Backend::loadSpellbook() {
     if (c.isEmpty())
         return;
     const QString rulesName = c.value("rules").toString() == "2024" ? QStringLiteral("2024") : QStringLiteral("2014");
-    const QString list = spellListOf(c);
-    if (!list.isEmpty() && m_classSpellsFor != list + rulesName && !m_loading.contains("class-spells")) {
-        m_classSpellsFor = list + rulesName;
+    // Every class's list, for a character with several: each spell says
+    // which of the character's classes have it ("classes").
+    QStringList lists, owners;
+    const QJsonObject asJson = QJsonObject::fromVariantMap(c);
+    for (const QJsonValue &v : Character::classesOf(asJson)) {
+        const QString list = spellListOf(Character::asClass(asJson, v.toObject()).toVariantMap());
+        if (list.isEmpty() || lists.contains(list))
+            continue;
+        lists << list;
+        owners << v.toObject().value("name").toString();
+    }
+    const QString key = lists.join(',') + rulesName;
+    if (m_classSpellsFor != key) {
+        m_classSpellsFor = key;
+        m_classSpellsByList.clear();
         m_classSpells.clear();
         emit spellbookChanged();
-        // A class without a list (a fighter) simply has none to add from.
-        run("class-spells", {"spells", list, "--rules", rulesName}, [this, list, rulesName](const QJsonObject &reply) {
-            m_classSpells = reply.value("spells").toArray().toVariantList();
-            emit spellbookChanged();
-            // Another character's list was asked for meanwhile.
+    }
+    // One list at a time; each reply asks for the next. A class without a
+    // list (a fighter) simply has none to add from.
+    for (int i = 0; i < lists.size() && !m_loading.contains("class-spells"); ++i) {
+        const QString list = lists[i];
+        if (m_classSpellsByList.contains(list))
+            continue;
+        run("class-spells", {"spells", list, "--rules", rulesName}, [this, list, key](const QJsonObject &reply) {
+            if (m_classSpellsFor == key) {
+                m_classSpellsByList[list] = reply.value("spells").toArray().toVariantList();
+                mergeClassSpells();
+            }
+            // The next list, or another character's asked for meanwhile.
             QTimer::singleShot(0, this, &Backend::loadSpellbook);
         }, true, true);
+        break;
     }
+    m_classSpellOwners.clear();
+    for (int i = 0; i < lists.size(); ++i)
+        m_classSpellOwners << qMakePair(lists[i], owners[i]);
     const QString pdf = c.value("pdf").toString();
     const QDateTime time = QFileInfo(pdf).lastModified();
     if (pdf.isEmpty() || !QFileInfo::exists(pdf) || (pdf == m_spellbookPdf && time == m_spellbookTime)
@@ -239,6 +263,9 @@ QString Backend::addSpell(const QVariantMap &spell) {
         if (!problem.isEmpty())
             return;
         QJsonObject entry{{"name", name}, {"level", std::clamp(spell.value("level").toInt(), 0, 9)}};
+        // The class it's cast through, for a character with several.
+        if (!spell.value("classes").toStringList().isEmpty())
+            entry["class"] = cleaned(spell.value("classes").toStringList().first(), 40);
         for (const char *key : {"school", "time", "range", "duration", "components"}) {
             const QString value = cleaned(spell.value(key).toString(), 60);
             if (!value.isEmpty())
@@ -278,4 +305,28 @@ void Backend::removeSpell(int index) {
             setSpellbook(o, book);
         }))
         load();
+}
+
+// The lists fetched so far as one, each spell once, with the character's
+// classes that have it.
+void Backend::mergeClassSpells() {
+    QVariantList merged;
+    QHash<QString, int> at;
+    for (const auto &[list, owner] : std::as_const(m_classSpellOwners)) {
+        for (const QVariant &v : m_classSpellsByList.value(list)) {
+            QVariantMap spell = v.toMap();
+            const QString name = spell.value("name").toString().toLower();
+            if (at.contains(name)) {
+                QVariantMap was = merged[at[name]].toMap();
+                was["classes"] = was.value("classes").toStringList() << owner;
+                merged[at[name]] = was;
+                continue;
+            }
+            spell["classes"] = QStringList{owner};
+            at[name] = int(merged.size());
+            merged << spell;
+        }
+    }
+    m_classSpells = merged;
+    emit spellbookChanged();
 }

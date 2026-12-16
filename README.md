@@ -75,7 +75,7 @@ A level-up goes through:
 
 Writing a level updates the class and level, proficiency bonus and everything proficient, maximum hit points and hit dice, spell slots, the chosen spells (on the official sheet's lines for their level, or in a D&D Beyond export's spell table), and adds the new features with links to their pages. The previous file is kept beside the sheet as `<name>.pdf.bak`. Anything Omasheet can't decide for the player, such as Armor Class after a Dexterity increase, is listed when it's done.
 
-A character with several classes shows them as "Fighter 3 / Wizard 2", read that way from a D&D Beyond sheet and written that way on it. Hit dice are counted per die, spent largest first; spell slots follow the multiclass spellcaster table, with a warlock's pact slots apart; resources and fighting styles come from each class at its own level.
+A character with several classes shows them as "Fighter 3 / Wizard 2", read that way from a D&D Beyond sheet and written that way on it. Hit dice are counted per die, spent largest first; spell slots follow the multiclass spellcaster table, with a warlock's pact slots apart; resources and fighting styles come from each class at its own level. The Spells page shows a casting line for each class, finds spells to add in every class's list (each marked with its classes), and asks only the spells of a class that prepares (Cleric, Druid, Wizard, Paladin, Artificer) to be prepared; a Sorcerer's or Bard's are always ready.
 
 It works with the official fillable 5e sheet and with D&D Beyond's PDF exports. Characters without a sheet level up in the character list only. G opens rpgbot.net's guide to the character's class, for what to pick.
 
