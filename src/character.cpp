@@ -598,8 +598,9 @@ QJsonObject derive(const QJsonObject &c) {
         if (!ranged && hasProperty(props, "light") && hasFeat(feats, "two-weapon fighting"))
             notes << QStringLiteral("Two-Weapon Fighting");
         const QString mastery = masteryOf(held.value("name").toString(), data);
+        // First, so a sheet's narrow notes box never cuts it off.
         if (!mastery.isEmpty())
-            notes << QStringLiteral("Mastery: ") + mastery;
+            notes.prepend(QStringLiteral("Mastery: ") + mastery);
         const QString type = data.value("type").toString();
         const QString name = held.value("name").toString() + (magic ? QStringLiteral(" +%1").arg(magic) : QString());
         named << held.value("name").toString().toLower() << data.value("name").toString().toLower() << name.toLower();
