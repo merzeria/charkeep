@@ -1566,6 +1566,48 @@ private slots:
         QCOMPARE(Settings::sequenceFrom(Qt::Key_K, Qt::ControlModifier, "\x0b"), QString("Ctrl+K"));
     }
 
+    void lettersBeyondEnglishWork() {
+        // A name with æ, ø and å: kept as it is, with an id spelled out.
+        Table table;
+        Backend backend(table.store(), table.helper());
+        const QString id = backend.addCharacter({{"name", QString::fromUtf8("Bjørn Ærø")}, {"className", "Fighter"}});
+        QCOMPARE(id, QString("bjoern-aeroe"));
+        QCOMPARE(backend.addCharacter({{"name", QString::fromUtf8("Zoë Åse")}, {"className", "Fighter"}}), QString("zoe-aase"));
+        backend.selectId(id);
+        QCOMPARE(backend.character().value("name").toString(), QString::fromUtf8("Bjørn Ærø"));
+        backend.makeCard();
+        QTRY_COMPARE(backend.notice().value("kind").toString(), QString("card"));
+        QCOMPARE(QFileInfo(backend.notice().value("path").toString()).fileName(), QString::fromUtf8("Bjørn Ærø card.pdf"));
+        // A Danish keyboard's own keys can be given to an action.
+        QTemporaryDir dir;
+        Settings settings(dir.path() + "/settings.ini");
+        const QString ae = Settings::sequenceFrom(Qt::Key_AE, Qt::NoModifier, QString::fromUtf8("æ"));
+        QCOMPARE(ae, QString::fromUtf8("Æ"));
+        QCOMPARE(Settings::sequenceFrom(Qt::Key_Ooblique, Qt::ShiftModifier, QString::fromUtf8("Ø")), QString::fromUtf8("Shift+Ø"));
+        QCOMPARE(settings.setKey("log", ae), QString());
+        QCOMPARE(settings.keyText("log"), QString::fromUtf8("Æ"));
+        QCOMPARE(Settings(dir.path() + "/settings.ini").keys().value("log").toString(), QString::fromUtf8("Æ"));
+    }
+
+    void danishKeysWorkInTheWindow() {
+        Window w;
+        QVERIFY(QTest::qWaitForWindowExposed(w.window));
+        QCOMPARE(w.backend.settings()->setKey("log", QString::fromUtf8("Å")), QString());
+        QTest::keyClick(w.window, Qt::Key_Aring, Qt::NoModifier);
+        QTRY_COMPARE(w.window->property("view").toString(), QString("log"));
+        // And typed into a note as they are.
+        QTest::keyClick(w.window, Qt::Key_A);
+        QObject *field = w.window->findChild<QObject *>("sessionNoteField");
+        QTRY_VERIFY(field->property("activeFocus").toBool());
+        QTest::keyClick(w.window, Qt::Key_AE, Qt::NoModifier);
+        QTest::keyClick(w.window, Qt::Key_Ooblique, Qt::NoModifier);
+        QTest::keyClick(w.window, Qt::Key_Aring, Qt::NoModifier);
+        QTest::keyClick(w.window, Qt::Key_Return);
+        const QVariantList entries = w.backend.sessionLog()->sessions().first().toMap().value("entries").toList();
+        QCOMPARE(entries.last().toMap().value("text").toString(), QString::fromUtf8("æøå"));
+        QVERIFY2(w.warnings.isEmpty(), qPrintable(w.warnings.join("\n")));
+    }
+
     void settingsPageChangesKeysAndMode() {
         Window w;
         QVERIFY(QTest::qWaitForWindowExposed(w.window));

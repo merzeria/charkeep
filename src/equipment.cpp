@@ -499,9 +499,15 @@ QString Backend::insertCharacter(QJsonObject c) {
         fail("store-full");
         return {};
     }
-    // An id like the plugin's: the name in lowercase letters and dashes.
+    // An id like the plugin's: the name in lowercase letters and dashes,
+    // with letters beyond a to z spelled out (Bjørn Ærø: bjoern-aeroe) and
+    // accents dropped (Zoë: zoe).
     static const QRegularExpression notId("[^a-z0-9]+");
-    QString base = name.toLower().replace(notId, "-");
+    static const QRegularExpression marks("\\p{M}+", QRegularExpression::UseUnicodePropertiesOption);
+    QString base = name.toLower();
+    base.replace(QChar(0xe6), "ae").replace(QChar(0xf8), "oe").replace(QChar(0xe5), "aa")
+        .replace(QChar(0xdf), "ss").replace(QChar(0x153), "oe").replace(QChar(0xfe), "th").replace(QChar(0xf0), "d");
+    base = base.normalized(QString::NormalizationForm_KD).remove(marks).replace(notId, "-");
     base = base.mid(0, 30);
     while (base.startsWith('-'))
         base.remove(0, 1);

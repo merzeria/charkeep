@@ -219,7 +219,8 @@ QString Settings::sequenceFrom(int key, int modifiers, const QString &text) {
     Qt::KeyboardModifiers mods = Qt::KeyboardModifiers(modifiers) & (Qt::ShiftModifier | Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier);
     // A symbol typed with Shift, such as ?, is the symbol: Shift is how
     // that keyboard reaches it.
-    const bool letter = key >= Qt::Key_A && key <= Qt::Key_Z;
+    // Letters of any alphabet (Æ, Ø, Å, Ü, Ñ) keep Shift: Shift+Æ is its own key.
+    const bool letter = key < 0x10000 && QChar(char16_t(key)).isLetter();
     if (!letter && key < 0x01000000 && text.size() == 1 && text.at(0).isPrint())
         mods &= ~Qt::ShiftModifier;
     return QKeySequence(QKeyCombination(mods, Qt::Key(key))).toString(QKeySequence::PortableText);
