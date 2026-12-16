@@ -1043,3 +1043,25 @@ class Multiclass(unittest.TestCase):
         values, skipped = sheet.base_values(fields, 0, 6, "Fighter")
         self.assertNotIn("ClassLevel", values)
         self.assertIn("classLevel-multiclass", skipped)
+
+
+class Monsters(unittest.TestCase):
+    def test_a_creature_keeps_what_a_fight_needs(self):
+        found = sheet.parse_creature({
+            "key": "srd-2024_goblin-warrior", "name": "Goblin Warrior",
+            "document": {"display_name": "5e 2024 Rules"}, "type": {"name": "Fey"},
+            "armor_class": 15, "hit_points": 10, "hit_dice": "3d6", "initiative_bonus": 2,
+            "experience_points": 50, "actions": [{"name": "<script>"}]})
+        self.assertEqual(found, {"name": "Goblin Warrior", "ref": "srd-2024_goblin-warrior", "group": "5e 2024 Rules",
+                                 "type": "Fey", "ac": 15, "hp": 10, "init": 2, "dice": "3d6", "xp": 50})
+
+    def test_odd_creatures_are_left_out_or_trimmed(self):
+        self.assertIsNone(sheet.parse_creature({"key": "../x", "name": "X", "armor_class": 10, "hit_points": 5}))
+        self.assertIsNone(sheet.parse_creature({"key": "x", "name": "X", "armor_class": "10", "hit_points": 5}))
+        self.assertIsNone(sheet.parse_creature({"key": "x", "name": "", "armor_class": 10, "hit_points": 5}))
+        self.assertIsNone(sheet.parse_creature("goblin"))
+        odd = sheet.parse_creature({"key": "x", "name": "X", "armor_class": 10, "hit_points": 5,
+                                    "hit_dice": "lots", "initiative_bonus": True})
+        self.assertEqual((odd["init"], "dice" in odd), (0, False))
+        self.assertEqual(sheet.parse_creature({"key": "x", "name": "X", "armor_class": 10, "hit_points": 50,
+                                               "hit_dice": "10d8 + 5"})["dice"], "10d8+5")

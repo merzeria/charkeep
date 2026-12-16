@@ -102,10 +102,10 @@ void Backend::markDeathSave(bool success, int count) {
         load();
 }
 
-void Backend::toggleCondition(const QString &name) {
-    const QVariantMap c = character();
+void Backend::toggleCondition(const QString &name, const QString &who) {
+    const QVariantMap c = characterWithId(who);
     const QString known = knownCondition(name);
-    if (c.isEmpty() || m_leveling || known.isEmpty())
+    if (c.isEmpty() || (m_leveling && c.value("id") == character().value("id")) || known.isEmpty())
         return;
     if (saveCharacter(c.value("id").toString(), [&](QJsonObject &o) {
             QJsonObject table = tableIn(o);

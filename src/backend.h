@@ -14,12 +14,16 @@
 // The characters the Omasheet bar plugin keeps, and a level-up for one of
 // them: the plan from the class table on the wiki, the player's choices one
 // step at a time, and the write to the character's sheet through sheet.py.
+class Encounter;
+
 class Backend : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantList characters READ characters NOTIFY charactersChanged)
     Q_PROPERTY(int current READ current WRITE setCurrent NOTIFY currentChanged)
     Q_PROPERTY(QVariantMap character READ character NOTIFY currentChanged)
     Q_PROPERTY(QVariantMap picturePrompts READ picturePrompts NOTIFY picturePromptsChanged)
+    // The party and the fight at the table: see encounter.h.
+    Q_PROPERTY(QObject *encounter READ encounterObject CONSTANT)
     Q_PROPERTY(QString defaultPictureStyle READ defaultPictureStyle CONSTANT)
     Q_PROPERTY(int targetLevel READ targetLevel NOTIFY currentChanged)
     // A new character made above level 1: the level its level-ups run to.
@@ -88,6 +92,10 @@ public:
     static int xpForLevel(int level);
 
     QVariantList characters() const { return m_characters; }
+    // The stored character with this id, or the current one for an empty id.
+    QVariantMap characterWithId(const QString &id) const;
+    Encounter *encounter() const { return m_encounter; }
+    QObject *encounterObject() const;
     int current() const { return m_current; }
     void setCurrent(int index);
     QVariantMap character() const;
@@ -184,7 +192,8 @@ public:
     // sheet, hit points a moment after the last change. False when the text
     // isn't one of those.
     Q_INVOKABLE bool giveXp(const QString &text);
-    Q_INVOKABLE bool changeHp(const QString &text);
+    // `who` is a character's id; empty means the current character.
+    Q_INVOKABLE bool changeHp(const QString &text, const QString &who = QString());
     Q_INVOKABLE void longRest();
     // A short rest: spends this many hit dice, rolled here, or totalling
     // `rolled` when the player rolled them at the table; and brings back
@@ -205,7 +214,7 @@ public:
     // Marks a success or a failure by hand, or takes one back (count -1).
     Q_INVOKABLE void markDeathSave(bool success, int count = 1);
     // Conditions (Poisoned, Prone) on or off, and the level of exhaustion.
-    Q_INVOKABLE void toggleCondition(const QString &name);
+    Q_INVOKABLE void toggleCondition(const QString &name, const QString &who = QString());
     Q_INVOKABLE void setExhaustion(int level);
     // What the rules say about a resource by name, for this character:
     // {max, recharge}, or empty.
@@ -328,6 +337,7 @@ private:
     void flushSheetWrites();
 
     QString m_storePath;
+    Encounter *m_encounter = nullptr;
     // This computer's window settings: in the config folder, or beside a
     // list given by path (a test's, or OMASHEET_STORE's), never the user's.
     QString m_settingsPath;

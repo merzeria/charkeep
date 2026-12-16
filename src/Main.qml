@@ -32,16 +32,18 @@ ApplicationWindow {
     onSheetPdfChanged: if (sheetPdf !== "") Qt.callLater(backend.loadTraits)
     Component.onCompleted: if (sheetPdf !== "") Qt.callLater(backend.loadTraits)
     readonly property string view: builder.active ? "builder" : backend.leveling ? "wizard"
+                                   : mode === "party" ? "party"
                                    : backend.current < 0 ? "empty" : mode === "extras" ? "equipment" : mode
     readonly property var page: view === "builder" ? builderView.loader.item
                               : view === "wizard" ? wizardLoader.item
                               : view === "equipment" ? equipmentView
                               : view === "features" ? featuresView
-                              : view === "spells" ? spellsView : null
+                              : view === "spells" ? spellsView
+                              : view === "party" ? partyView : null
     // Letter keys are off while a text field has the keyboard, or typing a
     // spell's name would roll hit points.
     readonly property bool typing: activeFocusItem instanceof TextInput || activeFocusItem instanceof TextEdit
-    readonly property bool asking: help.opened || quitDialog.opened || pictureView.opened || (equipmentView.picking === true) || overviewPage.asking || featuresView.asking || spellsView.asking
+    readonly property bool asking: help.opened || quitDialog.opened || pictureView.opened || (equipmentView.picking === true) || overviewPage.asking || featuresView.asking || spellsView.asking || partyView.asking
     readonly property bool hasSheet: (character.pdf || "") !== ""
 
     function abilityName(key) {
@@ -122,12 +124,13 @@ ApplicationWindow {
         if (builder.active) builder.next()
         else if (backend.leveling) backend.next()
         else if (view === "equipment") equipmentView.add()
+        else if (view === "party") partyView.nextTurn()
         else if (backend.targetLevel > 0) backend.startLevelUp()
     }
     function back() {
         if (builder.active) builder.back()
         else if (backend.leveling) backend.back()
-        else if (view === "equipment" || view === "features" || view === "spells") mode = "overview"
+        else if (view === "equipment" || view === "features" || view === "spells" || view === "party") mode = "overview"
         else backend.dismissNotice()
     }
     function newCharacter() {
@@ -208,6 +211,19 @@ ApplicationWindow {
     Shortcut { sequence: "V"; enabled: win.free && win.view === "spells"; onActivated: spellsView.toggleOnlyPrepared() }
     Shortcut { sequence: "Delete"; enabled: win.free && win.view === "spells"; onActivated: spellsView.remove() }
     Shortcut { sequence: "Backspace"; enabled: win.free && win.view === "spells"; onActivated: spellsView.remove() }
+    // The party and the fight.
+    Shortcut {
+        sequence: "P"
+        enabled: win.free && win.view !== "equipment" && win.view !== "spells"
+        onActivated: win.mode = win.mode === "party" ? "overview" : "party"
+    }
+    Shortcut { sequence: "Shift+Space"; enabled: win.free && win.view === "party"; onActivated: partyView.previousTurn() }
+    Shortcut { sequence: "A"; enabled: win.free && win.view === "party"; onActivated: partyView.addMonsters() }
+    Shortcut { sequence: "R"; enabled: win.free && win.view === "party"; onActivated: backend.encounter.rollInitiative() }
+    Shortcut { sequence: "H"; enabled: win.free && win.view === "party"; onActivated: partyView.focusHp() }
+    Shortcut { sequence: "K"; enabled: win.free && win.view === "party"; onActivated: partyView.openConditions() }
+    Shortcut { sequence: "Delete"; enabled: win.free && win.view === "party"; onActivated: partyView.removeChosen() }
+    Shortcut { sequence: "Backspace"; enabled: win.free && win.view === "party"; onActivated: partyView.removeChosen() }
     Shortcut { sequence: "N"; enabled: win.free; onActivated: win.newCharacter() }
     Shortcut { sequence: "I"; enabled: win.free; onActivated: backend.addFromPdf() }
     Shortcut { sequence: "H"; enabled: win.free && win.view === "overview" && backend.current >= 0; onActivated: overviewPage.focusHp() }
@@ -430,7 +446,7 @@ ApplicationWindow {
                     GridLayout {
                         id: header
                         Layout.fillWidth: true
-                        visible: backend.current >= 0 && !builder.active
+                        visible: backend.current >= 0 && !builder.active && win.view !== "party"
                         columns: width >= actions.rowWidth + (backend.listOpen ? 280 : 420) ? 2 : 1
                         rowSpacing: 8
                         columnSpacing: 16
@@ -532,7 +548,7 @@ ApplicationWindow {
                     StackLayout {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        currentIndex: ({ empty: 0, overview: 1, wizard: 2, equipment: 3, builder: 4, features: 5, spells: 6 })[win.view]
+                        currentIndex: ({ empty: 0, overview: 1, wizard: 2, equipment: 3, builder: 4, features: 5, spells: 6, party: 7 })[win.view]
 
                         // No characters: say where they come from.
                         Item {
@@ -582,6 +598,10 @@ ApplicationWindow {
                         Spells {
                             id: spellsView
                             objectName: "spellsView"
+                        }
+
+                        Party {
+                            id: partyView
                         }
                     }
 
@@ -667,6 +687,10 @@ ApplicationWindow {
                     { keys: "F", action: qsTr("The character's features, and what they do") },
                     { keys: "V", action: qsTr("On the features: show or leave out the hidden ones") },
                     { keys: "M", action: qsTr("The character's spells, with their slots") },
+                    { keys: "P", action: qsTr("The party, and the fight in initiative order") },
+                    { keys: "Space  ⇧Space", action: qsTr("In a fight: the next turn, or back one") },
+                    { keys: "A  R", action: qsTr("In the party: add monsters, or roll the initiative still missing") },
+                    { keys: "Enter  H  K", action: qsTr("In the party: type the initiative, hit points or conditions of the highlighted one") },
                     { keys: "Enter  P", action: qsTr("On the spells: cast the highlighted one, or prepare it") },
                     { keys: "Q", action: qsTr("Quit") },
                     { keys: "N", action: qsTr("Make a new character") },

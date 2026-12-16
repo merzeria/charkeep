@@ -106,9 +106,9 @@ bool Backend::giveXp(const QString &text) {
     return true;
 }
 
-bool Backend::changeHp(const QString &text) {
-    const QVariantMap c = character();
-    if (c.isEmpty() || m_leveling)
+bool Backend::changeHp(const QString &text, const QString &who) {
+    const QVariantMap c = characterWithId(who);
+    if (c.isEmpty() || (m_leveling && c.value("id") == character().value("id")))
         return false;
     const QVariantMap parsed = applyHpInput(text, c.value("hp").toMap());
     if (!parsed.value("ok").toBool())

@@ -58,6 +58,16 @@ For a character with a sheet, the sheet's own hit points, saves, skills and spee
 - **Rests**: R is a short rest. Spend hit dice, typing what you rolled at the table or letting the app roll, and Constitution is added to each. L is a long rest: hit points, resources, and all the hit dice back in the 2024 rules, or half of them in the 2014 ones.
 - **XP** (X): `300` adds, `-50` takes away and `=6500` sets; for milestone levelling, `4` or `+1` sets the level. Once a level is reached, the level-up waits on the character's page.
 
+## The party and the fight
+
+**P** shows everyone in the character list at once: portrait, hit points, Armor Class, passive Perception, conditions, and death saves for anyone down. It's also an initiative tracker for running a fight:
+
+- **A** adds monsters. Search [Open5e](https://open5e.com)'s monsters for the 2014 or 2024 rules (a Goblin Warrior comes with AC 15, 10 hit points and +2 initiative), or type any name and its numbers by hand. Several at once are numbered (Goblin 1, Goblin 2), and their hit points can be rolled from their dice instead of taking the average.
+- **Enter** types the highlighted one's initiative, then moves on to the next without one, so the players can call out their rolls in turn. **R** rolls the rest: d20 plus each one's bonus.
+- **Space** starts the fight and moves to the next turn, **Shift+Space** goes back one. The round goes up at the top of the order, and monsters at 0 hit points are passed over.
+- **H** takes damage or healing for whoever is highlighted (`7`, `+5`, `t5`, as on the overview), **K** their conditions, and **Delete** takes them out of the fight.
+- A character's hit points and conditions are their own, so the overview, their sheet and the bar plugin follow what happens in the fight. Monsters keep theirs in the fight, which is saved in `~/Documents/Omasheet/encounter.json` and is still there when the app opens again. **End the fight** sends the monsters away and clears initiative.
+
 ## Pictures
 
 **V** (or a click on the round portrait beside the name) shows the character's pictures: a full picture from head to toe, to show the table, and a portrait whose round crop appears in the character list, beside the name and on the bar plugin's cards. Choose a picture or drop one on its place; drag the circle to move the crop and scroll to size it. JPEG, PNG and WebP work, and copies are kept in `~/Documents/Omasheet/pictures/`, so the originals stay where they are. D&D Beyond's PDF leaves its picture out, so save it from the site and add it here.
@@ -126,6 +136,10 @@ It works with the official fillable 5e sheet and with D&D Beyond's PDF exports. 
 | V | On the features: show or leave out the hidden ones |
 | M | The character's spells, with their slots |
 | V | The character's pictures, and a prompt for making one (on the overview) |
+| P | The party, and the fight in initiative order |
+| Space, Shift+Space | In a fight: the next turn, or back one |
+| A, R | In the party: add monsters, or roll the initiative still missing |
+| Enter, H, K | In the party: type the highlighted one's initiative, hit points or conditions |
 | Enter, P | On the spells: cast the highlighted one, or prepare it |
 | Q | Quit (asks first in the middle of a level-up or a new character) |
 

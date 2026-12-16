@@ -1,4 +1,5 @@
 #include "backend.h"
+#include "encounter.h"
 #include "character.h"
 
 #include <QCoreApplication>
@@ -93,6 +94,7 @@ Backend::Backend(const QString &storePath, const QStringList &helper, QObject *p
     m_reload.setSingleShot(true);
     m_reload.setInterval(150);
     connect(&m_reload, &QTimer::timeout, this, &Backend::load);
+    m_encounter = new Encounter(this, QFileInfo(m_storePath).absolutePath() + "/encounter.json", this);
     // The picture prompt follows the character and what they carry.
     connect(this, &Backend::currentChanged, this, &Backend::picturePromptsChanged);
     connect(&m_watcher, &QFileSystemWatcher::fileChanged, &m_reload, qOverload<>(&QTimer::start));
@@ -293,6 +295,19 @@ void Backend::selectId(const QString &id) {
 
 QVariantMap Backend::character() const {
     return m_characters.value(m_current).toMap();
+}
+
+QObject *Backend::encounterObject() const {
+    return m_encounter;
+}
+
+QVariantMap Backend::characterWithId(const QString &id) const {
+    if (id.isEmpty())
+        return character();
+    for (const QVariant &v : m_characters)
+        if (v.toMap().value("id").toString() == id)
+            return v.toMap();
+    return {};
 }
 
 int Backend::targetLevel() const {

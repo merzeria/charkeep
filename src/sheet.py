@@ -18,6 +18,7 @@
   sheet.py spell      <spell name> --rules 2014|2024
   sheet.py spellbook <pdf>
   sheet.py appearance <pdf>
+  sheet.py monsters 2014|2024
   sheet.py apply   <pdf> --values JSON
   sheet.py fill    <new pdf> --values JSON [--from <pdf>]
 
@@ -1048,6 +1049,51 @@ def open5e_list(kind, rules):
             page += 1
         return found or None
     return cached("open5e-%s-%s.json" % (kind, rules), "", None, produce)
+
+
+# Monsters for the initiative tracker: every creature Open5e has for the
+# rules, with what a fight needs (armour class, hit points and their dice,
+# initiative bonus) inline, so picking one needs no second request.
+HIT_DICE = re.compile(r"^\d{1,3}d\d{1,3}(\s*[+-]\s*\d{1,4})?$")
+
+
+def parse_creature(r):
+    if not isinstance(r, dict) or not REF["open5e"].match(str(r.get("key", ""))):
+        return None
+    name = clean(r.get("name"), 80)
+    def number(key, low, high):
+        v = r.get(key)
+        return v if isinstance(v, int) and not isinstance(v, bool) and low <= v <= high else None
+    ac, hp, init = number("armor_class", 0, 50), number("hit_points", 1, 5000), number("initiative_bonus", -10, 30)
+    if not name or ac is None or hp is None:
+        return None
+    doc = r.get("document") if isinstance(r.get("document"), dict) else {}
+    kind = r.get("type") if isinstance(r.get("type"), dict) else {}
+    dice = re.sub(r"\s+", "", clean(r.get("hit_dice"), 20))
+    entry = {"name": name, "ref": r["key"], "group": clean(doc.get("display_name") or doc.get("name"), 60),
+             "type": clean(kind.get("name"), 30), "ac": ac, "hp": hp, "init": init if init is not None else 0}
+    if HIT_DICE.match(dice):
+        entry["dice"] = dice
+    xp = number("experience_points", 0, 200000)
+    if xp is not None:
+        entry["xp"] = xp
+    return entry
+
+
+def monsters(rules):
+    def produce():
+        found, page = [], 1
+        while page <= 6:
+            url = OPEN5E + "creatures/?" + urllib.parse.urlencode(
+                {"limit": 1000, "page": page, "document__gamesystem__key": "5e-" + rules,
+                 "fields": "key,name,document,type,armor_class,hit_points,hit_dice,initiative_bonus,experience_points"})
+            data = json.loads(fetch_page(url))
+            found += [e for e in map(parse_creature, data.get("results") or []) if e]
+            if not data.get("next"):
+                break
+            page += 1
+        return sorted(found, key=lambda e: (e["name"].lower(), e["group"])) or None
+    return cached("open5e-creatures-%s.json" % rules, "", None, produce)
 
 
 def parse_wikidot_index(text, kind):
@@ -3049,6 +3095,10 @@ def main(argv):
             kind = opts["--kind"] if opts["--kind"] in OPEN5E_KINDS else ""
             found, error = entry(kind, opts["--from"], clean(path, 100)) if kind else (None, "usage")
             return out({"ok": True, "entry": found}) if found else fail(error)
+        if command == "monsters":
+            rules = path if path in WIKI else "2014"
+            found, error = monsters(rules)
+            return out({"ok": True, "monsters": found}) if found else fail(error)
         if command == "items":
             found, error = fandom_items()
             return out({"ok": True, "items": found}) if found else fail(error)

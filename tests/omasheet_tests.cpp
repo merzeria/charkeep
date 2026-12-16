@@ -16,6 +16,7 @@
 
 #include "backend.h"
 #include "builder.h"
+#include "encounter.h"
 #include "character.h"
 #include "theme.h"
 #include "singleinstance.h"
@@ -1273,6 +1274,166 @@ private slots:
         // A pick with nothing chosen, followed by species traits, names nothing.
         const QJsonArray none{section("Rogue Features", {feature("Rogue Subclass")}), section("Elf Species Traits", {})};
         QVERIFY(Character::subclassesOnSheet(none).isEmpty());
+    }
+
+    void encounterRunsTheFight() {
+        Table table;
+        Backend backend(table.store(), table.helper());
+        Encounter &fight = *backend.encounter();
+        fight.setRoller([](int sides) { return sides == 20 ? 10 : 3; });   // d20 10, any other die 3
+        auto keyOf = [&](const QString &name) {
+            for (const QVariant &v : fight.rows())
+                if (v.toMap().value("name").toString() == name)
+                    return v.toMap().value("key").toString();
+            return QString();
+        };
+        auto names = [&] {
+            QStringList out;
+            for (const QVariant &v : fight.rows())
+                out << v.toMap().value("name").toString();
+            return out;
+        };
+
+        fight.addParty();
+        QCOMPARE(names(), QStringList({"Hollis", "Mira", "Tove"}));
+        fight.addParty();                       // nobody twice
+        QCOMPARE(fight.rows().size(), 3);
+
+        // Three goblins with rolled hit points, numbered; one more carries on.
+        QCOMPARE(fight.addMonster({{"name", "Goblin"}, {"count", 3}, {"hp", "2d6"}, {"ac", 15}, {"init", 2}}), QString());
+        QCOMPARE(fight.addMonster({{"name", "Goblin"}, {"hp", "7"}, {"init", 2}}), QString());
+        QCOMPARE(fight.addMonster({{"name", "Ogre"}, {"hp", "lots"}}), QString("hp"));
+        QCOMPARE(fight.addMonster({{"name", " "}, {"hp", "7"}}), QString("name"));
+        QVERIFY(names().contains("Goblin 1") && names().contains("Goblin 4"));
+        QCOMPARE(fight.rows().size(), 7);
+        const QVariantMap goblin = fight.rows().at(names().indexOf("Goblin 2")).toMap();
+        QCOMPARE(goblin.value("hp").toMap().value("max").toInt(), 6);   // 2d6 rolled as 3 + 3
+        QCOMPARE(goblin.value("ac").toInt(), 15);
+
+        // The players' own rolls, then the rest rolled: d20 (10) plus the bonus.
+        QVERIFY(fight.setInitiative(keyOf("Mira"), "18"));
+        QVERIFY(!fight.setInitiative(keyOf("Mira"), "high"));
+        QVERIFY(fight.setInitiative(keyOf("Hollis"), "4"));
+        fight.start();
+        QCOMPARE(fight.round(), 1);
+        QCOMPARE(names().first(), QString("Mira"));
+        QCOMPARE(names().last(), QString("Hollis"));
+        QCOMPARE(fight.turn(), keyOf("Mira"));
+        QCOMPARE(fight.rows().at(names().indexOf("Goblin 1")).toMap().value("init").toInt(), 12);
+
+        // A goblin at 0 hit points loses its turns; the round goes on at the top.
+        QVERIFY(fight.changeHp(keyOf("Goblin 1"), "20"));
+        QVERIFY(fight.rows().at(names().indexOf("Goblin 1")).toMap().value("down").toBool());
+        fight.next();
+        const QString second = fight.turn();
+        QVERIFY(second != keyOf("Goblin 1") && second != keyOf("Mira"));
+        for (int i = 0; i < 5; ++i)
+            fight.next();
+        QCOMPARE(fight.turn(), keyOf("Mira"));
+        QCOMPARE(fight.round(), 2);
+        fight.previous();
+        QCOMPARE(fight.round(), 1);
+        QCOMPARE(fight.turn(), keyOf("Hollis"));
+
+        // The party's hit points and conditions are the characters' own.
+        QVERIFY(fight.changeHp(keyOf("Hollis"), "5"));
+        QCOMPARE(table.character("hollis").value("hp").toObject().value("current").toInt(), 25);
+        fight.toggleCondition(keyOf("Hollis"), "prone");
+        QCOMPARE(table.character("hollis").value("extras").toObject().value("table").toObject().value("conditions").toArray().first().toString(), QString("Prone"));
+        QVERIFY(fight.rows().at(names().indexOf("Hollis")).toMap().value("conditions").toList().contains("Prone"));
+        fight.toggleCondition(keyOf("Goblin 2"), "Poisoned");
+        QVERIFY(fight.rows().at(names().indexOf("Goblin 2")).toMap().value("conditions").toList().contains("Poisoned"));
+        fight.toggleCondition(keyOf("Goblin 2"), "Sleepy");    // not a condition
+        QCOMPARE(fight.rows().at(names().indexOf("Goblin 2")).toMap().value("conditions").toList().size(), 1);
+
+        // Removing whose turn it is passes the turn on.
+        const QString hollis = keyOf("Hollis");
+        fight.remove(hollis);
+        QVERIFY(fight.turn() != hollis && !fight.turn().isEmpty());
+
+        // The fight is kept: a new window finds it as it was.
+        {
+            Backend again(table.store(), table.helper());
+            QCOMPARE(again.encounter()->rows().size(), 6);
+            QCOMPARE(again.encounter()->round(), fight.round());
+            QCOMPARE(again.encounter()->turn(), fight.turn());
+        }
+
+        // Ending it sends the monsters away and clears initiative.
+        fight.end();
+        QCOMPARE(names(), QStringList({"Mira", "Tove"}));
+        QVERIFY(fight.rows().first().toMap().value("init").isNull());
+        QCOMPARE(fight.round(), 0);
+        QVERIFY(!fight.hasMonsters());
+
+        QCOMPARE(Encounter::rollHp("2d8+4", [](int) { return 1; }), 6);
+        QCOMPARE(Encounter::rollHp("1d4-9", [](int) { return 1; }), 1);
+        QCOMPARE(Encounter::rollHp("0", [](int) { return 1; }), -1);
+        QCOMPARE(Encounter::rollHp("d6", [](int) { return 1; }), -1);
+    }
+
+    void partyPageRunsTheFightFromTheKeyboard() {
+        Window w;
+        QVERIFY(QTest::qWaitForWindowExposed(w.window));
+        Encounter &fight = *w.backend.encounter();
+        QTest::keyClick(w.window, Qt::Key_P);
+        QTRY_COMPARE(w.window->property("view").toString(), QString("party"));
+        QTRY_COMPARE(fight.rows().size(), 3);                    // the party joins
+
+        // A opens the monster picker; one typed by hand is added with Enter.
+        QTest::keyClick(w.window, Qt::Key_A);
+        auto *picker = w.window->findChild<QObject *>("monsterPicker");
+        QTRY_VERIFY(picker->property("opened").toBool());
+        w.type("Ogre");
+        w.window->findChild<QObject *>("monsterHp")->setProperty("text", "59");
+        w.window->findChild<QObject *>("monsterAc")->setProperty("text", "11");
+        QTest::keyClick(w.window, Qt::Key_Return);
+        QTRY_VERIFY(!picker->property("visible").toBool());     // closed, its fade over
+        QCOMPARE(fight.rows().size(), 4);
+        QVERIFY(fight.hasMonsters());
+
+        // Enter types the highlighted one's initiative and goes on to the next.
+        QTest::keyClick(w.window, Qt::Key_Return);
+        w.type("15");
+        QTest::keyClick(w.window, Qt::Key_Return);
+        QTRY_COMPARE(fight.rows().first().toMap().value("init").toInt(), 15);
+        QTest::keyClick(w.window, Qt::Key_Escape);
+
+        // Space rolls the rest and starts; again, the next turn.
+        QTest::keyClick(w.window, Qt::Key_Space);
+        QTRY_COMPARE(fight.round(), 1);
+        for (const QVariant &v : fight.rows())
+            QVERIFY(!v.toMap().value("init").isNull());
+        const QString first = fight.turn();
+        QTest::keyClick(w.window, Qt::Key_Space);
+        QVERIFY(fight.turn() != first);
+        QTest::keyClick(w.window, Qt::Key_Space, Qt::ShiftModifier);
+        QCOMPARE(fight.turn(), first);
+
+        // H damages whoever is highlighted: ↑ ↓ to the ogre.
+        auto ogreAt = [&] {
+            for (int i = 0; i < fight.rows().size(); ++i)
+                if (fight.rows().at(i).toMap().value("name") == "Ogre")
+                    return i;
+            return -1;
+        };
+        auto *page = w.window->findChild<QObject *>("partyView");
+        for (int i = 0; i < 6; ++i)
+            QTest::keyClick(w.window, Qt::Key_Up);
+        for (int i = 0; i < ogreAt(); ++i)
+            QTest::keyClick(w.window, Qt::Key_Down);
+        QCOMPARE(page->property("selected").toInt(), ogreAt());
+        QTest::keyClick(w.window, Qt::Key_H);
+        w.type("3");
+        QTest::keyClick(w.window, Qt::Key_Return);
+        QTRY_COMPARE(fight.rows().at(ogreAt()).toMap().value("hp").toMap().value("current").toInt(), 56);
+        QTest::keyClick(w.window, Qt::Key_Escape);
+
+        // P goes back to the character, and the fight is still there.
+        QTest::keyClick(w.window, Qt::Key_P);
+        QTRY_COMPARE(w.window->property("view").toString(), QString("overview"));
+        QCOMPARE(fight.round(), 1);
+        QVERIFY2(w.warnings.isEmpty(), qPrintable(w.warnings.join("\n")));
     }
 
     void picturesAreCopiedAndCropped() {

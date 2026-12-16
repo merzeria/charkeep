@@ -10,6 +10,8 @@ Item {
     // A file URL, or "" for the name's letters.
     property string source: ""
     property real size: 36
+    // The disc behind the letters.
+    property color tint: theme.accent
 
     readonly property bool pictured: picture.status === Image.Ready
 
@@ -27,7 +29,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: width / 2
-        color: Qt.tint(theme.background, Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.28))
+        color: Qt.tint(theme.background, Qt.rgba(portrait.tint.r, portrait.tint.g, portrait.tint.b, 0.28))
         visible: !portrait.pictured
 
         Text {
