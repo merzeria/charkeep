@@ -184,6 +184,10 @@ public:
     Q_INVOKABLE void makeCard();
     QVariantMap cardData(const QVariantMap &c, const QVariantMap &appearance) const;
     static void paintCard(QPainter &p, const QRectF &page, double mm, const QVariantMap &card);
+    // Spell cards for these spells (the Spells page's rows): see spellcards.cpp.
+    Q_INVOKABLE void makeSpellCards(const QVariantList &spells);
+    static QVariantList spellCardsFrom(const QVariantList &spells, double mm);
+    static void paintSpellCard(QPainter &p, const QRectF &card, double mm, const QVariantMap &c);
     Q_INVOKABLE void openGuide();
     Q_INVOKABLE void openNoticeFile();
     Q_INVOKABLE void dismissNotice();
@@ -401,6 +405,7 @@ private:
     // What the open file chooser is for: "portrait" or "full", or a sheet.
     QString m_pickFor;
     void writeCard(const QString &id, const QVariantMap &appearance);
+    void writeSpellCards(const QString &id, const QVariantList &spells, const QJsonObject &texts);
     // How the current character's sheet describes them, for the prompt.
     QString m_appearanceId;
     QVariantMap m_appearance;

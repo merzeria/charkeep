@@ -78,6 +78,10 @@ The **Prompt** tab makes a prompt to paste into any image generator, from what t
 
 **Ctrl+P** (or *Printable card* under **V**) makes a one-page PDF to show the table who the character is: their full picture (or portrait), name, species, class, subclass and background, then Armor Class, hit points, initiative, speed, passive Perception and proficiency, the six abilities, their attacks, how the sheet describes their looks, and their features by where they come from. It's black on white so it prints well, on A4, or on Letter where that's the paper. It's saved in `~/Documents/Omasheet/` as `<Name> card.pdf`, never over an existing file, and opens to print from the note that says it's ready.
 
+## Spell cards
+
+On the spells (**M**), **Ctrl+P** or *Spell cards* makes a card for each spell listed, playing-card size (63.5 by 88.9 mm), nine to a page, to cut out and keep at the table. Each has the spell's name and level, its school, casting time, range, components and duration, and what it does, looked up on the wiki all at once; a reaction's trigger and the material a spell needs lead the text. A spell too long for one card goes on over the next. The cards follow what's listed, so **V** (only the prepared) or a search prints just those. They're saved as `<Name> spell cards.pdf` beside the sheets, never over an existing file.
+
 ## A printable sheet
 
 S makes a fresh copy of the official fillable sheet (downloaded once from Wizards of the Coast and checked) filled with the character: scores, saves and skills ticked, attacks, equipment, features, proficiencies, spells and slots. It goes in `~/Documents/Omasheet/`, never over an existing file, and becomes the sheet of a character who had none. A D&D Beyond export can be copied onto it too, to print on the plain sheet.
@@ -141,7 +145,7 @@ It works with the official fillable 5e sheet and with D&D Beyond's PDF exports. 
 | M | The character's spells, with their slots |
 | V | The character's pictures, and a prompt for making one (on the overview) |
 | P | The party, and the fight in initiative order |
-| Ctrl+P | Make a printable card of the character, with their picture |
+| Ctrl+P | Make a printable card of the character, or on the spells, a card for each spell |
 | Space, Shift+Space | In a fight: the next turn, or back one |
 | A, R | In the party: add monsters, or roll the initiative still missing |
 | Enter, H, K | In the party: type the highlighted one's initiative, hit points or conditions |

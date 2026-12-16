@@ -708,11 +708,31 @@
   "Hair": "Hair",
   "Height": "Height",
   "Looks": "Looks",
-  "Make a printable card of the character, with their picture": "Make a printable card of the character, with their picture",
   "Printable card  (Ctrl+P)": "Printable card  (Ctrl+P)",
   "Saved as %1: their picture, who they are and the numbers the table asks about, on one page.": "Saved as %1: their picture, who they are and the numbers the table asks about, on one page.",
   "Skin": "Skin",
   "The character card couldn't be saved in Documents/Omasheet.": "The character card couldn't be saved in Documents/Omasheet.",
   "Weight": "Weight",
-  "Their own": "Their own"
+  "Their own": "Their own",
+  "%1 spell cards": "%1 spell cards",
+  "%1%2 level": "%1%2 level",
+  "%1's spell cards": "%1's spell cards",
+  "%1, continued": "%1, continued",
+  "%Ln cards, nine to a page, saved as %1. Cut along the lines; a long spell goes on over the next card.": {
+    "one": "%Ln card, nine to a page, saved as %1. Cut along the lines; a long spell goes on over the next card.",
+    "other": "%Ln cards, nine to a page, saved as %1. Cut along the lines; a long spell goes on over the next card."
+  },
+  "C": "C",
+  "Casting time": "Casting time",
+  "Close": "Close",
+  "Components": "Components",
+  "Duration": "Duration",
+  "Make a printable card of the character, or on the spells, a card for each spell": "Make a printable card of the character, or on the spells, a card for each spell",
+  "Making cards…": "Making cards…",
+  "Not found on the wiki: see the book for what it does.": "Not found on the wiki: see the book for what it does.",
+  "Range": "Range",
+  "Spell cards  (Ctrl+P)": "Spell cards  (Ctrl+P)",
+  "Conc., up to": "Conc., up to",
+  "Material: %1": "Material: %1",
+  "Spell cards are ready": "Spell cards are ready"
 }

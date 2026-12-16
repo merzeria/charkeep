@@ -214,6 +214,17 @@ Item {
         query = ""
     }
     function add() { addDialog.start() }
+    // Cards for the spells listed, as the search and V leave them.
+    function printCards() {
+        const out = []
+        for (const r of rows) {
+            if (r.kind !== "spell") continue
+            const s = r.spell
+            out.push({ name: plainName(s).replace(/\s*\([^)]*\)\s*$/, ""), level: s.level, time: timeText(s.time),
+                       range: s.range || "", components: s.components || "", duration: s.duration || "", notes: notesText(s) })
+        }
+        if (out.length > 0) backend.makeSpellCards(out)
+    }
     function toggleOnlyPrepared() { if (prepares) onlyPrepared = !onlyPrepared }
     function remove() { if (row.from === "own") backend.removeSpell(row.index) }
 
@@ -297,6 +308,16 @@ Item {
                 onClicked: page.toggleOnlyPrepared()
             }
             Button {
+                objectName: "spellCardsButton"
+                visible: page.rows.some(function (r) { return r.kind === "spell" })
+                enabled: backend.loading.indexOf("spellcards") < 0
+                text: backend.loading.indexOf("spellcards") >= 0 ? qsTr("Making cards…") : qsTr("Spell cards  (Ctrl+P)")
+                flat: true
+                Material.roundedScale: theme.radius
+                focusPolicy: Qt.NoFocus
+                onClicked: page.printCards()
+            }
+            Button {
                 objectName: "addSpellButton"
                 text: qsTr("Add…")
                 flat: true
@@ -313,6 +334,36 @@ Item {
                 Material.roundedScale: theme.radius
                 onTextEdited: { page.query = text; page.selected = 0; list.positionViewAtBeginning() }
                 onAccepted: listPane.forceActiveFocus()
+            }
+        }
+
+        // Spell cards just made: where they are, and a way to them.
+        RowLayout {
+            objectName: "spellCardsReady"
+            Layout.fillWidth: true
+            visible: backend.notice.kind === "spellcards"
+            spacing: 12
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+                text: qsTr("%Ln cards, nine to a page, saved as %1. Cut along the lines; a long spell goes on over the next card.", "", backend.notice.count || 0)
+                      .arg(backend.notice.path || "")
+                color: win.subtle
+            }
+            Button {
+                text: qsTr("Open it to print")
+                flat: true
+                Material.roundedScale: theme.radius
+                focusPolicy: Qt.NoFocus
+                onClicked: backend.openNoticeFile()
+            }
+            Button {
+                text: qsTr("Close")
+                flat: true
+                Material.roundedScale: theme.radius
+                focusPolicy: Qt.NoFocus
+                onClicked: backend.dismissNotice()
             }
         }
 

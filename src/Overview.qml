@@ -169,6 +169,7 @@ Item {
                             if (n.kind === "applied") return qsTr("Equipment written to %1").arg(win.fileName(n.path))
                             if (n.kind === "sheet") return qsTr("A printable sheet is ready")
                             if (n.kind === "card") return qsTr("A character card is ready")
+                            if (n.kind === "spellcards") return qsTr("Spell cards are ready")
                             if (n.kind === "shortRest") return qsTr("%1 took a short rest").arg(n.name || "")
                             if (n.kind === "longRest") return qsTr("%1 took a long rest").arg(n.name || "")
                             return ""
@@ -185,6 +186,7 @@ Item {
                             if (n.kind === "imported") return n.copied ? qsTr("Their sheet is copied to %1, and the copy is the one Omasheet writes to. The original is left as it was.").arg(n.path)
                                                                        : qsTr("Their sheet is %1.").arg(n.path)
                             if (n.kind === "applied") return qsTr("Attacks, Armor Class, gear, coins and attunement. The previous version is kept beside it as %1.").arg(win.fileName(n.path) + ".bak")
+                            if (n.kind === "spellcards") return qsTr("%Ln cards, nine to a page, saved as %1. Cut along the lines; a long spell goes on over the next card.", "", n.count || 0).arg(n.path)
                             if (n.kind === "card") return qsTr("Saved as %1: their picture, who they are and the numbers the table asks about, on one page.").arg(n.path)
                             if (n.kind === "sheet") return (n.linked ? qsTr("Saved as %1, and it's now this character's sheet: level-ups and equipment are written to it.")
                                                                   : qsTr("Saved as %1. The character's own sheet stays as it was.")).arg(n.path)
@@ -214,7 +216,7 @@ Item {
                         }
                     }
                     Button {
-                        visible: backend.notice.kind === "sheet" || backend.notice.kind === "card"
+                        visible: backend.notice.kind === "sheet" || backend.notice.kind === "card" || backend.notice.kind === "spellcards"
                         text: qsTr("Open it to print")
                         flat: true
                         Material.roundedScale: theme.radius

@@ -201,6 +201,7 @@ QString fakeHelper(const QString &directory) {
                   "  spellbook) echo '{\"ok\": true, \"spells\": [{\"name\": \"Fire Bolt\", \"level\": 0}, {\"name\": \"Bless\", \"level\": 1, \"prepared\": \"P\", \"class\": \"Cleric\"}, {\"name\": \"Detect Magic [R]\", \"level\": 1, \"prepared\": \"O\"}, {\"name\": \"Aid\", \"level\": 2, \"prepared\": \"P\", \"class\": \"Cleric (Always Prepared)\"}], \"casting\": [{\"class\": \"Wizard\", \"ability\": \"INT\", \"dc\": \"13\", \"attack\": \"+5\"}], \"slots\": [4, 2, 0, 0, 0, 0, 0, 0, 0]}' ;;\n"
                   "  spell) if [ \"$2\" = Nowhere ]; then echo '{\"ok\": false, \"error\": \"no-such-page\"}'; else echo '{\"ok\": true, \"spell\": {\"kind\": \"1st-level abjuration\", \"time\": \"1 reaction\", \"range\": \"Self\", \"text\": \"An invisible barrier of magic appears.\"}}'; fi ;;\n"
                   "  traits) case \"$2\" in *archer.pdf) echo '{\"ok\": true, \"sections\": [{\"title\": \"Fighter Features\", \"features\": [{\"name\": \"Fighting Style\", \"text\": \"You gain a Fighting Style feat.\"}]}, {\"title\": \"Feats\", \"features\": [{\"name\": \"Archery\", \"text\": \"+2 to ranged attacks.\"}]}]}' ;; *) echo '{\"ok\": true, \"sections\": [{\"title\": \"Fighter Features\", \"features\": [{\"name\": \"Second Wind\", \"source\": \"PHB 91\", \"uses\": [\"2 / Long Rest\"], \"text\": \"Regain hit points.\", \"options\": []}]}, {\"title\": \"Gunslinger\", \"features\": [{\"name\": \"Trick Shots\", \"source\": \"CR\", \"uses\": [], \"text\": \"\", \"options\": [{\"name\": \"Deadeye Shot\", \"uses\": [\"Special\"], \"text\": \"Spend grit for <b>advantage</b>.\"}]}, {\"name\": \"Gunsmith\", \"source\": \"CR\", \"uses\": [], \"text\": \"Craft ammunition.\", \"options\": []}]}]}' ;; esac ;;\n"
+                  "  spell-texts) echo '{\"ok\": true, \"spells\": {\"counterspell\": {\"kind\": \"3rd-level abjuration\", \"time\": \"1 reaction, which you take when you see a creature casting a spell\", \"range\": \"60 feet\", \"components\": \"S\", \"duration\": \"Instantaneous\", \"text\": \"You interrupt a spell.\", \"source\": \"PHB\"}, \"mage armor\": {\"kind\": \"1st-level abjuration\", \"time\": \"1 action\", \"components\": \"V, S, M (a piece of cured leather)\", \"duration\": \"8 hours\", \"text\": \"Base AC becomes 13 plus Dexterity.\"}, \"nowhere\": null}}' ;;\n"
                   "  apply) echo '{\"ok\": true, \"written\": {\"AC\": \"19\"}, \"notes\": [], \"stats\": {\"ac\": 19, \"maxHp\": 36}}' ;;\n"
                   "  fill) echo '{\"ok\": true, \"path\": \"'\"$2\"'\", \"notes\": [], \"stats\": {\"ac\": 12, \"maxHp\": 8}}' ;;\n"
                   "esac\n");
@@ -1333,6 +1334,47 @@ private slots:
         backend.makeCard();
         QTRY_VERIFY(backend.notice().value("path").toString().endsWith("/Mira card 2.pdf"));
         QVERIFY(!QFileInfo::exists(first + ".part"));
+    }
+
+    void spellCardsComeFromTheWikiAndTheSheet() {
+        Table table;
+        Backend backend(table.store(), table.helper());
+        backend.selectId("mira");
+        backend.makeSpellCards({QVariantMap{{"name", "Mage Armor"}, {"level", 1}},
+                                QVariantMap{{"name", "Nowhere"}, {"level", 2}, {"range", "Touch"}, {"notes", "Homebrew: glows."}},
+                                QVariantMap{{"name", "Counterspell"}, {"level", 3}},
+                                QVariantMap{{"name", "mage armor"}, {"level", 1}}});      // once is enough
+        QTRY_COMPARE(backend.notice().value("kind").toString(), QString("spellcards"));
+        QCOMPARE(backend.notice().value("spells").toInt(), 3);
+        QCOMPARE(backend.notice().value("count").toInt(), 3);
+        const QString path = backend.notice().value("path").toString();
+        QVERIFY(path.endsWith("/Mira spell cards.pdf"));
+        QFile pdf(path);
+        QVERIFY(pdf.open(QIODevice::ReadOnly) && pdf.read(5) == "%PDF-");
+        QVERIFY(!QFileInfo::exists(path + ".part"));
+
+        // A long spell goes on over more cards; a short one keeps its size.
+        QString longText;
+        for (int i = 0; i < 400; ++i)
+            longText += QStringLiteral("word%1 ").arg(i);
+        const QVariantList cards = Backend::spellCardsFrom(
+            {QVariantMap{{"name", "Wish"}, {"level", 9}, {"text", longText.trimmed()}},
+             QVariantMap{{"name", "Shield"}, {"level", 1}, {"text", "An invisible barrier."}}}, 4.0);
+        QVERIFY(cards.size() >= 3);
+        QVERIFY(cards.first().toMap().value("first").toBool() && cards.first().toMap().value("more").toBool());
+        QVERIFY(!cards.at(1).toMap().value("first").toBool());
+        QStringList words;
+        for (int i = 0; i < cards.size() - 1; ++i)
+            words << cards.at(i).toMap().value("part").toString();
+        QCOMPARE(words.join(' '), longText.trimmed());               // nothing lost between cards
+        QCOMPARE(cards.last().toMap().value("size").toDouble(), 2.9);
+        QImage page(254, 356, QImage::Format_RGB32);
+        page.fill(Qt::black);
+        {
+            QPainter painter(&page);
+            Backend::paintSpellCard(painter, QRectF(0, 0, 254, 356), 4.0, cards.first().toMap());
+        }
+        QCOMPARE(page.pixelColor(8, 200), QColor(Qt::white));   // the card, inside its edge
     }
 
     void encounterRunsTheFight() {

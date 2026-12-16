@@ -19,6 +19,7 @@
   sheet.py spellbook <pdf>
   sheet.py appearance <pdf>
   sheet.py monsters 2014|2024
+  sheet.py spell-texts '["Bless", "Shield"]' --rules 2014|2024
   sheet.py apply   <pdf> --values JSON
   sheet.py fill    <new pdf> --values JSON [--from <pdf>]
 
@@ -3121,6 +3122,22 @@ def main(argv):
             return cmd_traits(path)
         if command == "spellbook":
             return cmd_spellbook(path)
+        if command == "spell-texts":
+            # Many spells at once, for spell cards: the names as a JSON list.
+            opts, _ = parse_args(rest, ["--rules"])
+            rules = opts["--rules"] if opts["--rules"] in WIKI else "2014"
+            try:
+                names = json.loads(path)
+            except ValueError:
+                names = None
+            if not isinstance(names, list):
+                return fail("usage", "spell-texts '[\"Bless\", ...]' --rules 2014|2024")
+            found = {}
+            for name in names[:120]:
+                name = clean(str(name), 80)
+                if name and name.lower() not in found:
+                    found[name.lower()], _ = wiki_spell(name, rules)
+            return out({"ok": True, "spells": found})
         if command == "spell":
             opts, _ = parse_args(rest, ["--rules"])
             rules = opts["--rules"] if opts["--rules"] in WIKI else "2014"
