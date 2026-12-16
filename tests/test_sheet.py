@@ -618,32 +618,75 @@ if __name__ == "__main__":
 
 
 class PublishNew(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.tmp, self.path = os.path.join(self.dir.name, "staged.pdf"), os.path.join(self.dir.name, "sheet.pdf")
+        with open(self.tmp, "wb") as f:
+            f.write(b"%PDF-1.7 whole")
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def read(self, path):
+        with open(path, "rb") as f:
+            return f.read()
+
+    def test_rename_never_replaces(self):
+        # No hard links (FAT): the staged file is renamed into place.
+        with mock.patch.object(sheet.os, "link", side_effect=OSError("no links")):
+            sheet.publish_new(self.tmp, self.path)
+        self.assertEqual(self.read(self.path), b"%PDF-1.7 whole")
+        self.assertFalse(os.path.exists(self.tmp))
+        # A file already there is refused, and left as it was.
+        with open(self.tmp, "wb") as f:
+            f.write(b"%PDF-1.7 second")
+        with mock.patch.object(sheet.os, "link", side_effect=OSError("no links")):
+            with self.assertRaises(FileExistsError):
+                sheet.publish_new(self.tmp, self.path)
+        self.assertEqual(self.read(self.path), b"%PDF-1.7 whole")
+        self.assertTrue(os.path.exists(self.tmp))
+
+    def copy_only(self, copy=None):
+        stack = contextlib.ExitStack()
+        stack.enter_context(mock.patch.object(sheet.os, "link", side_effect=OSError("no links")))
+        stack.enter_context(mock.patch.object(sheet, "rename_no_replace", return_value=False))
+        if copy:
+            stack.enter_context(mock.patch.object(sheet.shutil, "copyfileobj", side_effect=copy))
+        return stack
+
     def test_failed_copy_leaves_nothing(self):
-        with tempfile.TemporaryDirectory() as d:
-            tmp, path = os.path.join(d, "staged.pdf"), os.path.join(d, "sheet.pdf")
-            with open(tmp, "wb") as f:
-                f.write(b"%PDF-1.7 whole")
-            # No hard links here, and the copy breaks halfway.
-            def broken_copy(source, target):
-                target.write(b"%PDF-1.7 ha")
-                raise OSError("disk full")
-            with mock.patch.object(sheet.os, "link", side_effect=OSError("no links")), \
-                 mock.patch.object(sheet.shutil, "copyfileobj", side_effect=broken_copy):
-                with self.assertRaises(OSError):
-                    sheet.publish_new(tmp, path)
-            self.assertFalse(os.path.exists(path))
-            self.assertTrue(os.path.exists(tmp))
-            # The retry goes through.
-            with mock.patch.object(sheet.os, "link", side_effect=OSError("no links")):
-                sheet.publish_new(tmp, path)
-            with open(path, "rb") as f:
-                self.assertEqual(f.read(), b"%PDF-1.7 whole")
-            # A file already there is refused, and left as it was.
-            with mock.patch.object(sheet.os, "link", side_effect=OSError("no links")):
-                with self.assertRaises(FileExistsError):
-                    sheet.publish_new(tmp, path)
-            with open(path, "rb") as f:
-                self.assertEqual(f.read(), b"%PDF-1.7 whole")
+        def broken_copy(source, target):
+            target.write(b"%PDF-1.7 ha")
+            raise OSError("disk full")
+        with self.copy_only(broken_copy):
+            with self.assertRaises(OSError):
+                sheet.publish_new(self.tmp, self.path)
+        self.assertFalse(os.path.exists(self.path))
+        self.assertTrue(os.path.exists(self.tmp))
+        # The retry goes through.
+        with self.copy_only():
+            sheet.publish_new(self.tmp, self.path)
+        self.assertEqual(self.read(self.path), b"%PDF-1.7 whole")
+        # A file already there is refused, and left as it was.
+        with self.copy_only():
+            with self.assertRaises(FileExistsError):
+                sheet.publish_new(self.tmp, self.path)
+        self.assertEqual(self.read(self.path), b"%PDF-1.7 whole")
+
+    def test_failed_copy_keeps_a_replacement(self):
+        # Another program replaces the half-written file before the copy
+        # fails: the cleanup sees it isn't its own, and leaves it.
+        def replaced_meanwhile(source, target):
+            target.write(b"%PDF-1.7 ha")
+            fd, other = tempfile.mkstemp(dir=self.dir.name)
+            with os.fdopen(fd, "wb") as f:
+                f.write(b"someone else's")
+            os.replace(other, self.path)
+            raise OSError("disk full")
+        with self.copy_only(replaced_meanwhile):
+            with self.assertRaises(OSError):
+                sheet.publish_new(self.tmp, self.path)
+        self.assertEqual(self.read(self.path), b"someone else's")
 
 
 class Multiclass(unittest.TestCase):

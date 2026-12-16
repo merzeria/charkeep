@@ -62,6 +62,7 @@ new file replaces the old one in a single rename. A write is refused with
 another program is never overwritten.
 """
 
+import errno
 import hashlib
 import html
 import io
@@ -423,11 +424,18 @@ def cached(name, url, parse, produce=None):
         # Offline, a missing page, or the wiki changed its layout: an old
         # copy still serves.
         return old, "" if old else "wiki-unavailable"
-    os.makedirs(CACHE_DIR, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=CACHE_DIR, suffix=".json")
-    with os.fdopen(fd, "w", encoding="utf-8") as handle:
-        json.dump(data, handle)
-    os.replace(tmp, path)
+    try:
+        os.makedirs(CACHE_DIR, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=CACHE_DIR, suffix=".json")
+    except OSError:
+        return data, ""  # a cache that can't be written only costs a fetch next time
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(data, handle)
+        os.replace(tmp, path)
+    except OSError:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
     return data, ""
 
 
@@ -2362,9 +2370,14 @@ def blank_sheet():
         return None, fail("blank-sheet-changed", BLANK_SHEET_URL)
     os.makedirs(CACHE_DIR, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=CACHE_DIR, suffix=".pdf")
-    with os.fdopen(fd, "wb") as handle:
-        handle.write(data)
-    os.replace(tmp, path)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
     return path, None
 
 
@@ -2441,9 +2454,34 @@ def cmd_fill(path, data, source=None):
     return out({"ok": True, "path": path, "notes": notes, "stats": stats_after(path)})
 
 
+def rename_no_replace(src, dst):
+    """Rename src to dst in one step that fails, rather than replace, when
+    dst exists. Returns False where the system can't do that."""
+    if os.name == "nt":
+        os.rename(src, dst)  # Windows never replaces with a rename
+        return True
+    try:
+        import ctypes
+        renameat2 = ctypes.CDLL(None, use_errno=True).renameat2
+    except (OSError, AttributeError):
+        return False
+    renameat2.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
+    renameat2.restype = ctypes.c_int
+    at_fdcwd, rename_noreplace = -100, 1
+    if renameat2(at_fdcwd, os.fsencode(src), at_fdcwd, os.fsencode(dst), rename_noreplace) == 0:
+        return True
+    code = ctypes.get_errno()
+    if code == errno.EEXIST:
+        raise FileExistsError(code, os.strerror(code), dst)
+    if code in (errno.EINVAL, errno.ENOSYS, errno.EOPNOTSUPP, errno.ENOTSUP, errno.EPERM):
+        return False
+    raise OSError(code, os.strerror(code), dst)
+
+
 def publish_new(tmp, path):
     """Put the staged file tmp in place as path, a new file: never replacing
-    one, and never leaving a partial one behind."""
+    one, never leaving a partial one behind, and never removing one this
+    didn't make."""
     try:
         os.link(tmp, path)  # fails rather than replace a file that appeared meanwhile
         return
@@ -2451,12 +2489,16 @@ def publish_new(tmp, path):
         raise
     except OSError:
         pass
-    # A drive without hard links (FAT, as on many USB sticks): create the file
-    # exclusively instead, which fails the same way. If the copy then fails,
-    # the file this made is removed, so a retry isn't refused by a corrupt
-    # sheet; a file that was already there is never touched.
+    # A drive without hard links (FAT, as on many USB sticks): a rename that
+    # won't replace, which those drives support.
+    if rename_no_replace(tmp, path):
+        return
+    # Neither: create the file exclusively and copy into it. If the copy
+    # fails, the file is removed only while it's still the one this created
+    # (the same device and inode); one another program put there since stays.
     with open(tmp, "rb") as source:
         target = open(path, "xb")
+        made = os.fstat(target.fileno())
         try:
             with target:
                 shutil.copyfileobj(source, target)
@@ -2464,7 +2506,9 @@ def publish_new(tmp, path):
                 os.fsync(target.fileno())
         except BaseException:
             try:
-                os.unlink(path)
+                now = os.lstat(path)
+                if (now.st_dev, now.st_ino) == (made.st_dev, made.st_ino):
+                    os.unlink(path)
             except OSError:
                 pass
             raise
