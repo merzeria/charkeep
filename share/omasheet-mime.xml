@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A character shared from Omasheet, opened in it with a double-click. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-omasheet">
+    <comment>Omasheet character</comment>
+    <comment xml:lang="da">Omasheet-figur</comment>
+    <sub-class-of type="application/json"/>
+    <glob pattern="*.omasheet"/>
+    <icon name="omasheet"/>
+  </mime-type>
+</mime-info>

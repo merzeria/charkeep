@@ -132,7 +132,7 @@ It works with the official fillable 5e sheet and with D&D Beyond's PDF exports. 
 
 ## Sharing a character
 
-**Ctrl+E**, or *Share this character* in the ☰ menu, saves the character as one file, `<Name>.omasheet`, beside the others: everything about them, with their pictures and sheet. Send it to whoever should have them, such as the DM or a friend's computer; in their Omasheet, *Add from PDF* takes it too, and the character is added beside any of the same name, with nothing written over. A shared file is taken with care: only what a character has is read from it, and pictures and sheets must be what they say they are.
+**Ctrl+E**, or *Share this character* in the ☰ menu, saves the character as one file, `<Name>.omasheet`, beside the others: everything about them, with their pictures and sheet. Send it to whoever should have them, such as the DM or a friend's computer. A double-click on the file adds it to their Omasheet (on Windows once Omasheet has been opened there once), as does *Add from PDF*, and the character is added beside any of the same name, with nothing written over. A shared file is taken with care: only what a character has is read from it, and pictures and sheets must be what they say they are.
 
 ## Backups and where characters are kept
 

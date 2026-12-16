@@ -17,6 +17,9 @@
 
 #include "backend.h"
 #include "updates.h"
+#ifdef Q_OS_WIN
+#include "winassoc.h"
+#endif
 #include "builder.h"
 #include "theme.h"
 #include "singleinstance.h"
@@ -73,20 +76,31 @@ int main(int argc, char *argv[]) {
     engine.rootContext()->setContextProperty("builder", &builder);
     // The bar plugin opens the app on the character it's showing; a window
     // that's already open takes the character instead of a second window.
-    const QString startId = app.arguments().value(1);
+    // Or a shared character's file, opened with a double-click.
+    const QString argument = app.arguments().value(1);
+    const QString shared = Backend::sharedFile(argument);
+    const QString startId = shared.isEmpty() ? argument : QString();
     const bool looking = qEnvironmentVariableIsSet("OMARCHY_LOOK_SCREENSHOT");
     SingleInstance instance(backend.storePath());
     if (!looking) {
-        if (instance.handOff(startId))
+        if (instance.handOff(shared.isEmpty() ? startId : shared))
             return 0;
         instance.listen();
     }
     if (!startId.isEmpty())
         backend.selectId(startId);
+#ifdef Q_OS_WIN
+    // .omasheet files open here when double-clicked, wherever the folder
+    // with Omasheet.exe has been put.
+    if (!looking)
+        registerFileType();
+#endif
 
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;
+    if (!shared.isEmpty())
+        QTimer::singleShot(0, &backend, [&backend, shared] { backend.openArgument(shared); });
     if (!looking) {
         backend.startAutoBackups();
         backend.updates()->start();
@@ -101,7 +115,7 @@ int main(int argc, char *argv[]) {
     });
     QObject::connect(&instance, &SingleInstance::messageReceived, &app, [&](const QString &id) {
         // Not while a character is being built: that would leave it.
-        if (!id.isEmpty() && !builder.active())
+        if (!id.isEmpty() && !builder.active() && !backend.openArgument(id))
             backend.selectId(id);
         if (auto *window = qobject_cast<QWindow *>(engine.rootObjects().constFirst())) {
             window->show();

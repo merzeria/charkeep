@@ -908,7 +908,6 @@
   "A character you already have, from D&D Beyond or the official fillable sheet, or one someone shared with you. Your file is copied, and stays as it was.": "A character you already have, from D&D Beyond or the official fillable sheet, or one someone shared with you. Your file is copied, and stays as it was.",
   "From a shared file, with their sheet, now %1. The shared file is left as it was.": "From a shared file, with their sheet, now %1. The shared file is left as it was.",
   "From a shared file. The shared file is left as it was.": "From a shared file. The shared file is left as it was.",
-  "Saved as %1, with %2. Send the file to whoever should have them: in their Omasheet, Add from PDF takes it too.": "Saved as %1, with %2. Send the file to whoever should have them: in their Omasheet, Add from PDF takes it too.",
   "Share the character": "Share the character",
   "Share the character as one file, with their pictures and sheet, for someone else's Omasheet": "Share the character as one file, with their pictures and sheet, for someone else's Omasheet",
   "Share this character": "Share this character",
@@ -917,5 +916,6 @@
   "everything about them": "everything about them",
   "their pictures": "their pictures",
   "their pictures and sheet": "their pictures and sheet",
-  "their sheet": "their sheet"
+  "their sheet": "their sheet",
+  "Saved as %1, with %2. Send the file to whoever should have them: a double-click on it adds them to their Omasheet.": "Saved as %1, with %2. Send the file to whoever should have them: a double-click on it adds them to their Omasheet."
 }

@@ -264,6 +264,11 @@ public:
     // A character as one file to give someone, and one given (share.cpp).
     Q_INVOKABLE void shareCharacter(const QString &id = QString());
     bool importShared(const QString &path);
+    // What the app was opened with, or handed by a second start: a shared
+    // character's file (a path or a file:// URL), added; false for anything
+    // else, such as a character's id.
+    static QString sharedFile(const QString &argument);
+    bool openArgument(const QString &argument);
     void setFilePicker(FilePicker *picker);
     static QVariantMap applyXpInput(const QString &text, int current);
     static QVariantMap applyLevelInput(const QString &text, int current);

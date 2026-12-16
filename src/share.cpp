@@ -14,6 +14,7 @@
 #include <QJsonDocument>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QUrl>
 
 namespace {
 
@@ -198,5 +199,24 @@ bool Backend::importShared(const QString &path) {
     load();
     selectId(id);
     setNotice({{"kind", "received"}, {"name", name}, {"path", sheet}});
+    return true;
+}
+
+QString Backend::sharedFile(const QString &argument) {
+    if (argument.isEmpty())
+        return {};
+    const QUrl url(argument);
+    const QString path = url.isLocalFile() ? url.toLocalFile() : argument;
+    const QFileInfo info(path);
+    if (info.suffix().compare("omasheet", Qt::CaseInsensitive) != 0 || !info.isFile())
+        return {};
+    return info.absoluteFilePath();
+}
+
+bool Backend::openArgument(const QString &argument) {
+    const QString path = sharedFile(argument);
+    if (path.isEmpty())
+        return false;
+    importShared(path);
     return true;
 }

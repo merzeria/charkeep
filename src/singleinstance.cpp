@@ -22,10 +22,11 @@ SingleInstance::SingleInstance(const QString &storePath, QObject *parent) : QObj
         while (QLocalSocket *socket = m_server.nextPendingConnection()) {
             connect(socket, &QLocalSocket::disconnected, socket, &QObject::deleteLater);
             connect(socket, &QLocalSocket::readyRead, this, [this, socket] {
-                // One line, an id at most a few dozen characters long.
+                // One line: a character's id, or the path of a shared
+                // character to add, so a few thousand bytes at most.
                 while (socket->canReadLine())
-                    emit messageReceived(QString::fromUtf8(socket->readLine(256)).trimmed());
-                if (socket->bytesAvailable() > 256)
+                    emit messageReceived(QString::fromUtf8(socket->readLine(4096)).trimmed());
+                if (socket->bytesAvailable() > 4096)
                     socket->abort();
             });
         }
@@ -37,7 +38,7 @@ bool SingleInstance::handOff(const QString &message) {
     socket.connectToServer(m_name);
     if (!socket.waitForConnected(500))
         return false;
-    socket.write(message.left(200).toUtf8() + '\n');
+    socket.write(message.left(2000).toUtf8() + '\n');
     const bool sent = socket.waitForBytesWritten(500);
     socket.disconnectFromServer();
     if (socket.state() != QLocalSocket::UnconnectedState)

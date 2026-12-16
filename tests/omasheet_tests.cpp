@@ -1957,6 +1957,40 @@ private slots:
         QVERIFY(!QFileInfo::exists(table.dir.filePath("hollis")));
     }
 
+    void aDoubleClickedSharedFileIsAdded() {
+        Table table;
+        Backend backend(table.store(), table.helper());
+        backend.shareCharacter("mira");
+        const QString file = backend.notice().value("path").toString();
+        // Deep in folders with long names, as a download can be.
+        QString deep = table.dir.filePath("Downloads");
+        for (int i = 0; i < 6; ++i)
+            deep += "/a folder with quite a long name æøå " + QString::number(i);
+        QDir().mkpath(deep);
+        const QString moved = deep + "/Mira.omasheet";
+        QVERIFY(QFile::copy(file, moved));
+        QVERIFY(moved.size() > 256);
+
+        QCOMPARE(Backend::sharedFile(moved), moved);
+        QCOMPARE(Backend::sharedFile(QUrl::fromLocalFile(moved).toString()), moved);
+        QCOMPARE(Backend::sharedFile("mira"), QString());                       // a character's id
+        QCOMPARE(Backend::sharedFile(table.store()), QString());               // not a shared file
+        QCOMPARE(Backend::sharedFile(deep + "/missing.omasheet"), QString());
+
+        // A second start hands the file to the Omasheet that's open.
+        SingleInstance first(table.store());
+        QVERIFY(first.listen());
+        QSignalSpy got(&first, &SingleInstance::messageReceived);
+        SingleInstance second(table.store());
+        QVERIFY(second.handOff(Backend::sharedFile(moved)));
+        QTRY_COMPARE(got.count(), 1);
+        const int before = backend.characters().size();
+        QVERIFY(backend.openArgument(got.first().first().toString()));
+        QCOMPARE(backend.characters().size(), before + 1);
+        QCOMPARE(backend.notice().value("kind").toString(), QString("received"));
+        QVERIFY(!backend.openArgument("mira"));
+    }
+
     void settingsKeepKeysApart() {
         QTemporaryDir dir;
         const QString ini = dir.path() + "/settings.ini";

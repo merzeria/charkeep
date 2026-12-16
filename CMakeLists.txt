@@ -103,6 +103,8 @@ if(NOT WIN32)
 include(GNUInstallDirs)
 install(TARGETS omasheet RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES share/omasheet.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+# The .omasheet file type; the package's hooks (or update-mime-database) take it in.
+install(FILES share/omasheet-mime.xml DESTINATION ${CMAKE_INSTALL_DATADIR}/mime/packages RENAME omasheet.xml)
 install(FILES share/omasheet.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
 install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/omasheet)
 endif()
