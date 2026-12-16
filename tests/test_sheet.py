@@ -301,6 +301,30 @@ class Equipment(unittest.TestCase):
         self.assertIn("  | 2 / Long Rest", text)
 
 
+class Mastery(unittest.TestCase):
+    def test_reads_masteries_as_dndbeyond_writes_them(self):
+        text = ("* Weapon Mastery \u2022 PHB-2024 91 \n\n   | Automatic Rifle (Slow) \u2022  \nSlow. If you hit...\n\n"
+                "   | Semiautomatic Pistol (Vex) \u2022  \nVex. If you hit...\n\n"
+                "   | Slow (Automatic Rifle): Special \n\n   | Vex (Semiautomatic Pistol): Special \n\n"
+                "   | Topple (Maul): Special \n\n* Tough \u2022 PHB-2024 202 \n")
+        found = sheet.masteries_of(fields(FeaturesTraits4=text, **{"Wpn Name": "Rapier (Vex)", "Wpn Name 2": "Club"}))
+        self.assertEqual([(m["weapon"], m["mastery"]) for m in found],
+                         [("Automatic Rifle", "Slow"), ("Semiautomatic Pistol", "Vex"), ("Maul", "Topple"), ("Rapier", "Vex")])
+
+    def test_ignores_brackets_that_are_no_mastery(self):
+        text = "   | Increase two scores (+2 / +1) \u2022  \n   | Hand Crossbow (Light) \u2022 \n"
+        self.assertEqual(sheet.masteries_of(fields(FeaturesTraits4=text)), [])
+
+    def test_weapon_rows_lose_the_mastery_from_their_name(self):
+        f = fields(**{"Wpn Name": "Rapier (Vex)", "Wpn1 AtkBonus": "+5", "Wpn1 Damage": "1d8+3 Piercing",
+                      "Wpn Notes 1": "Finesse"})
+        stats = sheet.stats_of(f)
+        self.assertEqual(stats["weapons"][0]["name"], "Rapier")
+        self.assertEqual(stats["weapons"][0]["mastery"], "Vex")
+        self.assertEqual(stats["weapons"][0]["notes"], "Finesse")
+        self.assertEqual(stats["masteries"], [{"weapon": "Rapier", "mastery": "Vex"}])
+
+
 class FreshSheet(unittest.TestCase):
     def test_text_carried_from_beyond(self):
         source = sheet_fields("PersonalityTraits ", "AGE", "FeaturesTraits1", "FeaturesTraits2", "SpellName0",

@@ -169,6 +169,15 @@ void Backend::addEquipment(const QVariantMap &entry) {
             if (list.size() >= kMaxWeapons)
                 return false;
             QJsonObject held{{"name", name}, {"magic", qBound(0, entry.value("magic").toInt(), 3)}};
+            // Carried again: no longer one taken out.
+            QJsonArray dropped = e.value("dropped").toArray();
+            for (int i = dropped.size() - 1; i >= 0; --i)
+                if (dropped[i].toString().compare(name, Qt::CaseInsensitive) == 0)
+                    dropped.removeAt(i);
+            if (dropped.isEmpty())
+                e.remove("dropped");
+            else
+                e["dropped"] = dropped;
             // Another of a plain weapon already carried adds to its count.
             if (!entry.contains("custom") && held.value("magic").toInt() == 0) {
                 for (int i = 0; i < list.size(); ++i) {
@@ -287,6 +296,21 @@ void Backend::changeEquipment(const QString &kind, int index, const QString &wha
             list[index] = entry;
         } else if (what == "remove") {
             list.removeAt(index);
+            // Also on the sheet, it stays out of the attacks the next write
+            // puts there.
+            if (kind == "weapon") {
+                QJsonArray dropped = e.value("dropped").toArray();
+                const QString name = entry.value("name").toString();
+                bool listed = false;
+                for (const QJsonValue &v : dropped)
+                    listed = listed || v.toString().compare(name, Qt::CaseInsensitive) == 0;
+                if (!listed && !name.isEmpty()) {
+                    dropped.append(name);
+                    while (dropped.size() > 30)
+                        dropped.removeFirst();
+                    e["dropped"] = dropped;
+                }
+            }
         } else if (kind == "weapon" && what == "magic") {
             const int magic = qBound(0, entry.value("magic").toInt() + amount, 3);
             if (magic == entry.value("magic").toInt())

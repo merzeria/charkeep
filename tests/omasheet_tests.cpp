@@ -1079,6 +1079,62 @@ private slots:
         QCOMPARE(attacks[2].toObject().value("damage").toString(), QString("1d10+3 piercing"));
     }
 
+    void everyWeaponHasAnAttackWithItsMastery() {
+        // A 2024 gunslinger as D&D Beyond exports one: three masteries named
+        // under Weapon Mastery, only an unarmed strike in the weapon rows, and
+        // a Pistol carried in the app. Every weapon gets an attack.
+        QJsonObject c{{"className", "Fighter"}, {"rules", "2024"}, {"level", 3}, {"sheetLevel", 3}, {"pdf", "/x.pdf"},
+                      {"stats", QJsonObject{
+                          {"abilities", QJsonObject{{"str", QJsonObject{{"score", 10}}}, {"dex", QJsonObject{{"score", 16}}}}},
+                          {"weapons", QJsonArray{
+                              QJsonObject{{"name", "Unarmed Strike"}, {"atk", 2}, {"damage", "1 Bludgeoning"}},
+                              QJsonObject{{"name", "Flame Pistol +1"}, {"atk", 7}, {"damage", "2d6+4 Fire"}, {"notes", "Homebrew"}}}},
+                          {"masteries", QJsonArray{
+                              QJsonObject{{"weapon", "Automatic Rifle"}, {"mastery", "Slow"}},
+                              QJsonObject{{"weapon", "Semiautomatic Pistol"}, {"mastery", "Vex"}},
+                              QJsonObject{{"weapon", "Shotgun"}, {"mastery", "Push"}},
+                              QJsonObject{{"weapon", "Maul"}, {"mastery", "Topple"}}}}}},
+                      {"equipment", QJsonObject{{"weapons", QJsonArray{QJsonObject{{"name", "Pistol"}}}}}}};
+        QJsonArray attacks = Character::derive(c).value("attacks").toArray();
+        QStringList names;
+        for (const QJsonValue &v : attacks)
+            names << v.toObject().value("name").toString();
+        QCOMPARE(names, (QStringList{"Pistol", "Automatic Rifle", "Semiautomatic Pistol", "Shotgun", "Maul",
+                                     "Flame Pistol +1", "Unarmed Strike"}));
+        // The Pistol isn't mastered, so it shows no mastery though it has one.
+        QVERIFY(!attacks[0].toObject().contains("mastery"));
+        const QJsonObject vex = attacks[2].toObject();
+        QCOMPARE(vex.value("mastery").toString(), QString("Vex"));
+        QCOMPARE(vex.value("bonus").toString(), QString("+5"));
+        QCOMPARE(vex.value("damage").toString(), QString("2d6+3 piercing"));
+        QCOMPARE(vex.value("mod").toInt(), 3);
+        QVERIFY(vex.value("notes").toString().contains("Mastery: Vex"));
+        QVERIFY(vex.value("mastered").toBool());
+        // Topple's save: 8 + Strength's -0 + proficiency 2.
+        QCOMPARE(attacks[4].toObject().value("dc").toInt(), 10);
+        const QJsonObject sheetOnly = attacks[5].toObject();
+        QCOMPARE(sheetOnly.value("bonus").toString(), QString("+7"));
+        QCOMPARE(sheetOnly.value("notes").toString(), QString("Homebrew"));
+
+        // The plugin gets them all, with their masteries.
+        const QJsonArray plugin = Character::forPlugin(Character::derive(c)).value("weapons").toArray();
+        QCOMPARE(plugin.size(), 7);
+        QCOMPARE(plugin[3].toObject().value("mastery").toString(), QString("Push"));
+
+        // A weapon taken out in the app stays off, though the sheet has it.
+        QJsonObject equipment = c.value("equipment").toObject();
+        equipment["dropped"] = QJsonArray{"flame pistol +1"};
+        c["equipment"] = equipment;
+        names.clear();
+        for (const QJsonValue &v : Character::derive(c).value("attacks").toArray())
+            names << v.toObject().value("name").toString();
+        QVERIFY(!names.contains("Flame Pistol +1"));
+
+        // Under the 2014 rules there are no masteries, and no extra attacks.
+        c["rules"] = "2014";
+        QCOMPARE(Character::derive(c).value("attacks").toArray().size(), 2);
+    }
+
     void unarmoredDefenseAndMagicItems() {
         QJsonObject barbarian{{"className", "Barbarian"}, {"level", 1},
                               {"build", QJsonObject{{"abilities", QJsonObject{{"dex", 14}, {"con", 16}, {"wis", 14}}}}}};

@@ -755,7 +755,25 @@
     "reload (15 shots)",
     "firearm"
    ],
-   "rules": "both",
+   "mastery": "Vex",
+   "rules": "2014",
+   "source": "Dungeon Master's Guide"
+  },
+  {
+   "name": "Semiautomatic Pistol",
+   "category": "martial",
+   "ranged": true,
+   "damage": "2d6",
+   "type": "piercing",
+   "weight": 3,
+   "cost": "",
+   "properties": [
+    "ammunition (50/150)",
+    "reload (15 shots)",
+    "firearm"
+   ],
+   "mastery": "Vex",
+   "rules": "2024",
    "source": "Dungeon Master's Guide"
   },
   {
@@ -771,6 +789,7 @@
     "reload (6 shots)",
     "firearm"
    ],
+   "mastery": "Sap",
    "rules": "both",
    "source": "Dungeon Master's Guide"
   },
@@ -788,7 +807,26 @@
     "two-handed",
     "firearm"
    ],
-   "rules": "both",
+   "mastery": "Slow",
+   "rules": "2014",
+   "source": "Dungeon Master's Guide"
+  },
+  {
+   "name": "Hunting Rifle",
+   "category": "martial",
+   "ranged": true,
+   "damage": "2d10",
+   "type": "piercing",
+   "weight": 8,
+   "cost": "",
+   "properties": [
+    "ammunition (80/240)",
+    "reload (5 shots)",
+    "two-handed",
+    "firearm"
+   ],
+   "mastery": "Slow",
+   "rules": "2024",
    "source": "Dungeon Master's Guide"
   },
   {
@@ -806,7 +844,27 @@
     "two-handed",
     "firearm"
    ],
-   "rules": "both",
+   "mastery": "Slow",
+   "rules": "2014",
+   "source": "Dungeon Master's Guide"
+  },
+  {
+   "name": "Automatic Rifle",
+   "category": "martial",
+   "ranged": true,
+   "damage": "2d8",
+   "type": "piercing",
+   "weight": 8,
+   "cost": "",
+   "properties": [
+    "ammunition (80/240)",
+    "burst fire",
+    "reload (30 shots)",
+    "two-handed",
+    "firearm"
+   ],
+   "mastery": "Slow",
+   "rules": "2024",
    "source": "Dungeon Master's Guide"
   },
   {
@@ -823,11 +881,12 @@
     "two-handed",
     "firearm"
    ],
+   "mastery": "Push",
    "rules": "both",
    "source": "Dungeon Master's Guide"
   },
   {
-   "name": "Laser pistol",
+   "name": "Laser Pistol",
    "category": "martial",
    "ranged": true,
    "damage": "3d6",
@@ -839,11 +898,12 @@
     "reload (50 shots)",
     "firearm"
    ],
+   "mastery": "Vex",
    "rules": "both",
    "source": "Dungeon Master's Guide"
   },
   {
-   "name": "Antimatter rifle",
+   "name": "Antimatter Rifle",
    "category": "martial",
    "ranged": true,
    "damage": "6d8",
@@ -856,11 +916,12 @@
     "two-handed",
     "firearm"
    ],
+   "mastery": "Sap",
    "rules": "both",
    "source": "Dungeon Master's Guide"
   },
   {
-   "name": "Laser rifle",
+   "name": "Laser Rifle",
    "category": "martial",
    "ranged": true,
    "damage": "3d8",
@@ -873,6 +934,7 @@
     "two-handed",
     "firearm"
    ],
+   "mastery": "Slow",
    "rules": "both",
    "source": "Dungeon Master's Guide"
   }

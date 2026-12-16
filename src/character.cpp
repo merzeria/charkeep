@@ -366,6 +366,30 @@ int hpPerLevelOfFeat(const QString &feat, const QString &rulesName) {
     return featData(feat.toLower(), rulesName).value("hpPerLevel").toInt();
 }
 
+QList<QPair<QString, QString>> masteriesOf(const QJsonObject &c) {
+    // Chosen here first, then as the sheet names them ("Shotgun (Push)").
+    static const QStringList known{"Cleave", "Graze", "Nick", "Push", "Sap", "Slow", "Topple", "Vex"};
+    QList<QPair<QString, QString>> out;
+    QStringList seen;
+    auto add = [&](const QJsonArray &list) {
+        for (const QJsonValue &v : list) {
+            const QJsonObject m = v.toObject();
+            const QString weapon = m.value("weapon").toString().simplified().left(40);
+            QString mastery;
+            for (const QString &k : known)
+                if (k.compare(m.value("mastery").toString(), Qt::CaseInsensitive) == 0)
+                    mastery = k;
+            if (weapon.isEmpty() || mastery.isEmpty() || seen.contains(weapon.toLower()) || out.size() >= 12)
+                continue;
+            seen << weapon.toLower();
+            out.append({weapon, mastery});
+        }
+    };
+    add(objectOf(c, "build").value("masteries").toArray());
+    add(objectOf(c, "stats").value("masteries").toArray());
+    return out;
+}
+
 QJsonObject derive(const QJsonObject &c) {
     const QJsonObject build = objectOf(c, "build");
     const QJsonObject equipment = objectOf(c, "equipment");
@@ -527,16 +551,25 @@ QJsonObject derive(const QJsonObject &c) {
         acParts.append(QJsonObject{{"part", "other"}, {"value", otherAc}});
     }
 
-    // Attacks: each weapon, then an unarmed strike.
+    // Attacks: each weapon carried, then (2024 rules) each weapon the
+    // character has mastered but isn't carrying, then any other weapon the
+    // sheet itself lists, then an unarmed strike.
     QJsonArray attacks;
     const QJsonArray weapons = equipment.value("weapons").toArray();
-    for (int i = 0; i < weapons.size(); ++i) {
-        const QJsonObject held = weapons[i].toObject();
-        QJsonObject data = held.value("custom").toObject();
-        if (data.isEmpty())
-            data = weapon(held.value("name").toString(), rulesName);
-        if (data.isEmpty())
-            continue;
+    const QList<QPair<QString, QString>> mastered = rulesName == "2024" ? masteriesOf(c) : QList<QPair<QString, QString>>{};
+    auto masteryOf = [&](const QString &name, const QJsonObject &data) -> QString {
+        if (rulesName != "2024")
+            return {};
+        for (const auto &[weapon, mastery] : mastered)
+            if (weapon.compare(name, Qt::CaseInsensitive) == 0
+                || weapon.compare(data.value("name").toString(), Qt::CaseInsensitive) == 0)
+                return mastery;
+        // Without a list of masteries (a character made here), every weapon
+        // shows its own, as before.
+        return mastered.isEmpty() ? data.value("mastery").toString() : QString();
+    };
+    QStringList named;
+    auto attackFor = [&](const QJsonObject &held, QJsonObject data, int index) -> QJsonObject {
         if (!data.contains("name"))
             data["name"] = held.value("name");
         const QStringList props = propertiesOf(data);
@@ -564,15 +597,71 @@ QJsonObject derive(const QJsonObject &c) {
             notes << QStringLiteral("Great Weapon Fighting");
         if (!ranged && hasProperty(props, "light") && hasFeat(feats, "two-weapon fighting"))
             notes << QStringLiteral("Two-Weapon Fighting");
-        if (rulesName == "2024" && !data.value("mastery").toString().isEmpty())
-            notes << QStringLiteral("Mastery: ") + data.value("mastery").toString();
+        const QString mastery = masteryOf(held.value("name").toString(), data);
+        if (!mastery.isEmpty())
+            notes << QStringLiteral("Mastery: ") + mastery;
         const QString type = data.value("type").toString();
         const QString name = held.value("name").toString() + (magic ? QStringLiteral(" +%1").arg(magic) : QString());
-        attacks.append(QJsonObject{
-            {"index", i}, {"name", name}, {"bonus", signedText(hit)},
+        named << held.value("name").toString().toLower() << data.value("name").toString().toLower() << name.toLower();
+        QJsonObject attack{
+            {"index", index}, {"name", name}, {"bonus", signedText(hit)},
             {"damage", (damageText(data.value("damage").toString(), dmg) + " " + type).trimmed()},
             {"notes", notes.join(", ")}, {"ability", ability}, {"proficient", proficient}, {"ranged", ranged},
-            {"qty", std::max(1, held.value("qty").toInt(1))}});
+            {"qty", std::max(1, held.value("qty").toInt(1))}};
+        if (!mastery.isEmpty()) {
+            attack["mastery"] = mastery;
+            // What Graze deals on a miss, and the save Topple asks for.
+            attack["mod"] = mod[ability];
+            if (mastery == "Topple")
+                attack["dc"] = 8 + mod[ability] + prof;
+        }
+        return attack;
+    };
+    for (int i = 0; i < weapons.size(); ++i) {
+        const QJsonObject held = weapons[i].toObject();
+        QJsonObject data = held.value("custom").toObject();
+        if (data.isEmpty())
+            data = weapon(held.value("name").toString(), rulesName);
+        if (data.isEmpty())
+            continue;
+        attacks.append(attackFor(held, data, i));
+    }
+    // A mastered weapon is one the character fights with, so it has an
+    // attack even when it isn't in their equipment.
+    for (const auto &[name, mastery] : mastered) {
+        if (named.contains(name.toLower()))
+            continue;
+        const QJsonObject data = weapon(name, rulesName);
+        if (data.isEmpty())
+            continue;
+        QJsonObject attack = attackFor(QJsonObject{{"name", data.value("name")}}, data, -2);
+        attack["mastered"] = true;
+        attacks.append(attack);
+    }
+    // The sheet's own weapon rows that nothing above covers (a magic or
+    // homebrew weapon written on it by hand or by D&D Beyond), as the sheet
+    // has them, so writing to the sheet never loses one. A weapon taken out
+    // here is left out.
+    QStringList dropped;
+    for (const QJsonValue &v : equipment.value("dropped").toArray())
+        dropped << v.toString().toLower();
+    // Only a sheet's: without one, the stored weapons are this list itself.
+    const QJsonArray sheetWeapons = c.value("pdf").toString().isEmpty() ? QJsonArray{} : stats.value("weapons").toArray();
+    for (const QJsonValue &v : sheetWeapons) {
+        const QJsonObject w = v.toObject();
+        const QString name = w.value("name").toString().trimmed();
+        if (name.isEmpty() || w.value("from").toString() == "app" || name.compare("Unarmed Strike", Qt::CaseInsensitive) == 0
+            || named.contains(name.toLower()) || dropped.contains(name.toLower()))
+            continue;
+        named << name.toLower();
+        QJsonObject attack{{"index", -3}, {"name", name.left(40)},
+                           {"bonus", w.value("atk").isDouble() ? signedText(w.value("atk").toInt()) : QString()},
+                           {"damage", w.value("damage").toString().left(40)}, {"notes", w.value("notes").toString().left(80)},
+                           {"fromSheet", true}};
+        const QString mastery = masteryOf(name, weapon(name, rulesName));
+        if (!mastery.isEmpty())
+            attack["mastery"] = mastery;
+        attacks.append(attack);
     }
     {
         // Martial Arts lets a monk punch with Dexterity and a bigger die.
@@ -875,16 +964,26 @@ QJsonObject forPlugin(const QJsonObject &d) {
         const QJsonObject s = it.value().toObject();
         skills[it.key()] = QJsonObject{{"value", s.value("value")}, {"prof", s.value("prof")}};
     }
-    // The plugin shows eight; the unarmed strike comes last, so it's the one
-    // left out when there are more.
+    // The plugin shows twelve; the unarmed strike comes last, so it's the
+    // one left out when there are more.
     QJsonArray weapons;
     for (const QJsonValue &v : d.value("attacks").toArray()) {
-        if (weapons.size() >= 8)
+        if (weapons.size() >= 12)
             break;
         const QJsonObject a = v.toObject();
-        weapons.append(QJsonObject{{"name", a.value("name").toString().left(40)},
-                                   {"atk", a.value("bonus").toString().toInt()},
-                                   {"damage", a.value("damage").toString().left(40)}});
+        QJsonObject w{{"name", a.value("name").toString().left(40)},
+                      {"atk", a.value("bonus").toString().toInt()},
+                      {"damage", a.value("damage").toString().left(40)}};
+        if (!a.value("notes").toString().isEmpty())
+            w["notes"] = a.value("notes").toString().left(80);
+        if (!a.value("mastery").toString().isEmpty()) {
+            w["mastery"] = a.value("mastery");
+            if (a.contains("mod"))
+                w["mod"] = a.value("mod");
+            if (a.contains("dc"))
+                w["dc"] = a.value("dc");
+        }
+        weapons.append(w);
     }
     const QJsonObject spells = d.value("spellcasting").toObject();
     QJsonObject out{{"level", d.value("level")},

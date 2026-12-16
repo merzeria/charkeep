@@ -1758,6 +1758,49 @@ CURRENT_HP = ["currenthp", "hpcurrent", "currenthitpoints"]
 TEMP_HP = ["temphp", "hptemp", "temporaryhitpoints"]
 
 
+MASTERIES = ["Cleave", "Graze", "Nick", "Push", "Sap", "Slow", "Topple", "Vex"]
+MASTERY_RE = "|".join(MASTERIES)
+
+
+def split_mastery(name):
+    """'Rapier (Vex)' -> ('Rapier', 'Vex'); a name without one -> (name, '')."""
+    m = re.match(r"^\s*(.+?)\s*\((%s)\)\s*$" % MASTERY_RE, name or "", re.I)
+    if not m:
+        return (name or "").strip(), ""
+    return m.group(1), next(x for x in MASTERIES if x.lower() == m.group(2).lower())
+
+
+def masteries_of(fields):
+    """The 2024 rules' weapon masteries the sheet names, in order: D&D Beyond
+    writes each under Weapon Mastery as '| Shotgun (Push) •' (and again as
+    '| Push (Shotgun): Special'), and a hand-filled sheet often names the weapon
+    'Rapier (Vex)'. Each weapon once, at most 12."""
+    found = []
+
+    def add(weapon, mastery):
+        weapon = clean(weapon, 40)
+        if not weapon or len(found) >= 12 or weapon.lower() in (w["weapon"].lower() for w in found):
+            return
+        mastery = next(x for x in MASTERIES if x.lower() == mastery.lower())
+        found.append({"weapon": weapon, "mastery": mastery})
+
+    for f in fields.values():
+        text = f.value if isinstance(f.value, str) else ""
+        if not text or text == "None":
+            continue
+        n = norm(f.name)
+        if re.match(r"^wpnname\d*$", n):
+            weapon, mastery = split_mastery(text)
+            if mastery:
+                add(weapon, mastery)
+            continue
+        for m in re.finditer(r"^[ \t]*\|[ \t]*([^|\n()]{1,40}?)[ \t]*\((%s)\)[ \t]*(?:•|$)" % MASTERY_RE, text, re.I | re.M):
+            add(m.group(1), m.group(2))
+        for m in re.finditer(r"^[ \t]*\|[ \t]*(%s)[ \t]*\(([^|\n()]{1,40}?)\)[ \t]*:" % MASTERY_RE, text, re.I | re.M):
+            add(m.group(2), m.group(1))
+    return found
+
+
 def stats_of(fields):
     """Everything on the sheet a roll or the HP tracker needs."""
     by_norm = {}
@@ -1798,8 +1841,15 @@ def stats_of(fields):
         i = m.group(1) or "1"
         atk = num("wpn%satkbonus" % i)
         damage = by_norm.get("wpn%sdamage" % i)
-        weapons.append({"index": int(i), "name": clean(f.value, 40), "atk": atk,
-                        "damage": clean(damage.value, 40) if damage and damage.value != "None" else ""})
+        name, mastery = split_mastery(clean(f.value, 40))
+        notes = by_norm.get("wpnnotes%s" % i)
+        weapon = {"index": int(i), "name": name, "atk": atk,
+                  "damage": clean(damage.value, 40) if damage and damage.value != "None" else ""}
+        if notes is not None and notes.value and notes.value != "None":
+            weapon["notes"] = clean(notes.value, 80)
+        if mastery:
+            weapon["mastery"] = mastery
+        weapons.append(weapon)
     weapons.sort(key=lambda w: w["index"])
 
     spell_atk = next((parse_int(f.value) for f in fields.values()
@@ -1811,6 +1861,7 @@ def stats_of(fields):
     roles = find_roles(fields)
     return {
         "abilities": abilities, "saves": saves, "skills": skills, "weapons": weapons[:8],
+        "masteries": masteries_of(fields),
         "initiative": num("init", "initiative"), "ac": num("ac", "armorclass"),
         "speed": clean(speed.value, 30) if speed and speed.value != "None" else "",
         "passive": passive, "spellAtk": spell_atk, "spellDc": spell_dc,
