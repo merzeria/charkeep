@@ -1244,6 +1244,35 @@ private slots:
         QCOMPARE(builder.draft().value("className").toString(), QString());
     }
 
+    void subclassesComeFromTheSheet() {
+        auto feature = [](const QString &name, const QStringList &uses = {}) {
+            return QJsonObject{{"name", name}, {"uses", QJsonArray::fromStringList(uses)}};
+        };
+        auto section = [](const QString &title, const QJsonArray &features) {
+            return QJsonObject{{"title", title}, {"features", features}};
+        };
+        // A book's subclass is the choice in the feature it's picked with.
+        const QJsonArray cleric{section("Cleric Features", {feature("Channel Divinity"), feature("Cleric Subclass", {"Light Domain"}),
+                                                            feature("Light Domain Spells")}),
+                                section("Giff Species Traits", {feature("Hippo Build")}), section("Feats", {feature("Tough")})};
+        QCOMPARE(Character::subclassesOnSheet(cleric).value("cleric"), QString("Light Domain"));
+        // Critical Role's Gunslinger has a section of its own after the class's.
+        const QJsonArray gunslinger{section("Fighter Features", {feature("Action Surge"), feature("Fighter Subclass")}),
+                                    section("Gunslinger (CR)", {feature("Adept Marksman")}),
+                                    section("Giff Species Traits", {feature("Hippo Build")})};
+        QCOMPARE(Character::subclassesOnSheet(gunslinger).value("fighter"), QString("Gunslinger"));
+        // Several classes, and one whose subclass is yet to come.
+        const QJsonArray several{section("Fighter Features", {feature("Martial Archetype", {"Champion"})}),
+                                 section("Wizard Features", {feature("Arcane Recovery")}),
+                                 section("Feats", {})};
+        const auto found = Character::subclassesOnSheet(several);
+        QCOMPARE(found.value("fighter"), QString("Champion"));
+        QVERIFY(!found.contains("wizard"));
+        // A pick with nothing chosen, followed by species traits, names nothing.
+        const QJsonArray none{section("Rogue Features", {feature("Rogue Subclass")}), section("Elf Species Traits", {})};
+        QVERIFY(Character::subclassesOnSheet(none).isEmpty());
+    }
+
     void builderAssignsScoresByTheRules() {
         Table table;
         Backend backend(table.store(), table.helper());

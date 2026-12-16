@@ -123,4 +123,51 @@ QStringList stylesOnSheet(const QJsonArray &sections) {
     return out;
 }
 
+// D&D Beyond writes the subclass as the choice made in the feature it's
+// picked with:
+//   * Cleric Subclass • PHB-2024 71
+//      | Light Domain
+// A subclass from outside the books (Critical Role's Gunslinger) leaves that
+// choice empty and has a section of its own straight after the class's
+// features, "Gunslinger (CR)".
+QHash<QString, QString> subclassesOnSheet(const QJsonArray &sections) {
+    static const QRegularExpression pick(
+        QStringLiteral("(subclass|archetype)$|^(divine domain|primal path|bard college|druid circle|sacred oath|"
+                       "ranger conclave|sorcerous origin|otherworldly patron|arcane tradition|monastic tradition|"
+                       "artificer specialist|blood hunter order|mystic order)$"),
+        QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression classSection(QStringLiteral("^(.+?) features$"), QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression notSubclass(QStringLiteral("traits$|^feats$|background|features$"),
+                                                QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression source(QStringLiteral("\\s*\\([^)]{0,20}\\)\\s*$"));
+    QHash<QString, QString> out;
+    QString waiting;  // a class whose pick named nothing: the next section may
+    for (const QJsonValue &v : sections) {
+        const QJsonObject section = v.toObject();
+        const QString title = section.value("title").toString().simplified();
+        const auto m = classSection.match(title);
+        if (m.hasMatch() && !classData(m.captured(1)).isEmpty()) {
+            const QString cls = slug(m.captured(1));
+            waiting.clear();
+            for (const QJsonValue &f : section.value("features").toArray()) {
+                if (!pick.match(f.toObject().value("name").toString().simplified()).hasMatch())
+                    continue;
+                const QString chosen = f.toObject().value("uses").toArray().at(0).toString().simplified();
+                if (!chosen.isEmpty() && chosen.size() <= 60)
+                    out.insert(cls, chosen);
+                else
+                    waiting = cls;
+            }
+            continue;
+        }
+        if (!waiting.isEmpty() && !out.contains(waiting) && !notSubclass.match(title).hasMatch()) {
+            const QString name = QString(title).remove(source).trimmed();
+            if (!name.isEmpty() && name.size() <= 60)
+                out.insert(waiting, name);
+        }
+        waiting.clear();
+    }
+    return out;
+}
+
 } // namespace Character

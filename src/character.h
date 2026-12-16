@@ -88,6 +88,8 @@ QStringList stylesOf(const QJsonObject &c);
 QString knownStyle(const QString &name);
 QString styleText(const QString &name, const QString &rules);
 QStringList stylesOnSheet(const QJsonArray &sections);
+// The subclass a sheet's features name for each class, by class key.
+QHash<QString, QString> subclassesOnSheet(const QJsonArray &sections);
 
 // Several classes: the list in build.classes, each {name, level, subclass},
 // first the character's own; a single class is a list of one. asClass() is

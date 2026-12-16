@@ -1001,6 +1001,7 @@ void Backend::loadTraits() {
             m_traitsTime = time;
             emit traitsChanged();
             rememberSheetStyles(id, pdf, reply.value("sections").toArray());
+            rememberSheetSubclasses(id, pdf, reply.value("sections").toArray());
             // Asked for another character's while this one was being read.
             if (character().value("pdf").toString() != pdf)
                 loadTraits();
@@ -1034,6 +1035,44 @@ void Backend::rememberSheetStyles(const QString &id, const QString &pdf, const Q
             build["sheetStyles"] = now;
         o["build"] = build;
         changed = true;
+    });
+    if (saved && changed)
+        load();
+}
+
+// The subclasses the sheet names, for classes the character has none
+// for yet: a sheet imported from D&D Beyond says what was chosen there. One
+// already chosen here is never replaced.
+void Backend::rememberSheetSubclasses(const QString &id, const QString &pdf, const QJsonArray &sections) {
+    const QHash<QString, QString> found = Character::subclassesOnSheet(sections);
+    if (found.isEmpty())
+        return;
+    bool changed = false;
+    const bool saved = saveCharacter(id, [&](QJsonObject &o) {
+        if (o.value("pdf").toString() != pdf)
+            return;
+        auto missing = [](const QJsonValue &subclass) { return subclass.toObject().value("name").toString().trimmed().isEmpty(); };
+        const QString own = Character::slug(o.value("className").toString());
+        if (missing(o.value("subclass")) && found.contains(own)) {
+            o["subclass"] = QJsonObject{{"name", found.value(own)}};
+            changed = true;
+        }
+        QJsonObject build = o.value("build").toObject();
+        QJsonArray list = build.value("classes").toArray();
+        for (int i = 0; i < list.size(); ++i) {
+            QJsonObject e = list[i].toObject();
+            const QString cls = Character::slug(e.value("name").toString());
+            if (!missing(e.value("subclass")) || !found.contains(cls))
+                continue;
+            // The first class's is the character's own.
+            e["subclass"] = cls == own && !missing(o.value("subclass")) ? o.value("subclass") : QJsonObject{{"name", found.value(cls)}};
+            list[i] = e;
+            changed = true;
+        }
+        if (changed && !list.isEmpty()) {
+            build["classes"] = list;
+            o["build"] = build;
+        }
     });
     if (saved && changed)
         load();
