@@ -10,7 +10,7 @@ Make D&D 5e characters, keep what they carry, and level them up one step at a ti
 
 N makes one without D&D Beyond, by the 2014 or the 2024 rules, chosen per character:
 
-- **Name and class**, with the rules and milestone or XP levelling, and a link to rpgbot.net's guide to the class.
+- **Name and class**, with the rules and milestone or XP levelling, and a link to rpgbot.net's guide to the class. Besides the books' classes (the Artificer in both rules), the 2014 rules have two from [dnd5e.wikidot.com](https://dnd5e.wikidot.com): Critical Role's **Blood Hunter** and Unearthed Arcana's **Mystic**, with their order chosen at level 3 and level 1, and their Blood Maledict uses or psi points to track.
 - **Species** and **background**: the rules' own, or any of the hundreds the wikis and [Open5e](https://open5e.com) list, searched with **/**: the [D&D 5e Wiki](https://dnd-5e.fandom.com)'s for the 2014 books, [dnd2024.wikidot.com](https://dnd2024.wikidot.com)'s for 2024 (by setting), and Open5e's openly licensed ones (the SRDs, Tome of Heroes and more). Each is read from where it's listed when picked. Another can be typed by name and looked up on the D&D 5e Wiki with Enter: a Giff or a Haunted One comes with its speed, size, traits, training, skills and belongings. One the wiki doesn't have can still be your own. The 2014 species give their increases, the 2024 backgrounds theirs (+2 and +1, or +1 to all three), and each its skills, tools and origin feat.
 - **Ability scores**: the standard array, point buy (27 points), or 4d6 drop the lowest, rolled once from the system's random source. ← → move a score.
 - **Skills** from the class's list, beside those the background and species give.
@@ -130,7 +130,7 @@ It works with the official fillable 5e sheet and with D&D Beyond's PDF exports. 
 - More species, backgrounds and magic items: the index pages of [dnd2024.wikidot.com](https://dnd2024.wikidot.com) for the 2024 books, and [Open5e](https://open5e.com)'s API (`api.open5e.com`) for the SRDs and openly licensed books. The lists are fetched the first time they're searched, and an entry when it's picked; both are kept for 30 days like the rest.
 - Weapons, armor, gear, magic items, feats, species, backgrounds and kits: `src/rules.json`, from the System Reference Document 5.1 and 5.2 by Wizards of the Coast, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - The blank sheet: [the official fillable 5e character sheet](https://media.wizards.com/2016/dnd/downloads/5E_CharacterSheet_Fillable.pdf), cached in `~/.cache/omasheet`.
-- Class guides: [rpgbot.net](https://rpgbot.net), opened in the browser.
+- Class guides: [rpgbot.net](https://rpgbot.net), opened in the browser. It has none for the Blood Hunter or the Mystic, so they have no link.
 - Reading and writing sheets needs Python 3 and pypdf (`omarchy pkg add python-pypdf`); `src/sheet.py`, compiled into the app, does it.
 
 `omasheet <id>` opens with that character selected; the bar plugin's level-up box has a button for it.

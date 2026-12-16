@@ -1949,6 +1949,115 @@
      "Tinker's Tools"
     ]
    }
+  },
+  "blood": {
+   "name": "Blood Hunter",
+   "rules": "2014",
+   "guide": false,
+   "hitDie": 10,
+   "saves": [
+    "dex",
+    "int"
+   ],
+   "armor": [
+    "light",
+    "medium",
+    "shields"
+   ],
+   "weapons": [
+    "simple",
+    "martial"
+   ],
+   "skillCount": 3,
+   "skills": [
+    "acrobatics",
+    "arcana",
+    "athletics",
+    "history",
+    "insight",
+    "investigation",
+    "religion",
+    "survival"
+   ],
+   "spellcasting": "",
+   "kit": [
+    "Longsword",
+    "Light Crossbow",
+    "Crossbow Bolts (20)",
+    "Studded Leather Armor",
+    "Explorer's Pack",
+    "Alchemist's Supplies"
+   ],
+   "kitGold": 0,
+   "startingGold": 125,
+   "multiclass": {
+    "requires": {
+     "any": [
+      "str",
+      "dex"
+     ],
+     "all": [
+      "int"
+     ]
+    },
+    "armor": [
+     "light",
+     "medium",
+     "shields"
+    ],
+    "weapons": [
+     "simple",
+     "martial"
+    ],
+    "other": []
+   }
+  },
+  "mystic": {
+   "name": "Mystic",
+   "rules": "2014",
+   "guide": false,
+   "hitDie": 8,
+   "saves": [
+    "int",
+    "wis"
+   ],
+   "armor": [
+    "light"
+   ],
+   "weapons": [
+    "simple"
+   ],
+   "skillCount": 2,
+   "skills": [
+    "arcana",
+    "history",
+    "insight",
+    "medicine",
+    "nature",
+    "perception",
+    "religion"
+   ],
+   "spellcasting": "",
+   "kit": [
+    "Spear",
+    "Leather Armor",
+    "Light Crossbow",
+    "Crossbow Bolts (20)",
+    "Scholar's Pack"
+   ],
+   "kitGold": 0,
+   "startingGold": 125,
+   "multiclass": {
+    "requires": {
+     "all": [
+      "int",
+      "wis"
+     ]
+    },
+    "armor": [],
+    "weapons": [],
+    "other": []
+   }
   }
  },
  "species": {
@@ -3714,6 +3823,82 @@
     [
      15,
      6
+    ]
+   ]
+  },
+  {
+   "name": "Blood Maledict",
+   "rules": "2014",
+   "recharge": "short",
+   "class": "blood",
+   "uses": [
+    [
+     1,
+     1
+    ],
+    [
+     6,
+     2
+    ],
+    [
+     13,
+     3
+    ],
+    [
+     17,
+     4
+    ]
+   ]
+  },
+  {
+   "name": "Psi Points",
+   "rules": "2014",
+   "recharge": "long",
+   "class": "mystic",
+   "uses": [
+    [
+     1,
+     4
+    ],
+    [
+     2,
+     6
+    ],
+    [
+     3,
+     14
+    ],
+    [
+     4,
+     17
+    ],
+    [
+     5,
+     27
+    ],
+    [
+     6,
+     32
+    ],
+    [
+     7,
+     38
+    ],
+    [
+     8,
+     44
+    ],
+    [
+     9,
+     57
+    ],
+    [
+     10,
+     64
+    ],
+    [
+     18,
+     71
     ]
    ]
   }

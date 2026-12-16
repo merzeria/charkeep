@@ -90,7 +90,15 @@ HIT_DIE = {
     "artificer": 8, "barbarian": 12, "bard": 8, "cleric": 8, "druid": 8,
     "fighter": 10, "monk": 8, "paladin": 10, "ranger": 10, "rogue": 8,
     "sorcerer": 6, "warlock": 8, "wizard": 6,
+    # From dnd5e.wikidot.com beyond the books: Critical Role's Blood Hunter,
+    # and the Mystic from Unearthed Arcana. A class is known by the first
+    # word of its name.
+    "blood": 10, "mystic": 8,
 }
+BOOK_CLASSES = {"artificer", "barbarian", "bard", "cleric", "druid", "fighter", "monk", "paladin",
+                "ranger", "rogue", "sorcerer", "warlock", "wizard"}
+# A class's page on the wikis, where it isn't its first word.
+CLASS_PAGES = {"blood": "blood-hunter"}
 
 # The only pages ever fetched: a fixed host per ruleset, a fixed list of classes.
 WIKI = {
@@ -99,7 +107,7 @@ WIKI = {
 }
 WIKI_CLASSES = {
     "2014": set(HIT_DIE),
-    "2024": set(HIT_DIE) - {"artificer"},
+    "2024": set(BOOK_CLASSES),
 }
 
 # Pages a user may point a subclass or feat at.
@@ -111,7 +119,7 @@ SPELL_LISTS = {
 }
 SPELL_CLASSES = {
     "2014": {"artificer", "bard", "cleric", "druid", "paladin", "ranger", "sorcerer", "warlock", "wizard"},
-    "2024": {"bard", "cleric", "druid", "paladin", "ranger", "sorcerer", "warlock", "wizard"},
+    "2024": {"artificer", "bard", "cleric", "druid", "paladin", "ranger", "sorcerer", "warlock", "wizard"},
 }
 FEAT_PAGES = {"2014": "https://dnd5e.wikidot.com/", "2024": "https://dnd2024.wikidot.com/feat:all"}
 SPELL_LEVEL_NAMES = ["CANTRIPS", "1st LEVEL", "2nd LEVEL", "3rd LEVEL", "4th LEVEL", "5th LEVEL",
@@ -125,9 +133,13 @@ SKILL_ABILITY = {"acrobatics": "dex", "animal": "wis", "animalhandling": "wis", 
                  "perception": "wis", "performance": "cha", "persuasion": "cha", "religion": "int",
                  "sleightofhand": "dex", "stealth": "dex", "survival": "wis"}
 
+# The feature a subclass is chosen with. The 2024 tables call the later
+# ones "Subclass Feature", and the Mystic's "Mystic Order feature": those
+# aren't a choice.
 SUBCLASS_FEATURES = re.compile(
-    r"subclass|archetype|tradition|primal path|bard college|divine domain|druid circle|"
-    r"sacred oath|conclave|sorcerous origin|otherworldly patron|artificer specialist",
+    r"subclass(?! feature)|archetype|tradition|primal path|bard college|divine domain|druid circle|"
+    r"sacred oath|conclave|sorcerous origin|otherworldly patron|artificer specialist|"
+    r"blood hunter order|mystic order(?! feature)",
     re.I)
 SPELL_COLUMNS = re.compile(r"cantrips|spells known|prepared spells|invocations", re.I)
 SLOT_COLUMNS = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th"]
@@ -383,12 +395,15 @@ def cell_text(cell):
 
 
 def parse_class_table(page):
-    """The class's level table: header names, and one row per level 1-20."""
+    """The class's level table: header names, and one row per level 1-20.
+    Some pages (the 2024 Paladin and Artificer) split it in two, features in
+    one table and the class's columns (spells, slots) in another: those
+    columns are added from any other table with a row for each level."""
+    tables = []
     for table in re.findall(r'<table class="wiki-content-table">(.*?)</table>', page, re.S):
         rows = [[cell_text(c) for c in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", row, re.S)]
                 for row in re.findall(r"<tr>(.*?)</tr>", table, re.S)]
-        header_at = next((i for i, r in enumerate(rows)
-                          if r and r[0].lower() == "level" and any("proficiency" in c.lower() for c in r)), None)
+        header_at = next((i for i, r in enumerate(rows) if r and r[0].lower() == "level"), None)
         if header_at is None:
             continue
         header = rows[header_at][:20]
@@ -399,8 +414,20 @@ def parse_class_table(page):
                 continue
             levels[int(m.group(1))] = dict(zip(header, row))
         if len(levels) >= 15:
-            return {"header": header, "levels": {str(k): v for k, v in levels.items()}}
-    return None
+            tables.append((header, levels))
+    main = next((t for t in tables if any("proficiency" in c.lower() for c in t[0])), None)
+    if main is None:
+        return None
+    header, levels = list(main[0]), main[1]
+    for other_header, other_levels in tables:
+        if other_header is main[0] or len(other_levels) < 20:
+            continue
+        added = [c for c in other_header[1:] if c not in header][:20 - len(header)]
+        for col in added:
+            header.append(col)
+            for n, row in levels.items():
+                row[col] = other_levels.get(n, {}).get(col, "")
+    return {"header": header, "levels": {str(k): v for k, v in levels.items()}}
 
 
 def cached(name, url, parse, produce=None):
@@ -447,8 +474,8 @@ def class_table(rules, slug):
     """The cached table, fetched when missing or old. Returns (table, url, error)."""
     if slug not in WIKI_CLASSES.get(rules, ()):
         return None, "", "unknown-class"
-    url = WIKI[rules] % slug
-    table, error = cached("wiki-%s-%s.json" % (rules, slug), url, parse_class_table)
+    url = WIKI[rules] % CLASS_PAGES.get(slug, slug)
+    table, error = cached("wiki-%s-%s-v2.json" % (rules, slug), url, parse_class_table)
     return table, url, error
 
 
@@ -525,7 +552,9 @@ def parse_subclass_links(page, host, slug):
     found, seen = [], set()
     pattern = r'href="(?:https?://%s)?/%s:([a-z0-9-]{1,60})"[^>]*>([^<]{1,80})</a>' % (re.escape(host), re.escape(slug))
     for sub, name in re.findall(pattern, page):
-        if sub in ("main", "spell-list") or sub in seen:
+        # Not subclasses: a class's spell list, and the Blood Hunter's and
+        # Mystic's lists of curses, talents and disciplines.
+        if sub in ("main", "spell-list", "blood-curse", "talents", "disciplines") or sub in seen:
             continue
         seen.add(sub)
         found.append({"name": clean(html.unescape(name), 60), "url": "https://%s/%s:%s" % (host, slug, sub),
@@ -584,16 +613,17 @@ def wiki_subclasses(slug, rules):
     for r in [rules] + [x for x in WIKI if x != rules]:
         if slug not in WIKI_CLASSES[r]:
             continue
-        url = WIKI[r] % slug
+        url = WIKI[r] % CLASS_PAGES.get(slug, slug)
         host = re.match(r"https://([^/]+)", url).group(1)
-        links, error = cached("subclasses-%s-%s.json" % (r, slug), url, lambda page: parse_subclass_links(page, host, slug))
+        links, error = cached("subclasses-%s-%s.json" % (r, slug), url,
+                              lambda page: parse_subclass_links(page, host, CLASS_PAGES.get(slug, slug)))
         errors.append(error)
         for link in links or []:
             if link["name"].lower() not in names:
                 names.add(link["name"].lower())
                 found.append(dict(link, rules=r))
     # The D&D 5e Wiki has the 2014 books' subclasses the wikidot lists may not.
-    fandom, error = fandom_class(slug)
+    fandom, error = fandom_class(slug) if slug in BOOK_CLASSES else (None, "")
     errors.append(error)
     for sub in (fandom or {}).get("subclasses", []):
         if sub["name"].lower() not in names:
@@ -623,7 +653,8 @@ def wiki_features(target, class_name, rules):
         if not page or slug not in WIKI_CLASSES["2014"]:
             return None, "no-such-page"
         hosts = {"2014": "https://dnd5e.wikidot.com/%s:%s", "2024": "https://dnd2024.wikidot.com/%s:%s"}
-        candidates = [hosts[r] % (slug, page) for r in [rules] + [x for x in hosts if x != rules]]
+        candidates = [hosts[r] % (CLASS_PAGES.get(slug, slug), page) for r in [rules] + [x for x in hosts if x != rules]
+                      if slug in WIKI_CLASSES[r]]
     for candidate in candidates:
         data, error = cached(cache_name("features", candidate), candidate, parse_features)
         if data:
@@ -884,7 +915,7 @@ def parse_class_page(text):
 
 def fandom_class(class_name):
     slug = class_slug(class_name)
-    if slug not in WIKI_CLASSES["2014"]:
+    if slug not in BOOK_CLASSES:
         return None, "unknown-class"
     title = slug.capitalize()
     url = fandom_api(action="parse", prop="wikitext", page=title)

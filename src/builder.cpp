@@ -207,8 +207,9 @@ QVariantList Builder::classes() const {
     const QJsonObject all = Character::rules().value("classes").toObject();
     for (auto it = all.begin(); it != all.end(); ++it) {
         const QJsonObject c = it.value().toObject();
-        QString name = it.key();
-        name[0] = name[0].toUpper();
+        if (!Character::classInRules(it.key(), m_draft.value("rules").toString()))
+            continue;
+        const QString name = Character::classTitle(it.key());
         out << QVariantMap{{"name", name}, {"hitDie", c.value("hitDie").toInt()},
                            {"spellcasting", c.value("spellcasting").toString()},
                            {"saves", strings(c.value("saves").toArray())},
@@ -249,6 +250,9 @@ void Builder::set(const QString &key, const QVariant &value) {
             return;
         // Species, backgrounds and their bonuses differ between the two.
         m_draft["rules"] = rules;
+        // A class only the other rules have (Blood Hunter, the Mystic) goes.
+        if (!Character::classInRules(Character::slug(m_draft.value("className").toString()), rules))
+            m_draft["className"] = "";
         m_draft["species"] = "";
         m_draft["background"] = "";
         m_draft["bonuses"] = QJsonObject();
@@ -257,7 +261,8 @@ void Builder::set(const QString &key, const QVariant &value) {
         m_draft.remove("style");
         fetchClass();
     } else if (key == "className") {
-        if (Character::classData(value.toString()).isEmpty())
+        if (Character::classData(value.toString()).isEmpty()
+            || !Character::classInRules(Character::slug(value.toString()), m_draft.value("rules").toString()))
             return;
         m_draft["className"] = value.toString();
         m_draft["skills"] = QJsonArray();

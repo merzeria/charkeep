@@ -25,6 +25,11 @@ const QJsonObject &rules();
 
 QString slug(const QString &className);
 QJsonObject classData(const QString &className);
+// A class's name as shown ("Blood Hunter" for "blood"), from its key.
+QString classTitle(const QString &key);
+// Whether a class is played under these rules: Blood Hunter and the Mystic
+// come from the 2014 wiki only.
+bool classInRules(const QString &key, const QString &rulesName);
 QString rulesOf(const QJsonObject &c);
 int levelOf(const QJsonObject &c);
 int profBonus(int level);

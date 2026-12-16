@@ -260,7 +260,7 @@ Item {
                 }
                 Label {
                     Layout.fillWidth: true
-                    visible: maker.draft.className !== ""
+                    visible: maker.draft.className !== "" && (builder.classes.find(function (c) { return c.name === maker.draft.className }) || {}).guide
                     text: "<a href=\"guide\">" + qsTr("Read rpgbot.net's guide to the %1").arg(win.className(maker.draft.className)) + "</a>"
                     textFormat: Text.StyledText
                     linkColor: theme.accent
@@ -719,7 +719,8 @@ Item {
         ColumnLayout {
             id: kitPage
             spacing: 14
-            readonly property var cls: (backend.catalog.classes || {})[String(maker.draft.className).toLowerCase()] || ({})
+            // Classes are keyed by the first word of their name ("blood" for Blood Hunter).
+            readonly property var cls: (backend.catalog.classes || {})[(String(maker.draft.className).toLowerCase().match(/[a-z]+/) || [""])[0]] || ({})
             readonly property var bg: maker.draft.background === "custom" ? (maker.draft.backgroundWiki || ({}))
                                       : (((backend.catalog.backgrounds || {})[maker.draft.rules] || [])
                                          .find(function (b) { return b.name === maker.draft.background })) || ({})

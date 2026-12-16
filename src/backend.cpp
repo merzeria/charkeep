@@ -474,13 +474,13 @@ QVariantList Backend::levelClassOptions() const {
     QStringList names = Character::rules().value("classes").toObject().keys();
     std::sort(names.begin(), names.end());
     for (const QString &key : names) {
-        if (seen.contains(key))
+        if (seen.contains(key) || !Character::classInRules(key, Character::rulesOf(c)))
             continue;
         QStringList missing = Character::missingForClass(key, scores);
         for (const QString &m : ownMissing)
             if (!missing.contains(m))
                 missing << m;
-        const QString name = key.left(1).toUpper() + key.mid(1);
+        const QString name = Character::classTitle(key);
         out << QVariantMap{{"name", name}, {"level", 0}, {"own", false},
                            {"chosen", key == Character::slug(m_levelClass)}, {"missing", missing}};
     }

@@ -85,7 +85,9 @@ QVariantMap Backend::catalog() const { return Character::rules().toVariantMap();
 
 QString Backend::guideFor(const QString &className, const QString &rules) {
     const QString slug = Character::slug(className);
-    if (slug.isEmpty() || Character::classData(className).isEmpty())
+    // Blood Hunter and the Mystic have no guide there.
+    if (slug.isEmpty() || Character::classData(className).isEmpty()
+        || !Character::classData(className).value("guide").toBool(true))
         return {};
     const QString pattern =
         Character::rules().value("guides").toObject().value(rules == "2024" ? "2024" : "2014").toString();

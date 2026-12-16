@@ -1192,6 +1192,58 @@ private slots:
         QCOMPARE(Backend::guideFor("Gunslinger", "2024"), QString());
     }
 
+    void wikiClassesBeyondTheBooks() {
+        // Blood Hunter and the Mystic: 2014 only, with their names, rules
+        // and resources, and no rpgbot guide.
+        QCOMPARE(Character::classTitle("blood"), QString("Blood Hunter"));
+        QCOMPARE(Character::classData("Blood Hunter 3").value("hitDie").toInt(), 10);
+        QVERIFY(Character::classInRules("blood", "2014"));
+        QVERIFY(!Character::classInRules("mystic", "2024"));
+        QVERIFY(Character::classInRules("artificer", "2024"));
+        QCOMPARE(Backend::guideFor("Blood Hunter", "2014"), QString());
+        QHash<QString, int> scores{{"str", 8}, {"dex", 14}, {"int", 10}, {"wis", 13}};
+        QCOMPARE(Character::missingForClass("Blood Hunter", scores), QStringList({"int"}));
+        scores["dex"] = 8;
+        scores["int"] = 13;
+        QCOMPARE(Character::missingForClass("Blood Hunter", scores), QStringList({"str", "dex"}));
+
+        auto resources = [](const QJsonObject &c) {
+            QStringList out;
+            for (const QJsonValue &v : Character::derive(c).value("resources").toArray())
+                out << QStringLiteral("%1 %2 %3").arg(v.toObject().value("name").toString())
+                           .arg(v.toObject().value("max").toInt()).arg(v.toObject().value("recharge").toString());
+            return out;
+        };
+        QCOMPARE(resources(QJsonObject{{"className", "Blood Hunter"}, {"rules", "2014"}, {"sheetLevel", 6}}),
+                 QStringList({"Blood Maledict 2 short"}));
+        QCOMPARE(resources(QJsonObject{{"className", "Mystic"}, {"rules", "2014"}, {"sheetLevel", 5}}),
+                 QStringList({"Psi Points 27 long"}));
+        QCOMPARE(Character::derive(QJsonObject{{"className", "Blood Hunter"}, {"rules", "2014"}, {"sheetLevel", 4}})
+                     .value("hitDie").toInt(), 10);
+
+        Table table;
+        Backend backend(table.store(), table.helper());
+        Builder builder(&backend);
+        builder.start();
+        auto offered = [&] {
+            QStringList out;
+            for (const QVariant &v : builder.classes())
+                out << v.toMap().value("name").toString();
+            return out;
+        };
+        QVERIFY(!offered().contains("Blood Hunter"));
+        QVERIFY(offered().contains("Artificer"));
+        builder.set("className", "Mystic");  // not a 2024 class
+        QCOMPARE(builder.draft().value("className").toString(), QString());
+        builder.set("rules", "2014");
+        QVERIFY(offered().contains("Blood Hunter"));
+        QVERIFY(offered().contains("Mystic"));
+        builder.set("className", "Blood Hunter");
+        QCOMPARE(builder.draft().value("className").toString(), QString("Blood Hunter"));
+        builder.set("rules", "2024");  // gone with the rules that have it
+        QCOMPARE(builder.draft().value("className").toString(), QString());
+    }
+
     void builderAssignsScoresByTheRules() {
         Table table;
         Backend backend(table.store(), table.helper());

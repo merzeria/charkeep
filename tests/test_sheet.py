@@ -966,6 +966,45 @@ class ReplaceRevision(unittest.TestCase):
                 self.assertEqual(len(self.files()), 2)
 
 
+SPLIT_TABLE = """
+<table class="wiki-content-table"><tr><th>Level</th><th>Proficiency Bonus</th><th>Class Features</th></tr>
+%s</table>
+<table class="wiki-content-table"><tr><th>Level</th><th>Channel Divinity</th><th>1st</th><th>2nd</th></tr>
+%s</table>
+""" % ("".join("<tr><td>%d</td><td>+%d</td><td>Feature %d</td></tr>" % (n, 2 + (n - 1) // 4, n) for n in range(1, 21)),
+       "".join("<tr><td>%d</td><td>%d</td><td>%d</td><td>%s</td></tr>" % (n, 1 if n < 11 else 2, min(4, n + 1), "-" if n < 5 else "2")
+               for n in range(1, 21)))
+
+
+class ClassTables(unittest.TestCase):
+    def test_a_split_table_is_merged(self):
+        # The 2024 Paladin and Artificer keep their spell slots in a second table.
+        t = sheet.parse_class_table(SPLIT_TABLE)
+        self.assertEqual(t["header"], ["Level", "Proficiency Bonus", "Class Features", "Channel Divinity", "1st", "2nd"])
+        self.assertEqual(t["levels"]["5"]["1st"], "4")
+        self.assertEqual(t["levels"]["5"]["2nd"], "2")
+        self.assertEqual(t["levels"]["11"]["Channel Divinity"], "2")
+        self.assertEqual(t["levels"]["3"]["Class Features"], "Feature 3")
+
+    def test_wiki_classes_beyond_the_books(self):
+        self.assertEqual(sheet.class_slug("Blood Hunter 3"), "blood")
+        self.assertEqual(sheet.HIT_DIE["blood"], 10)
+        self.assertIn("blood", sheet.WIKI_CLASSES["2014"])
+        self.assertNotIn("mystic", sheet.WIKI_CLASSES["2024"])
+        self.assertIn("artificer", sheet.WIKI_CLASSES["2024"])
+        page = ('<a href="/blood-hunter:ghostslayer">Ghostslayer</a> <a href="/blood-hunter:blood-curse">Blood Curse</a>'
+                '<a href="/mystic:talents">Psionic Talents</a>')
+        self.assertEqual([x["name"] for x in sheet.parse_subclass_links(page, "dnd5e.wikidot.com", "blood-hunter")],
+                         ["Ghostslayer"])
+        self.assertIsNone(sheet.parse_subclass_links(page, "dnd5e.wikidot.com", "mystic"))
+
+    def test_subclass_choices(self):
+        chosen = ["Blood Hunter Order", "Mystic Order", "Artificer Subclass", "Primal Path", "Paladin Subclass"]
+        later = ["Subclass Feature", "Mystic Order feature", "Order Feature"]
+        self.assertTrue(all(sheet.SUBCLASS_FEATURES.search(x) for x in chosen))
+        self.assertFalse(any(sheet.SUBCLASS_FEATURES.search(x) for x in later))
+
+
 class Multiclass(unittest.TestCase):
     def test_new_class_skill(self):
         F = sheet.Field

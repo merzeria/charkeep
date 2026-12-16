@@ -201,6 +201,16 @@ QJsonObject classData(const QString &className) {
     return rules().value("classes").toObject().value(slug(className)).toObject();
 }
 
+QString classTitle(const QString &key) {
+    const QString name = rules().value("classes").toObject().value(key).toObject().value("name").toString();
+    return name.isEmpty() ? key.left(1).toUpper() + key.mid(1) : name;
+}
+
+bool classInRules(const QString &key, const QString &rulesName) {
+    const QString only = rules().value("classes").toObject().value(key).toObject().value("rules").toString();
+    return only.isEmpty() || only == rulesName;
+}
+
 QString rulesOf(const QJsonObject &c) {
     // As for the wiki: a character whose sheet doesn't say is a 2014 one.
     const QString r = c.value("rules").toString();

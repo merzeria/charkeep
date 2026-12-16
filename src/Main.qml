@@ -75,7 +75,7 @@ ApplicationWindow {
         return ({ Artificer: qsTr("Artificer"), Barbarian: qsTr("Barbarian"), Bard: qsTr("Bard"), Cleric: qsTr("Cleric"),
                   Druid: qsTr("Druid"), Fighter: qsTr("Fighter"), Monk: qsTr("Monk"), Paladin: qsTr("Paladin"),
                   Ranger: qsTr("Ranger"), Rogue: qsTr("Rogue"), Sorcerer: qsTr("Sorcerer"), Warlock: qsTr("Warlock"),
-                  Wizard: qsTr("Wizard") })[name] || name
+                  Wizard: qsTr("Wizard"), "Blood Hunter": qsTr("Blood Hunter"), Mystic: qsTr("Mystic") })[name] || name
     }
     function signed(n) { return n >= 0 ? "+" + n : String(n) }
     function fileName(path) { return String(path || "").split("/").pop() }
