@@ -1936,23 +1936,65 @@ def save_values(path, reader, values):
     buffer = io.BytesIO()
     writer.write(buffer)
 
+    replace_revision(path, original, buffer.getvalue(), stat.S_IMODE(os.stat(path).st_mode))
+
+
+def replace_revision(path, original, data, mode):
+    """Replace the sheet at path with data, but only the revision that was
+    read (original): a save by another program at any point in between wins,
+    and is never overwritten or deleted. The revision replaced becomes
+    path.bak. Raises SheetChanged when the sheet wasn't replaced."""
     directory = os.path.dirname(os.path.abspath(path))
-    mode = stat.S_IMODE(os.stat(path).st_mode)
-    made = []
+    new = write_new(directory, data, mode)
+    # A private name of its own to move the current sheet to.
+    aside = write_new(directory, b"", mode)
     try:
-        made.append(write_new(directory, buffer.getvalue(), mode))
-        # The backup is the file as it was read, and arrives by rename, which
-        # replaces whatever has the .bak name rather than writing through it.
-        made.append(write_new(directory, original, mode))
-        # Another program may have saved the sheet since it was read: its
-        # changes win, and nothing is replaced.
         if not still_the_same(path, original):
             raise SheetChanged(path)
-        os.replace(made.pop(), path + ".bak")
-        os.replace(made.pop(), path)
+        # Take the sheet away in one step, whatever revision it is by now;
+        # the path is empty until the new one is published, so a save that
+        # comes in meanwhile creates a file there rather than being replaced.
+        os.replace(path, aside)
+        if not still_the_same(aside, original):
+            # A newer revision arrived after the check: it goes back.
+            restore_revision(aside, path)
+            raise SheetChanged(path)
+        try:
+            publish_new(new, path)  # never replaces
+        except FileExistsError:
+            # Another program saved a new sheet while the path was empty:
+            # it stays, and the revision that was read is kept as the backup.
+            os.replace(aside, path + ".bak")
+            raise SheetChanged(path)
+        # The backup is exactly the revision replaced, and arrives by rename,
+        # which replaces whatever has the .bak name rather than writing
+        # through it.
+        os.replace(aside, path + ".bak")
     finally:
-        for tmp in made:
-            os.unlink(tmp)
+        for tmp in (new, aside):
+            if os.path.lexists(tmp):
+                os.unlink(tmp)
+
+
+def restore_revision(aside, path):
+    """Put a revision taken away by mistake back at path, without replacing
+    what may have appeared there since. If something has, the revision is
+    kept beside it under a name of its own."""
+    try:
+        publish_new(aside, path)
+        return
+    except FileExistsError:
+        pass
+    stem = path[:-4] if path.lower().endswith(".pdf") else path
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    for n in range(1, 100):
+        kept = "%s.kept-%s%s.pdf" % (stem, stamp, "" if n == 1 else "-%d" % n)
+        try:
+            publish_new(aside, kept)
+            return
+        except FileExistsError:
+            continue
+    raise SheetChanged(path)
 
 
 def cmd_stats(path):
@@ -2751,7 +2793,12 @@ def publish_new(tmp, path):
     one, never leaving a partial one behind, and never removing one this
     didn't make."""
     try:
-        os.link(tmp, path)  # fails rather than replace a file that appeared meanwhile
+        # Fails rather than replace a file that appeared meanwhile; a link
+        # itself is linked, not the file it points to.
+        if os.link in os.supports_follow_symlinks:
+            os.link(tmp, path, follow_symlinks=False)
+        else:
+            os.link(tmp, path)
         return
     except FileExistsError:
         raise

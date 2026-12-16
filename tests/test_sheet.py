@@ -782,6 +782,97 @@ class PublishNew(unittest.TestCase):
         self.assertEqual(self.read(self.path), b"someone else's")
 
 
+class ReplaceRevision(unittest.TestCase):
+    """Saving over a sheet: only the revision that was read is replaced."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.path = os.path.join(self.dir.name, "sheet.pdf")
+        self.write(self.path, b"read")
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def write(self, path, data):
+        with open(path, "wb") as f:
+            f.write(data)
+
+    def read(self, path):
+        with open(path, "rb") as f:
+            return f.read()
+
+    def files(self):
+        return sorted(os.listdir(self.dir.name))
+
+    def test_saves_and_backs_up_the_revision_replaced(self):
+        sheet.replace_revision(self.path, b"read", b"new", 0o644)
+        self.assertEqual(self.read(self.path), b"new")
+        self.assertEqual(self.read(self.path + ".bak"), b"read")
+        self.assertEqual(self.files(), ["sheet.pdf", "sheet.pdf.bak"])
+
+    def test_a_save_before_the_check_wins(self):
+        self.write(self.path, b"theirs")
+        with self.assertRaises(sheet.SheetChanged):
+            sheet.replace_revision(self.path, b"read", b"new", 0o644)
+        self.assertEqual(self.read(self.path), b"theirs")
+        self.assertEqual(self.files(), ["sheet.pdf"])
+
+    def test_a_save_just_after_the_check_wins(self):
+        real = sheet.still_the_same
+        calls = []
+
+        def check(path, data):
+            same = real(path, data)
+            if not calls:
+                # The app saves right after the first check.
+                self.write(self.path, b"theirs")
+            calls.append(path)
+            return same
+        with mock.patch.object(sheet, "still_the_same", side_effect=check):
+            with self.assertRaises(sheet.SheetChanged):
+                sheet.replace_revision(self.path, b"read", b"new", 0o644)
+        self.assertEqual(self.read(self.path), b"theirs")
+        self.assertEqual(self.files(), ["sheet.pdf"])
+
+    def test_a_new_file_while_the_path_is_empty_stays(self):
+        real = sheet.publish_new
+
+        def publish(tmp, path):
+            self.write(path, b"theirs")
+            return real(tmp, path)
+        with mock.patch.object(sheet, "publish_new", side_effect=publish):
+            with self.assertRaises(sheet.SheetChanged):
+                sheet.replace_revision(self.path, b"read", b"new", 0o644)
+        self.assertEqual(self.read(self.path), b"theirs")
+        self.assertEqual(self.read(self.path + ".bak"), b"read")
+        self.assertEqual(self.files(), ["sheet.pdf", "sheet.pdf.bak"])
+
+    def test_a_revision_that_cant_go_back_is_kept(self):
+        real_check, real_publish = sheet.still_the_same, sheet.publish_new
+        calls = []
+
+        def check(path, data):
+            same = real_check(path, data)
+            if not calls:
+                self.write(self.path, b"theirs")      # saved after the check
+            calls.append(path)
+            return same
+
+        def publish(tmp, path):
+            if path == self.path:
+                self.write(path, b"third")           # and another, meanwhile
+            return real_publish(tmp, path)
+        with mock.patch.object(sheet, "still_the_same", side_effect=check), \
+             mock.patch.object(sheet, "publish_new", side_effect=publish):
+            with self.assertRaises(sheet.SheetChanged):
+                sheet.replace_revision(self.path, b"read", b"new", 0o644)
+        self.assertEqual(self.read(self.path), b"third")
+        kept = [f for f in self.files() if ".kept-" in f]
+        self.assertEqual(len(kept), 1)
+        self.assertEqual(self.read(os.path.join(self.dir.name, kept[0])), b"theirs")
+        self.assertEqual(sorted(set(self.files()) - set(kept)), ["sheet.pdf"])
+
+
 class Multiclass(unittest.TestCase):
     def test_new_class_skill(self):
         F = sheet.Field
