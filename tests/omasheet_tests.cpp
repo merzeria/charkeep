@@ -2658,6 +2658,55 @@ private slots:
         QCOMPARE(table.character("hollis").value("custom").toString(), QString("keep"));
         QTRY_VERIFY(backend.loading().isEmpty());
     }
+    void aWeaponCanBeMasteredInTheApp() {
+        Table table;
+        Backend backend(table.store(), table.helper());
+        backend.selectId("hollis");  // a 2024 fighter
+        backend.addEquipment({{"kind", "weapon"}, {"name", "Longsword"}});
+        backend.addEquipment({{"kind", "weapon"}, {"name", "Shotgun"}});
+        // No masteries chosen: each weapon shows its own, as before.
+        QVariantList attacks = backend.derived().value("attacks").toList();
+        QCOMPARE(attacks[0].toMap().value("mastery").toString(), QString("Sap"));
+        QCOMPARE(attacks[1].toMap().value("mastery").toString(), QString("Push"));
+        QVERIFY(attacks[1].toMap().value("masteryText").toString().contains("push it up to 10 feet"));
+        // Mastering the shotgun: only it shows one now.
+        backend.changeEquipment("weapon", 1, "mastery");
+        const QJsonArray chosen = table.character("hollis").value("build").toObject().value("masteries").toArray();
+        QCOMPARE(chosen.size(), 1);
+        QCOMPARE(chosen[0].toObject().value("weapon").toString(), QString("Shotgun"));
+        attacks = backend.derived().value("attacks").toList();
+        QVERIFY(!attacks[0].toMap().contains("mastery"));
+        QCOMPARE(attacks[1].toMap().value("mastery").toString(), QString("Push"));
+        // Put down, still mastered: an attack all the same, and carried again.
+        backend.changeEquipment("weapon", 1, "remove");
+        attacks = backend.derived().value("attacks").toList();
+        QCOMPARE(attacks[1].toMap().value("name").toString(), QString("Shotgun"));
+        QVERIFY(attacks[1].toMap().value("mastered").toBool());
+        backend.addEquipment({{"kind", "weapon"}, {"name", "Shotgun"}});
+        QVERIFY(!table.character("hollis").value("equipment").toObject().contains("dropped"));
+        QCOMPARE(backend.derived().value("attacks").toList().size(), 3);
+        // Again: no longer mastered.
+        backend.changeEquipment("weapon", 1, "mastery");
+        QVERIFY(!table.character("hollis").value("build").toObject().contains("masteries"));
+        QTRY_VERIFY(backend.loading().isEmpty());
+    }
+
+    void oldSheetsAreReadAgainForMasteries() {
+        Table table;
+        QVERIFY(write(table.store(), QByteArray(kStore).replace("/sheets/hollis.pdf", "Hollis.pdf")));
+        QVERIFY(write(table.dir.filePath("Hollis.pdf"), "%PDF"));
+        Backend backend(table.store(), table.helper());
+        backend.refreshOldStats();
+        QTRY_VERIFY(table.character("hollis").value("stats").toObject().contains("masteries"));
+        QVERIFY(table.calls().contains("stats " + table.dir.filePath("Hollis.pdf")));
+        QTRY_VERIFY(backend.loading().isEmpty());
+        // Read once: the next start leaves it alone.
+        const int before = table.calls().count("stats ");
+        backend.refreshOldStats();
+        QTest::qWait(200);
+        QCOMPARE(table.calls().count("stats "), before);
+    }
+
     void theFolderCanMoveToAnotherComputer() {
         Table table;
         // A sheet in the list's folder, saved as the other computer left it.

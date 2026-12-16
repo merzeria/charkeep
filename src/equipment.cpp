@@ -136,6 +136,30 @@ void Backend::storeStats(const QString &id, const QJsonObject &stats) {
     });
 }
 
+// Numbers read from a sheet before Omasheet knew weapon mastery have none:
+// each such 2024 character's sheet is read again once, quietly, at start.
+void Backend::refreshOldStats() {
+    for (const QVariant &v : m_characters) {
+        const QVariantMap c = v.toMap();
+        const QString pdf = c.value("pdf").toString();
+        if (pdf.isEmpty() || c.value("rules").toString() != "2024" || !QFileInfo::exists(pdf)
+            || c.value("stats").toMap().contains("masteries"))
+            continue;
+        const QString id = c.value("id").toString();
+        run(
+            "stats", {"stats", pdf},
+            [this, id](const QJsonObject &reply) {
+                QJsonObject stats = reply.value("stats").toObject();
+                // Read once: a sheet naming no masteries isn't read again.
+                if (!stats.isEmpty() && !stats.contains("masteries"))
+                    stats["masteries"] = QJsonArray{};
+                storeStats(id, stats);
+                load();
+            },
+            true, true);
+    }
+}
+
 bool Backend::editEquipment(const std::function<bool(QJsonObject &, QJsonObject &)> &change) {
     const QString id = character().value("id").toString();
     if (id.isEmpty() || m_leveling)
@@ -317,6 +341,32 @@ void Backend::changeEquipment(const QString &kind, int index, const QString &wha
                 return false;
             entry["magic"] = magic;
             list[index] = entry;
+        } else if (kind == "weapon" && what == "mastery") {
+            // The 2024 rules: a weapon the character has chosen to master,
+            // with the mastery the rules give it.
+            if (Character::rulesOf(c) != "2024")
+                return false;
+            const QString name = entry.value("name").toString();
+            QJsonObject build = c.value("build").toObject();
+            QJsonArray chosen = build.value("masteries").toArray();
+            bool removed = false;
+            for (int i = chosen.size() - 1; i >= 0; --i)
+                if (chosen[i].toObject().value("weapon").toString().compare(name, Qt::CaseInsensitive) == 0) {
+                    chosen.removeAt(i);
+                    removed = true;
+                }
+            if (!removed) {
+                const QString mastery = Character::weapon(name, "2024").value("mastery").toString();
+                if (mastery.isEmpty() || chosen.size() >= 12)
+                    return false;
+                chosen.append(QJsonObject{{"weapon", name}, {"mastery", mastery}});
+            }
+            if (chosen.isEmpty())
+                build.remove("masteries");
+            else
+                build["masteries"] = chosen;
+            c["build"] = build;
+            return true;
         } else if (kind == "weapon" && what == "proficient") {
             QJsonObject data = entry.value("custom").toObject();
             if (data.isEmpty())

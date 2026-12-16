@@ -104,6 +104,7 @@ int main(int argc, char *argv[]) {
     if (!looking) {
         backend.startAutoBackups();
         backend.updates()->start();
+        backend.refreshOldStats();
     }
     // A new data folder: the app starts again on it, on the same character.
     // The new one listens under the new folder's name, so it doesn't hand

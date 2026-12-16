@@ -65,7 +65,17 @@ Item {
             out.push({ kind: "weapon", index: i, value: a.bonus || "",
                        name: (a.name || weapons[i].name) + ((weapons[i].qty || 1) > 1 ? " ×" + weapons[i].qty : ""),
                        detail: [a.damage || qsTr("Not a weapon in these rules"), a.notes || ""].filter(function (s) { return s !== "" }).join(" · "),
-                       proficient: a.proficient !== false })
+                       proficient: a.proficient !== false, mastery: a.mastery || "", masteryText: a.masteryText || "" })
+        }
+        // Weapons the character has mastered (2024 rules) without carrying
+        // them: they have attacks all the same, and can be carried here.
+        for (let m = 0; m < attacks.length; m++) {
+            const a = attacks[m]
+            if (!a.mastered)
+                continue
+            out.push({ kind: "mastered", index: m, value: a.bonus || "", name: a.name,
+                       detail: [a.damage || "", a.notes || ""].filter(function (s) { return s !== "" }).join(" · "),
+                       proficient: a.proficient !== false, mastery: a.mastery || "", masteryText: a.masteryText || "" })
         }
         if (equipment.armor)
             out.push({ kind: "armor", index: 0, name: equipment.armor.name + (equipment.armor.magic ? " +" + equipment.armor.magic : ""),
@@ -107,7 +117,7 @@ Item {
     function sectionTitle(kind) {
         return ({ weapon: qsTr("Weapons"), armor: qsTr("Armor"), shield: qsTr("Armor"), item: qsTr("Gear"),
                   magic: qsTr("Magic items"), coin: qsTr("Coins"), bonus: qsTr("Bonuses"), feat: qsTr("Feats"),
-                  prof: qsTr("Proficiencies"), trait: qsTr("Traits") })[kind] || ""
+                  prof: qsTr("Proficiencies"), trait: qsTr("Traits"), mastered: qsTr("Mastered, not carried") })[kind] || ""
     }
     function effectText(e) {
         const parts = []
@@ -182,7 +192,7 @@ Item {
         } else if (row.kind === "feat" || row.kind === "prof" || row.kind === "trait") {
             backend.removeExtra(row.kind, row.index)
             selected = Math.min(selected, rows.length - 1)
-        } else if (row.kind && row.kind !== "coin") {
+        } else if (row.kind && row.kind !== "coin" && row.kind !== "mastered") {
             backend.changeEquipment(row.kind, row.index, "remove")
             selected = Math.min(selected, rows.length - 1)
         }
@@ -198,6 +208,8 @@ Item {
         if (r.kind === "weapon" || r.kind === "armor" || r.kind === "shield") {
             out.push(step(qsTr("Magic bonus +1"), 1), step(qsTr("Magic bonus −1"), -1))
             if (r.kind === "weapon") out.push({ text: qsTr("Proficient, or not") + win.hint("proficient"), run: toggleProficient })
+            if (r.kind === "weapon" && backend.character.rules === "2024")
+                out.push({ text: qsTr("Mastered, or not"), run: function () { backend.changeEquipment("weapon", r.index, "mastery") } })
             out.push(del)
         } else if (r.kind === "item") {
             out.push(step(qsTr("One more"), 1), step(qsTr("One fewer"), -1), del)
@@ -211,6 +223,8 @@ Item {
             if (r.key !== "hp") out.push({ text: qsTr("Clear it") + win.fixedHint("Del"), run: remove })
         } else if (r.kind === "feat" || r.kind === "prof" || r.kind === "trait") {
             out.push(del)
+        } else if (r.kind === "mastered") {
+            out.push({ text: qsTr("Carry it"), run: function () { backend.addEquipment({ kind: "weapon", name: r.name }) } })
         }
         return out
     }
@@ -324,8 +338,22 @@ Item {
                                     elide: Text.ElideRight
                                 }
                             }
+                            // The weapon's mastery; hovering shows what it does.
                             Label {
-                                visible: entry.modelData.kind === "weapon" && !entry.modelData.proficient
+                                id: masteryTag
+                                visible: !!entry.modelData.mastery
+                                text: entry.modelData.mastery || ""
+                                textFormat: Text.PlainText
+                                color: theme.accent
+                                font.pixelSize: 12
+                                font.bold: true
+                                HoverHandler { id: masteryHover }
+                                ToolTip.visible: masteryHover.hovered && entry.modelData.masteryText !== ""
+                                ToolTip.text: entry.modelData.masteryText || ""
+                                ToolTip.delay: 300
+                            }
+                            Label {
+                                visible: (entry.modelData.kind === "weapon" || entry.modelData.kind === "mastered") && !entry.modelData.proficient
                                 text: qsTr("Not proficient")
                                 color: theme.colors.yellow
                                 font.pixelSize: 12

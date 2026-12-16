@@ -275,6 +275,9 @@ public:
     static QVariantMap applyHpInput(const QString &text, const QVariantMap &hp);
 
     Updates *updates() const { return m_updates; }
+    // Reads again, once, the sheets of 2024 characters whose numbers predate
+    // weapon mastery.
+    void refreshOldStats();
     QObject *updatesObject() const;
     QString dataFolder() const;
     bool dataFolderIsDefault() const;

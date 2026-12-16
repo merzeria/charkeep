@@ -610,6 +610,7 @@ QJsonObject derive(const QJsonObject &c) {
             {"qty", std::max(1, held.value("qty").toInt(1))}};
         if (!mastery.isEmpty()) {
             attack["mastery"] = mastery;
+            attack["masteryText"] = rules().value("masteries").toObject().value(mastery);
             // What Graze deals on a miss, and the save Topple asks for.
             attack["mod"] = mod[ability];
             if (mastery == "Topple")
@@ -659,8 +660,10 @@ QJsonObject derive(const QJsonObject &c) {
                            {"damage", w.value("damage").toString().left(40)}, {"notes", w.value("notes").toString().left(80)},
                            {"fromSheet", true}};
         const QString mastery = masteryOf(name, weapon(name, rulesName));
-        if (!mastery.isEmpty())
+        if (!mastery.isEmpty()) {
             attack["mastery"] = mastery;
+            attack["masteryText"] = rules().value("masteries").toObject().value(mastery);
+        }
         attacks.append(attack);
     }
     {

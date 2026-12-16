@@ -4036,5 +4036,15 @@
    "Death"
   ],
   "2024": "Each level: −2 to every d20 test (attacks, checks, saves) and −5 feet of speed. At level 6, death. A long rest removes one level."
+ },
+ "masteries": {
+  "Cleave": "If you hit a creature with a melee attack roll using this weapon, you can make a melee attack roll with it against a second creature within 5 feet of the first that is also within your reach. On a hit, the second creature takes the weapon's damage, without your ability modifier unless that modifier is negative. Once per turn.",
+  "Graze": "If your attack roll with this weapon misses a creature, you can deal damage to it equal to the ability modifier you used for the attack roll, of the weapon's damage type. Only a higher ability modifier increases it.",
+  "Nick": "When you make the extra attack of the Light property, you can make it as part of the Attack action instead of as a Bonus Action. Once per turn.",
+  "Push": "If you hit a creature with this weapon, you can push it up to 10 feet straight away from yourself if it is Large or smaller.",
+  "Sap": "If you hit a creature with this weapon, it has Disadvantage on its next attack roll before the start of your next turn.",
+  "Slow": "If you hit a creature with this weapon and deal damage to it, you can reduce its Speed by 10 feet until the start of your next turn. Hit more than once by weapons with this property, its Speed drops by no more than 10 feet.",
+  "Topple": "If you hit a creature with this weapon, you can force it to make a Constitution saving throw (DC 8 plus the ability modifier used for the attack roll and your Proficiency Bonus). On a failed save, it has the Prone condition.",
+  "Vex": "If you hit a creature with this weapon and deal damage to it, you have Advantage on your next attack roll against that creature before the end of your next turn."
  }
 }
