@@ -140,6 +140,17 @@ ApplicationWindow {
 
     Shortcut { sequence: "?"; enabled: !win.typing; onActivated: help.opened ? help.close() : help.open() }
     Shortcut { sequence: "Q"; enabled: !win.typing && !win.asking; onActivated: win.tryQuit() }
+    // The new character's starting level.
+    Shortcut {
+        sequences: ["+", "="]
+        enabled: !win.typing && !win.asking && builder.active && builder.stepName === "basics"
+        onActivated: builder.set("startLevel", (builder.draft.startLevel || 1) + 1)
+    }
+    Shortcut {
+        sequence: "-"
+        enabled: !win.typing && !win.asking && builder.active && builder.stepName === "basics"
+        onActivated: builder.set("startLevel", (builder.draft.startLevel || 1) - 1)
+    }
     Shortcut { sequence: "Space"; enabled: !win.typing && !win.asking; onActivated: win.primary() }
     Shortcut {
         sequence: "Escape"

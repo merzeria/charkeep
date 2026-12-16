@@ -80,7 +80,7 @@ void Builder::start() {
         {"species", ""},       {"speciesName", ""},      {"background", ""},
         {"backgroundName", ""}, {"method", "array"},     {"rolled", QJsonArray()},
         {"bonuses", QJsonObject()}, {"skills", QJsonArray()}, {"kit", "kit"}, {"bgKit", "kit"},
-        {"spells", QJsonArray()},
+        {"spells", QJsonArray()}, {"startLevel", 1},
     };
     resetScores();
     m_lookups.clear();
@@ -231,6 +231,8 @@ void Builder::set(const QString &key, const QVariant &value) {
         m_draft.remove("style");
         m_draft["spells"] = QJsonArray();
         fetchClass();
+    } else if (key == "startLevel") {
+        m_draft["startLevel"] = std::clamp(value.toInt(), 1, 20);
     } else if (key == "milestone") {
         m_draft["milestone"] = value.toBool();
     } else if (key == "species" || key == "background") {
@@ -729,6 +731,7 @@ QString Builder::create() {
         return {};
     QVariantMap c = character().toVariantMap();
     c["hp"] = hp();
+    c["startLevel"] = m_draft.value("startLevel").toInt(1);
     const QString id = m_backend->addCharacter(c);
     if (!id.isEmpty()) {
         m_active = false;

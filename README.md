@@ -18,6 +18,8 @@ N makes one without D&D Beyond, by the 2014 or the 2024 rules, chosen per charac
 - **Spells**, for classes that cast at level 1.
 - **Review**, then it's made, ready to print with S.
 
+A character can start above level 1 (+ and − on the first step). It's made at level 1 and then levelled up one level at a time, each level with the level-up's own steps, so any level can go to another class: a Fighter 3 / Wizard 2 is a Fighter, then two Fighter levels and two Wizard ones. Cancelling leaves the rest of the levels waiting on the character's page.
+
 ## What they carry
 
 ![A fighter's weapons, armor and gear, with Armor Class and carried weight beside them](docs/equipment.png)
@@ -93,6 +95,7 @@ It works with the official fillable 5e sheet and with D&D Beyond's PDF exports. 
 | F | Switch between ability scores and a feat |
 | / | Search the list |
 | N | Make a new character |
+| + / − | In the builder, the starting level |
 | I | Add a character from their PDF sheet |
 | H | Hit points: `7` damage, `+5` heal, `t5` temporary, `=30` set, `max 40` |
 | X | Give XP (`300`, `-50`, `=6500`), or set a milestone level (`4`, `+1`) |

@@ -520,7 +520,6 @@
   "Tool": "Værktøj",
   "Tools: %1": "Værktøj: %1",
   "Traits": "Træk",
-  "Type a name, press Enter, then pick a class with ↑ ↓ and Enter. ← → switch the rules.": "Skriv et navn, tryk Enter, og vælg så en klasse med ↑ ↓ og Enter. ← → skifter regler.",
   "Type the spell's name.": "Skriv besværgelsens navn.",
   "Up to +%1 Dexterity in medium armor": "Op til +%1 Smidighed i mellemtung rustning",
   "Use": "Brug",
@@ -576,5 +575,6 @@
   "Skills: two of your choice, in the skills step": "Færdigheder: to efter eget valg, i færdighedstrinnet",
   "The D&D 5e Wiki couldn't be reached. It can still be your own, with its traits added with B later.": "D&D 5e Wiki kunne ikke nås. Den kan stadig være din egen, med dens træk tilføjet med B senere.",
   "Trained with: %1": "Trænet med: %1",
-  "↑ ↓ switch between the class and the background, ← → choose.": "↑ ↓ skifter mellem klassen og baggrunden, ← → vælger."
+  "↑ ↓ switch between the class and the background, ← → choose.": "↑ ↓ skifter mellem klassen og baggrunden, ← → vælger.",
+  "Type a name, press Enter, then pick a class with ↑ ↓ and Enter. ← → switch the rules, + − the starting level.": "Skriv et navn, tryk Enter, og vælg så en klasse med ↑ ↓ og Enter. ← → skifter regler, + − startniveauet."
 }

@@ -202,13 +202,34 @@ Item {
                     Pill { text: qsTr("Milestones"); on: maker.draft.milestone === true; onClicked: builder.set("milestone", true) }
                     Pill { text: qsTr("Experience points"); on: maker.draft.milestone === false; onClicked: builder.set("milestone", false) }
                 }
+                Label { text: qsTr("Starting level"); font.bold: true; Layout.topMargin: 6 }
+                RowLayout {
+                    spacing: 6
+                    Pill { text: "−"; on: false; enabled: (maker.draft.startLevel || 1) > 1; onClicked: builder.set("startLevel", (maker.draft.startLevel || 1) - 1) }
+                    Label {
+                        objectName: "startLevel"
+                        text: String(maker.draft.startLevel || 1)
+                        font.bold: true
+                        horizontalAlignment: Text.AlignHCenter
+                        Layout.preferredWidth: 28
+                    }
+                    Pill { text: "+"; on: false; enabled: (maker.draft.startLevel || 1) < 20; onClicked: builder.set("startLevel", (maker.draft.startLevel || 1) + 1) }
+                }
+                Label {
+                    Layout.fillWidth: true
+                    visible: (maker.draft.startLevel || 1) > 1
+                    wrapMode: Text.Wrap
+                    color: win.subtle
+                    font.pixelSize: 12
+                    text: qsTr("Made at level 1, then levelled up one level at a time, where each level's class can be another: that's multiclassing.")
+                }
                 Label {
                     Layout.fillWidth: true
                     Layout.topMargin: 6
                     wrapMode: Text.Wrap
                     color: win.subtle
                     font.pixelSize: 12
-                    text: qsTr("Type a name, press Enter, then pick a class with ↑ ↓ and Enter. ← → switch the rules.")
+                    text: qsTr("Type a name, press Enter, then pick a class with ↑ ↓ and Enter. ← → switch the rules, + − the starting level.")
                 }
                 Item { Layout.fillHeight: true }
             }

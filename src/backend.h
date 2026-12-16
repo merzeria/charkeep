@@ -20,6 +20,8 @@ class Backend : public QObject {
     Q_PROPERTY(int current READ current WRITE setCurrent NOTIFY currentChanged)
     Q_PROPERTY(QVariantMap character READ character NOTIFY currentChanged)
     Q_PROPERTY(int targetLevel READ targetLevel NOTIFY currentChanged)
+    // A new character made above level 1: the level its level-ups run to.
+    Q_PROPERTY(int buildingTo READ buildingTo NOTIFY wizardChanged)
     Q_PROPERTY(int xpNeeded READ xpNeeded NOTIFY currentChanged)
     Q_PROPERTY(bool storeMissing READ storeMissing NOTIFY charactersChanged)
 
@@ -234,6 +236,7 @@ public:
     QString spellbookPdf() const { return m_spellbookPdf; }
     QVariantList classSpells() const { return m_classSpells; }
     QString levelClass() const { return m_levelClass; }
+    int buildingTo() const { return m_buildingId == m_levelingId && m_leveling ? m_buildingTo : 0; }
     QVariantMap spellTexts() const { return m_spellTexts; }
     // The sheet's spells and the class's list, for the current character.
     Q_INVOKABLE void loadSpellbook();
@@ -334,6 +337,8 @@ private:
     QString m_levelClass;
     int m_classFrom = 0;
     int m_classTo = 0;
+    QString m_buildingId;
+    int m_buildingTo = 0;
     void requestPlan();
     QJsonObject withLevelClass(QJsonObject o, const QJsonObject &subclass = {}) const;
     QVariantMap m_plan;

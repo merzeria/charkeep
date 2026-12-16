@@ -864,6 +864,83 @@ private slots:
         QCOMPARE(backend.derived().value("ac").toInt(), 17);
     }
 
+    void builderMakesAMulticlassCharacter() {
+        Table table;
+        QVERIFY(write(table.dir.filePath("plan.json"), QByteArray(kFighterPlan)
+                    .replace("\"reminders\": [{\"kind\": \"asi\", \"level\": 4}]", "\"reminders\": []")
+                    .replace("\"subclassLevel\": 3", "\"subclassLevel\": 0")));
+        Backend backend(table.store(), table.helper());
+        Builder builder(&backend);
+        builder.start();
+        builder.set("name", "Ysolde Marr");
+        builder.set("className", "Fighter");
+        builder.set("startLevel", 25);   // held to 20
+        QCOMPARE(builder.draft().value("startLevel").toInt(), 20);
+        builder.set("startLevel", 3);
+        builder.set("milestone", false);
+        builder.set("species", "Human");
+        builder.set("background", "Soldier");
+        builder.changeBonus("str", 1);
+        builder.changeBonus("str", 1);
+        builder.changeBonus("con", 1);
+        builder.toggleSkill("perception");
+        builder.toggleSkill("survival");
+        builder.toggleSkill("acrobatics");
+        for (int i = 0; i < 12 && builder.stepName() != "style"; ++i)
+            builder.next();
+        builder.set("style", "Defense");
+        const QString id = builder.create();
+        QVERIFY(!id.isEmpty());
+        // Made at level 1 with the XP of level 3, and straight into level 2.
+        QCOMPARE(table.character(id).value("xp").toInt(), 900);
+        QVERIFY(backend.leveling());
+        QCOMPARE(backend.buildingTo(), 3);
+        QCOMPARE(backend.targetLevel(), 2);
+        QTRY_COMPARE(backend.steps(), QStringList({"class", "hp", "review"}));
+        backend.next();
+        backend.chooseHp("average");
+        backend.next();
+        backend.next();
+        // Level 3 follows by itself, and goes to a new class.
+        QTRY_COMPARE(backend.targetLevel(), 3);
+        QTRY_VERIFY(backend.leveling());
+        QTRY_VERIFY(backend.steps().size() > 1);
+        backend.chooseLevelClass("Wizard");
+        QTRY_VERIFY(backend.levelClass() == "Wizard" && backend.steps().size() > 1 && backend.loading().isEmpty());
+        backend.next();
+        backend.chooseHp("average");
+        while (backend.stepName() != "review" && backend.canGoOn())
+            backend.next();
+        backend.next();
+        QTRY_VERIFY(!backend.leveling());
+        const QJsonObject made = table.character(id);
+        QCOMPARE(made.value("sheetLevel").toInt(), 3);
+        QCOMPARE(Character::classText(made), QString("Fighter 2 / Wizard 1"));
+        QCOMPARE(backend.buildingTo(), 0);
+        QCOMPARE(backend.targetLevel(), 0);   // nothing more waiting
+    }
+
+    void windowBuilderStartingLevelKeys() {
+        Window w;
+        QVERIFY(w.window && QTest::qWaitForWindowExposed(w.window));
+        w.window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(w.window));
+        QTest::keyClick(w.window, Qt::Key_N);
+        QTRY_VERIFY(w.builder.active());
+        // Typing in the name, + is a letter of it; after Enter, a level.
+        QTRY_VERIFY(w.window->activeFocusItem() && w.window->activeFocusItem()->objectName() == "builderName");
+        for (const QChar ch : QStringLiteral("Ysolde+"))
+            QTest::keyClick(w.window, ch.toLatin1());
+        QCOMPARE(w.builder.draft().value("startLevel").toInt(), 1);
+        QTest::keyClick(w.window, Qt::Key_Return);
+        QTest::keyClick(w.window, Qt::Key_Plus);
+        QTest::keyClick(w.window, Qt::Key_Plus);
+        QTest::keyClick(w.window, Qt::Key_Minus);
+        QCOMPARE(w.builder.draft().value("startLevel").toInt(), 2);
+        QCOMPARE(w.builder.draft().value("name").toString(), QString("Ysolde+"));
+        QVERIFY2(w.warnings.isEmpty(), qPrintable(w.warnings.join('\n')));
+    }
+
     void classesFollowTheTotalLevel() {
         QJsonObject c{{"className", "Fighter"}, {"rules", "2014"}, {"level", 5}, {"sheetLevel", 5},
                       {"subclass", QJsonObject{{"name", "Eldritch Knight"}}},

@@ -24,6 +24,16 @@ Item {
         anchors.fill: parent
         spacing: 16
 
+        // A new character on its way to its starting level.
+        Label {
+            objectName: "buildingLine"
+            Layout.fillWidth: true
+            visible: backend.buildingTo > 0
+            text: qsTr("New character: level %1 of %2").arg(backend.targetLevel).arg(backend.buildingTo)
+            color: win.subtle
+            wrapMode: Text.Wrap
+        }
+
         // The steps, the current one marked.
         RowLayout {
             objectName: "stepBar"

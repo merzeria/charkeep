@@ -15,6 +15,7 @@
 #include <QSaveFile>
 #include <QSettings>
 #include <QStandardPaths>
+#include <QTimer>
 #include <QUrl>
 #include <memory>
 
@@ -527,6 +528,8 @@ void Backend::chooseLevelSkill(const QString &key) {
 }
 
 void Backend::cancelLevelUp() {
+    // The rest of a new character's levels wait on its page.
+    m_buildingId.clear();
     ++m_session;
     m_leveling = false;
     m_plan.clear();
@@ -930,6 +933,15 @@ void Backend::finish(const QVariantMap &c, const QVariantMap &written, const QVa
     emit resultChanged();
     emit wizardChanged();
     load();
+    // A new character made above level 1 goes on to its next level.
+    if (saved && id == m_buildingId && to < m_buildingTo) {
+        QTimer::singleShot(0, this, [this, id] {
+            if (m_buildingId == id && !m_leveling && character().value("id").toString() == id)
+                startLevelUp();
+        });
+    } else if (id == m_buildingId) {
+        m_buildingId.clear();
+    }
 
     // The numbers the plugin rolls with, read back from the sheet just
     // written: an ability increase or a feat can change any of them.

@@ -461,12 +461,25 @@ QString Backend::addCharacter(const QVariantMap &raw) {
     const int hp = qBound(1, raw.value("hp").toInt(), 999);
     c["hp"] = QJsonObject{{"max", hp}, {"current", hp}, {"temp", 0}};
     c["stats"] = statsFrom(Character::derive(c));
+    // Made above level 1: the levels are earned, and the level-ups that
+    // follow add them one at a time, each with its own class and choices.
+    const int start = qBound(1, raw.value("startLevel").toInt(), 20);
+    if (start > 1) {
+        c["level"] = start;
+        if (!c.value("milestone").toBool())
+            c["xp"] = xpForLevel(start);
+    }
     const QString id = insertCharacter(c);
     if (id.isEmpty())
         return {};
     load();
     selectId(id);
     setNotice({{"kind", "created"}, {"name", name}});
+    if (start > 1) {
+        m_buildingId = id;
+        m_buildingTo = start;
+        startLevelUp();
+    }
     return id;
 }
 
