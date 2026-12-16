@@ -1941,60 +1941,140 @@ def save_values(path, reader, values):
 
 def replace_revision(path, original, data, mode):
     """Replace the sheet at path with data, but only the revision that was
-    read (original): a save by another program at any point in between wins,
-    and is never overwritten or deleted. The revision replaced becomes
-    path.bak. Raises SheetChanged when the sheet wasn't replaced."""
+    read (original). A save by another program at any point in between wins.
+    The revision replaced becomes path.bak. Raises SheetChanged when the
+    sheet wasn't replaced.
+
+    A file holding the user's data (the sheet, or a revision saved by another
+    program) is only ever moved, never deleted: if it can't go where it
+    belongs, it's kept beside the sheet under a name of its own. The only
+    files deleted are this save's own staged copy, and only while they hold
+    exactly what this staged."""
     directory = os.path.dirname(os.path.abspath(path))
     new = write_new(directory, data, mode)
-    # A private name of its own to move the current sheet to.
-    aside = write_new(directory, b"", mode)
     try:
         if not still_the_same(path, original):
             raise SheetChanged(path)
-        # Take the sheet away in one step, whatever revision it is by now;
-        # the path is empty until the new one is published, so a save that
-        # comes in meanwhile creates a file there rather than being replaced.
-        os.replace(path, aside)
-        if not still_the_same(aside, original):
-            # A newer revision arrived after the check: it goes back.
-            restore_revision(aside, path)
-            raise SheetChanged(path)
-        try:
-            publish_new(new, path)  # never replaces
-        except FileExistsError:
-            # Another program saved a new sheet while the path was empty:
-            # it stays, and the revision that was read is kept as the backup.
-            os.replace(aside, path + ".bak")
-            raise SheetChanged(path)
-        # The backup is exactly the revision replaced, and arrives by rename,
-        # which replaces whatever has the .bak name rather than writing
-        # through it.
-        os.replace(aside, path + ".bak")
-    finally:
-        for tmp in (new, aside):
-            if os.path.lexists(tmp):
-                os.unlink(tmp)
+        swapped = exchange(new, path)
+    except BaseException:
+        os.unlink(new)  # nothing has moved: it's only the staged copy
+        raise
+    if not swapped:
+        # This drive can't swap two files in one step (FAT, Windows).
+        return replace_by_moving_aside(path, original, new, data)
+    # The new sheet is in place, in one step: the path was never empty or
+    # half written. Under the staged name is now whatever was there.
+    if still_the_same(new, original):
+        settle(new, path + ".bak", path)
+        return
+    # The sheet had been saved again after the check: swap back, in one step.
+    try:
+        if not exchange(new, path):
+            raise OSError(errno.ENOTSUP, "can't swap back", path)
+    except OSError:
+        # Can't: the newer revision is kept beside the sheet, and the sheet
+        # stays as written here.
+        keep_beside(new, path)
+        raise SheetChanged(path)
+    # The staged name holds the new sheet again, unless yet another save came
+    # in during the swap back: then that revision is kept.
+    if still_the_same(new, data) and same_size(new, data):
+        os.unlink(new)
+    else:
+        keep_beside(new, path)
+    raise SheetChanged(path)
+
+
+def replace_by_moving_aside(path, original, new, data):
+    """replace_revision on a drive that can't swap two files: the sheet is
+    moved aside, checked, and the new one published where it was. If that
+    fails, the sheet goes back; if it can't, it's kept beside under a name
+    of its own. Either way it is never deleted."""
+    aside = write_new(os.path.dirname(os.path.abspath(path)), b"", 0o600)
+    try:
+        os.replace(path, aside)  # takes whatever revision is there, in one step
+    except BaseException:
+        os.unlink(aside)  # still the empty placeholder
+        os.unlink(new)
+        raise
+    if not still_the_same(aside, original):
+        # A newer revision arrived after the check: it goes back.
+        os.unlink(new)
+        restore_revision(aside, path)
+        raise SheetChanged(path)
+    try:
+        publish_new(new, path)  # never replaces
+    except FileExistsError:
+        # Another program saved a new sheet while the path was empty: it
+        # stays, and the revision that was read becomes the backup.
+        os.unlink(new)
+        settle(aside, path + ".bak", path)
+        raise SheetChanged(path)
+    except BaseException:
+        # Publishing failed (a full disk, an I/O error): the sheet goes back.
+        if os.path.lexists(new):
+            os.unlink(new)
+        restore_revision(aside, path)
+        raise
+    if os.path.lexists(new):
+        os.unlink(new)  # a second name for the published sheet, or a copy of it
+    settle(aside, path + ".bak", path)
+
+
+def settle(revision, target, path):
+    """Move a revision of the sheet to target (the backup), replacing it. If
+    that fails, keep the revision beside the sheet instead."""
+    try:
+        os.replace(revision, target)
+    except OSError:
+        keep_beside(revision, path)
 
 
 def restore_revision(aside, path):
-    """Put a revision taken away by mistake back at path, without replacing
-    what may have appeared there since. If something has, the revision is
-    kept beside it under a name of its own."""
+    """Put a revision taken away back at path, without replacing what may
+    have appeared there since. If something has, or it can't go back, the
+    revision is kept beside it under a name of its own."""
     try:
+        if rename_no_replace(aside, path):
+            return
         publish_new(aside, path)
+        os.unlink(aside)  # now a second name for, or a copy of, the restored sheet
         return
-    except FileExistsError:
+    except OSError:
         pass
+    keep_beside(aside, path)
+
+
+def keep_beside(revision, path):
+    """Give a revision of the sheet a lasting name beside it,
+    <sheet>.kept-<time>.pdf, without replacing anything. If even that fails,
+    it stays where it is, under its hidden name, rather than being lost; the
+    error says where."""
     stem = path[:-4] if path.lower().endswith(".pdf") else path
     stamp = time.strftime("%Y%m%d-%H%M%S")
     for n in range(1, 100):
         kept = "%s.kept-%s%s.pdf" % (stem, stamp, "" if n == 1 else "-%d" % n)
         try:
-            publish_new(aside, kept)
-            return
+            if os.name == "nt" or rename_no_replace(revision, kept):
+                if os.name == "nt":
+                    os.rename(revision, kept)
+                return kept
+            os.link(revision, kept)
+            os.unlink(revision)  # the revision has its lasting name now
+            return kept
         except FileExistsError:
             continue
-    raise SheetChanged(path)
+        except OSError:
+            break
+    sys.stderr.write("omasheet: an earlier version of %s is kept as %s\n" % (path, revision))
+    return revision
+
+
+def same_size(path, data):
+    try:
+        return os.lstat(path).st_size == len(data)
+    except OSError:
+        return False
 
 
 def cmd_stats(path):
@@ -2764,21 +2844,18 @@ def cmd_fill(path, data, source=None):
     return out({"ok": True, "path": path, "notes": notes, "stats": stats_after(path)})
 
 
-def rename_no_replace(src, dst):
-    """Rename src to dst in one step that fails, rather than replace, when
-    dst exists. Returns False where the system can't do that."""
-    if os.name == "nt":
-        os.rename(src, dst)  # Windows never replaces with a rename
-        return True
+def renameat2(src, dst, flags):
+    """Linux's renameat2. Returns False where the system or the drive can't
+    do what flags ask."""
     try:
         import ctypes
-        renameat2 = ctypes.CDLL(None, use_errno=True).renameat2
+        call = ctypes.CDLL(None, use_errno=True).renameat2
     except (OSError, AttributeError):
         return False
-    renameat2.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
-    renameat2.restype = ctypes.c_int
-    at_fdcwd, rename_noreplace = -100, 1
-    if renameat2(at_fdcwd, os.fsencode(src), at_fdcwd, os.fsencode(dst), rename_noreplace) == 0:
+    call.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
+    call.restype = ctypes.c_int
+    at_fdcwd = -100
+    if call(at_fdcwd, os.fsencode(src), at_fdcwd, os.fsencode(dst), flags) == 0:
         return True
     code = ctypes.get_errno()
     if code == errno.EEXIST:
@@ -2786,6 +2863,24 @@ def rename_no_replace(src, dst):
     if code in (errno.EINVAL, errno.ENOSYS, errno.EOPNOTSUPP, errno.ENOTSUP, errno.EPERM):
         return False
     raise OSError(code, os.strerror(code), dst)
+
+
+def rename_no_replace(src, dst):
+    """Rename src to dst in one step that fails, rather than replace, when
+    dst exists. Returns False where the system can't do that."""
+    if os.name == "nt":
+        os.rename(src, dst)  # Windows never replaces with a rename
+        return True
+    return renameat2(src, dst, 1)  # RENAME_NOREPLACE
+
+
+def exchange(a, b):
+    """Swap the files at a and b in one step: each name then holds the
+    other's file, and at no moment is either missing. Returns False where
+    the system or the drive can't."""
+    if os.name == "nt":
+        return False
+    return renameat2(a, b, 2)  # RENAME_EXCHANGE
 
 
 def publish_new(tmp, path):

@@ -5,6 +5,7 @@ they need no network. The saving tests make a small fillable PDF of their own.""
 import contextlib
 import io
 import json
+import errno
 import os
 import sys
 import tempfile
@@ -783,7 +784,9 @@ class PublishNew(unittest.TestCase):
 
 
 class ReplaceRevision(unittest.TestCase):
-    """Saving over a sheet: only the revision that was read is replaced."""
+    """Saving over a sheet: only the revision that was read is replaced, and
+    no revision of the user's is ever lost, whatever fails. Each test runs
+    with the atomic swap (Linux) and without it (FAT, Windows)."""
 
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
@@ -804,35 +807,88 @@ class ReplaceRevision(unittest.TestCase):
     def files(self):
         return sorted(os.listdir(self.dir.name))
 
+    def contents(self):
+        """Every file's content, hidden ones too."""
+        return sorted(self.read(os.path.join(self.dir.name, f)) for f in self.files())
+
+    def kept(self):
+        return [f for f in self.files() if ".kept-" in f]
+
+    def both(self):
+        """The swap, and the drive without it."""
+        real = sheet.exchange
+        yield "swap", real
+        yield "no swap", lambda a, b: False
+
+    def run_save(self, swap, data=b"new"):
+        with mock.patch.object(sheet, "exchange", side_effect=swap):
+            sheet.replace_revision(self.path, b"read", data, 0o644)
+
     def test_saves_and_backs_up_the_revision_replaced(self):
-        sheet.replace_revision(self.path, b"read", b"new", 0o644)
-        self.assertEqual(self.read(self.path), b"new")
-        self.assertEqual(self.read(self.path + ".bak"), b"read")
-        self.assertEqual(self.files(), ["sheet.pdf", "sheet.pdf.bak"])
+        for name, swap in self.both():
+            with self.subTest(name):
+                self.write(self.path, b"read")
+                self.run_save(swap)
+                self.assertEqual(self.read(self.path), b"new")
+                self.assertEqual(self.read(self.path + ".bak"), b"read")
+                self.assertEqual(self.files(), ["sheet.pdf", "sheet.pdf.bak"])
 
     def test_a_save_before_the_check_wins(self):
-        self.write(self.path, b"theirs")
-        with self.assertRaises(sheet.SheetChanged):
-            sheet.replace_revision(self.path, b"read", b"new", 0o644)
-        self.assertEqual(self.read(self.path), b"theirs")
-        self.assertEqual(self.files(), ["sheet.pdf"])
+        for name, swap in self.both():
+            with self.subTest(name):
+                self.write(self.path, b"theirs")
+                with self.assertRaises(sheet.SheetChanged):
+                    self.run_save(swap)
+                self.assertEqual(self.read(self.path), b"theirs")
+                self.assertEqual(self.files(), ["sheet.pdf"])
 
     def test_a_save_just_after_the_check_wins(self):
-        real = sheet.still_the_same
-        calls = []
+        for name, swap in self.both():
+            with self.subTest(name):
+                self.write(self.path, b"read")
+                real = sheet.still_the_same
+                calls = []
 
-        def check(path, data):
-            same = real(path, data)
-            if not calls:
-                # The app saves right after the first check.
-                self.write(self.path, b"theirs")
-            calls.append(path)
-            return same
-        with mock.patch.object(sheet, "still_the_same", side_effect=check):
-            with self.assertRaises(sheet.SheetChanged):
-                sheet.replace_revision(self.path, b"read", b"new", 0o644)
-        self.assertEqual(self.read(self.path), b"theirs")
-        self.assertEqual(self.files(), ["sheet.pdf"])
+                def check(path, data):
+                    same = real(path, data)
+                    if not calls:
+                        self.write(self.path, b"theirs")  # the app saves right after
+                    calls.append(path)
+                    return same
+                with mock.patch.object(sheet, "still_the_same", side_effect=check):
+                    with self.assertRaises(sheet.SheetChanged):
+                        self.run_save(swap)
+                self.assertEqual(self.read(self.path), b"theirs")
+                self.assertEqual(self.files(), ["sheet.pdf"])
+
+    def test_publishing_fails_and_the_original_stays(self):
+        # The reviewer's case: publishing the new sheet fails for a reason
+        # other than a file being in the way.
+        def broken_swap(a, b):
+            raise OSError(errno.EIO, "I/O error")
+
+        def broken_publish(tmp, path):
+            raise OSError(errno.ENOSPC, "No space left on device")
+        for name, swap in (("swap", broken_swap), ("no swap", lambda a, b: False)):
+            with self.subTest(name):
+                self.write(self.path, b"read")
+                with mock.patch.object(sheet, "publish_new", side_effect=broken_publish):
+                    with self.assertRaises(OSError):
+                        self.run_save(swap)
+                self.assertEqual(self.read(self.path), b"read")
+                self.assertEqual(self.files(), ["sheet.pdf"])
+
+    def test_an_original_that_cant_go_back_is_kept(self):
+        # Without the swap, publishing fails and so does putting the sheet
+        # back under its name: it's kept under one of its own.
+        def broken_publish(tmp, path):
+            raise OSError(errno.EIO, "I/O error")
+        with mock.patch.object(sheet, "publish_new", side_effect=broken_publish), \
+             mock.patch.object(sheet, "rename_no_replace", side_effect=OSError(errno.EIO, "I/O error")), \
+             mock.patch.object(sheet.sys, "stderr"):
+            with self.assertRaises(OSError):
+                self.run_save(lambda a, b: False)
+        self.assertIn(b"read", self.contents())
 
     def test_a_new_file_while_the_path_is_empty_stays(self):
         real = sheet.publish_new
@@ -842,35 +898,72 @@ class ReplaceRevision(unittest.TestCase):
             return real(tmp, path)
         with mock.patch.object(sheet, "publish_new", side_effect=publish):
             with self.assertRaises(sheet.SheetChanged):
-                sheet.replace_revision(self.path, b"read", b"new", 0o644)
+                self.run_save(lambda a, b: False)
         self.assertEqual(self.read(self.path), b"theirs")
         self.assertEqual(self.read(self.path + ".bak"), b"read")
         self.assertEqual(self.files(), ["sheet.pdf", "sheet.pdf.bak"])
 
     def test_a_revision_that_cant_go_back_is_kept(self):
-        real_check, real_publish = sheet.still_the_same, sheet.publish_new
-        calls = []
+        for name, swap in self.both():
+            with self.subTest(name):
+                for f in self.files():
+                    os.unlink(os.path.join(self.dir.name, f))
+                self.write(self.path, b"read")
+                real_check, real_publish, real_swap = sheet.still_the_same, sheet.publish_new, swap
+                calls = []
 
-        def check(path, data):
-            same = real_check(path, data)
-            if not calls:
-                self.write(self.path, b"theirs")      # saved after the check
-            calls.append(path)
-            return same
+                def check(path, data):
+                    same = real_check(path, data)
+                    if not calls:
+                        self.write(self.path, b"theirs")  # saved after the check
+                    calls.append(path)
+                    return same
+                swaps = []
 
-        def publish(tmp, path):
-            if path == self.path:
-                self.write(path, b"third")           # and another, meanwhile
-            return real_publish(tmp, path)
-        with mock.patch.object(sheet, "still_the_same", side_effect=check), \
-             mock.patch.object(sheet, "publish_new", side_effect=publish):
-            with self.assertRaises(sheet.SheetChanged):
-                sheet.replace_revision(self.path, b"read", b"new", 0o644)
-        self.assertEqual(self.read(self.path), b"third")
-        kept = [f for f in self.files() if ".kept-" in f]
-        self.assertEqual(len(kept), 1)
-        self.assertEqual(self.read(os.path.join(self.dir.name, kept[0])), b"theirs")
-        self.assertEqual(sorted(set(self.files()) - set(kept)), ["sheet.pdf"])
+                def swapping(a, b):
+                    if swaps:
+                        self.write(self.path, b"third")  # and again, during the swap back
+                    swaps.append(a)
+                    return real_swap(a, b)
+
+                def publish(tmp, path):
+                    if path == self.path:
+                        self.write(path, b"third")  # and again, meanwhile
+                    return real_publish(tmp, path)
+                real_rename = sheet.rename_no_replace
+
+                def rename(src, dst):
+                    if dst == self.path and not os.path.lexists(dst):
+                        self.write(dst, b"third")  # and again, before it goes back
+                    return real_rename(src, dst)
+                with mock.patch.object(sheet, "still_the_same", side_effect=check), \
+                     mock.patch.object(sheet, "publish_new", side_effect=publish), \
+                     mock.patch.object(sheet, "rename_no_replace", side_effect=rename), \
+                     mock.patch.object(sheet, "exchange", side_effect=swapping):
+                    with self.assertRaises(sheet.SheetChanged):
+                        sheet.replace_revision(self.path, b"read", b"new", 0o644)
+                # Both of the other program's saves survive; nothing of ours is left.
+                self.assertEqual(len(self.kept()), 1)
+                self.assertEqual(sorted(self.contents()), [b"theirs", b"third"])
+
+    def test_a_backup_that_cant_be_written_is_kept(self):
+        for name, swap in self.both():
+            with self.subTest(name):
+                for f in self.files():
+                    os.unlink(os.path.join(self.dir.name, f))
+                self.write(self.path, b"read")
+                real = os.replace
+
+                def replace(src, dst):
+                    if str(dst).endswith(".bak"):
+                        raise OSError(errno.EIO, "I/O error")
+                    return real(src, dst)
+                with mock.patch.object(sheet.os, "replace", side_effect=replace):
+                    self.run_save(swap)
+                self.assertEqual(self.read(self.path), b"new")
+                self.assertEqual(len(self.kept()), 1)
+                self.assertEqual(self.read(os.path.join(self.dir.name, self.kept()[0])), b"read")
+                self.assertEqual(len(self.files()), 2)
 
 
 class Multiclass(unittest.TestCase):
