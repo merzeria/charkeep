@@ -2691,6 +2691,29 @@ private slots:
         QTRY_VERIFY(backend.loading().isEmpty());
     }
 
+    void writingTheSheetCarriesWhatWasAddedHere() {
+        Table table;
+        QVERIFY(write(table.store(), QByteArray(kStore).replace("/sheets/hollis.pdf", "Hollis.pdf")));
+        QVERIFY(write(table.dir.filePath("Hollis.pdf"), "%PDF"));
+        Backend backend(table.store(), table.helper());
+        backend.selectId("hollis");
+        backend.addExtra({{"kind", "skill"}, {"name", "stealth"}});
+        backend.addExtra({{"kind", "language"}, {"name", "Elvish"}});
+        backend.addExtra({{"kind", "feat"}, {"name", "Tough"}});
+        backend.addExtra({{"kind", "trait"}, {"name", "Lucky Coin"}});
+        backend.writeEquipment();
+        QTRY_VERIFY(table.calls().contains("apply "));
+        QTRY_VERIFY(backend.loading().isEmpty());
+        const QString call = table.calls().split('\n').filter("apply ").value(0);
+        const QJsonObject values = QJsonDocument::fromJson(call.section("--values ", 1).toUtf8()).object();
+        const QJsonObject added = values.value("added").toObject();
+        QCOMPARE(added.value("skills").toArray(), QJsonArray{"stealth"});
+        QCOMPARE(added.value("profs").toArray()[0].toObject().value("name").toString(), QString("Elvish"));
+        QCOMPARE(added.value("feats").toArray()[0].toObject().value("hpPerLevel").toInt(), 2);
+        QCOMPARE(added.value("traits").toArray()[0].toObject().value("name").toString(), QString("Lucky Coin"));
+        QCOMPARE(added.value("prof").toInt(), 2);
+    }
+
     void oldSheetsAreReadAgainForMasteries() {
         Table table;
         QVERIFY(write(table.store(), QByteArray(kStore).replace("/sheets/hollis.pdf", "Hollis.pdf")));

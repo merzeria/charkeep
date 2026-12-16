@@ -788,8 +788,6 @@
   "Equipment has what they carry, and Printable sheet makes one, which becomes their sheet.": "Equipment has what they carry, and Printable sheet makes one, which becomes their sheet.",
   "Features and what they do are read from the character's PDF sheet, such as a D&D Beyond export. Add one with %1, or add the character's own features with %2.": "Features and what they do are read from the character's PDF sheet, such as a D&D Beyond export. Add one with %1, or add the character's own features with %2.",
   "Features and what they do are read from the character's PDF sheet, such as a D&D Beyond export. Add one with Add from PDF in the menu, or add the character's own features with Add.": "Features and what they do are read from the character's PDF sheet, such as a D&D Beyond export. Add one with Add from PDF in the menu, or add the character's own features with Add.",
-  "Hit points, saves, skills and speed come from the sheet; change those there. The bonuses here count in attacks and Armor Class, which %1 writes to the sheet.": "Hit points, saves, skills and speed come from the sheet; change those there. The bonuses here count in attacks and Armor Class, which %1 writes to the sheet.",
-  "Hit points, saves, skills and speed come from the sheet; change those there. The bonuses here count in attacks and Armor Class, which Write to the sheet puts on it.": "Hit points, saves, skills and speed come from the sheet; change those there. The bonuses here count in attacks and Armor Class, which Write to the sheet puts on it.",
   "No spells are prepared. %1 prepares the highlighted one; %2 shows them all.": "No spells are prepared. %1 prepares the highlighted one; %2 shows them all.",
   "No spells are prepared. The circle by a spell prepares it; All spells shows them all.": "No spells are prepared. The circle by a spell prepares it; All spells shows them all.",
   "No spells yet. They're read from the character's sheet, such as a D&D Beyond export; Add… adds one.": "No spells yet. They're read from the character's sheet, such as a D&D Beyond export; Add… adds one.",
@@ -807,8 +805,6 @@
   "Press %1 for what they carry, or %2 to make a printable sheet, which becomes their sheet.": "Press %1 for what they carry, or %2 to make a printable sheet, which becomes their sheet.",
   "Press %1 to roll 4d6 six times, keeping the highest three each time.": "Press %1 to roll 4d6 six times, keeping the highest three each time.",
   "Roll 4d6 rolls six times, keeping the highest three each time.": "Roll 4d6 rolls six times, keeping the highest three each time.",
-  "Saved to the character list. Press %1 to write attacks, Armor Class, gear and coins to the sheet.": "Saved to the character list. Press %1 to write attacks, Armor Class, gear and coins to the sheet.",
-  "Saved to the character list. Write to the sheet puts attacks, Armor Class, gear and coins on it.": "Saved to the character list. Write to the sheet puts attacks, Armor Class, gear and coins on it.",
   "Space creates the character. Then %1 makes a printable sheet, and %2 opens what they carry.": "Space creates the character. Then %1 makes a printable sheet, and %2 opens what they carry.",
   "The D&D 5e Wiki couldn't be reached. It can still be your own, with its traits added under Bonuses and traits later.": "The D&D 5e Wiki couldn't be reached. It can still be your own, with its traits added under Bonuses and traits later.",
   "The D&D 5e Wiki couldn't be reached. It can still be your own, with its traits added with %1 later.": "The D&D 5e Wiki couldn't be reached. It can still be your own, with its traits added with %1 later.",
@@ -920,5 +916,9 @@
   "Saved as %1, with %2. Send the file to whoever should have them: a double-click on it adds them to their Omasheet.": "Saved as %1, with %2. Send the file to whoever should have them: a double-click on it adds them to their Omasheet.",
   "Carry it": "Carry it",
   "Mastered, not carried": "Mastered, not carried",
-  "Mastered, or not": "Mastered, or not"
+  "Mastered, or not": "Mastered, or not",
+  "Hit points, saves, skills and speed come from the sheet. %1 adds the skills, saves, proficiencies, feats and traits added here, and the bonuses here count in the attacks and Armor Class it writes.": "Hit points, saves, skills and speed come from the sheet. %1 adds the skills, saves, proficiencies, feats and traits added here, and the bonuses here count in the attacks and Armor Class it writes.",
+  "Hit points, saves, skills and speed come from the sheet. Write to the sheet adds the skills, saves, proficiencies, feats and traits added here, and the bonuses here count in the attacks and Armor Class it writes.": "Hit points, saves, skills and speed come from the sheet. Write to the sheet adds the skills, saves, proficiencies, feats and traits added here, and the bonuses here count in the attacks and Armor Class it writes.",
+  "Saved to the character list. Press %1 to write attacks, Armor Class, gear, coins, and what was added under Bonuses and traits to the sheet.": "Saved to the character list. Press %1 to write attacks, Armor Class, gear, coins, and what was added under Bonuses and traits to the sheet.",
+  "Saved to the character list. Write to the sheet puts attacks, Armor Class, gear, coins, and what was added under Bonuses and traits on it.": "Saved to the character list. Write to the sheet puts attacks, Armor Class, gear, coins, and what was added under Bonuses and traits on it."
 }

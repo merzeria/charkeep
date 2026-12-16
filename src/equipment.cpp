@@ -72,6 +72,39 @@ QJsonObject customWeapon(const QVariantMap &raw) {
                        {"weight", qBound(0.0, raw.value("weight").toDouble(), 100.0)}};
 }
 
+// What was added here rather than on the sheet: proficiencies, feats and
+// traits, for writing onto a sheet of its own (sheet.py's added_values).
+QJsonObject addedInApp(const QJsonObject &c, const QJsonObject &derived) {
+    QJsonArray skills, expertise, saves, profs, feats, traits;
+    const QJsonObject extras = c.value("extras").toObject();
+    for (const QJsonValue &v : extras.value("profs").toArray()) {
+        const QJsonObject p = v.toObject();
+        const QString type = p.value("type").toString();
+        const QString name = p.value("name").toString();
+        if (type == "skill")
+            skills.append(name);
+        else if (type == "expertise")
+            expertise.append(name);
+        else if (type == "save")
+            saves.append(name);
+        else
+            profs.append(QJsonObject{{"type", type}, {"name", name}});
+    }
+    const QString rulesName = Character::rulesOf(c);
+    for (const QJsonValue &v : c.value("feats").toArray())
+        feats.append(QJsonObject{{"name", v.toString()},
+                                 {"hpPerLevel", Character::hpPerLevelOfFeat(v.toString().toLower(), rulesName)}});
+    for (const QJsonValue &v : extras.value("traits").toArray()) {
+        if (v.isObject())
+            traits.append(QJsonObject{{"name", v.toObject().value("name")}, {"text", v.toObject().value("text")}});
+        else
+            traits.append(QJsonObject{{"name", v.toString()}});
+    }
+    return QJsonObject{{"prof", derived.value("prof")}, {"level", derived.value("level")},
+                       {"skills", skills}, {"expertise", expertise}, {"saves", saves},
+                       {"profs", profs}, {"feats", feats}, {"traits", traits}};
+}
+
 } // namespace
 
 QVariantMap Backend::derived() const {
@@ -464,7 +497,8 @@ void Backend::writeEquipment() {
         return;
     }
     const QString id = c.value("id").toString();
-    const QJsonObject values = Character::derive(QJsonObject::fromVariantMap(c));
+    QJsonObject values = Character::derive(QJsonObject::fromVariantMap(c));
+    values["added"] = addedInApp(QJsonObject::fromVariantMap(c), values);
     run(
         "apply", {"apply", pdf, "--values", QString::fromUtf8(QJsonDocument(values).toJson(QJsonDocument::Compact))},
         [this, id, pdf](const QJsonObject &reply) {

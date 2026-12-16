@@ -325,6 +325,96 @@ class Mastery(unittest.TestCase):
         self.assertEqual(stats["masteries"], [{"weapon": "Rapier", "mastery": "Vex"}])
 
 
+def ddb_fields(**extra):
+    """A few D&D Beyond fields: Dexterity 16, Stealth and its marker, a
+    Perception passive, a Dexterity save, and the text boxes."""
+    f = {}
+
+    def put(name, value, x, y, kind="/Tx"):
+        f[name] = sheet.Field(name, value, 0, [x, y, x + 30, y + 8], kind)
+    put("DEX", "16", 10, 700)
+    put("DEXmod", "+3", 10, 680)
+    put("WIS", "12", 10, 600)
+    put("WISmod", "+1", 10, 580)
+    put("StealthProf", "", 100, 500)
+    put("Stealth", "+3", 120, 500)
+    put("PerceptionProf", "", 100, 480)
+    put("Perception", "+1", 120, 480)
+    put("Passive1", "11", 300, 300)
+    put("ST Dexterity", "+3", 120, 450)
+    put("DexProf", "", 100, 450)
+    put("MaxHP", "28", 400, 700)
+    put("CurrentHP", "20", 400, 680)
+    put("ProficienciesLang", "=== ARMOR === \nLight Armor \n\n=== TOOLS === \nCarpenter's Tools \n\n=== LANGUAGES === \nCommon", 300, 100)
+    put("FeaturesTraits1", "* Second Wind \u2022 PHB-2024 91 \n* Tough \u2022 PHB-2024 202", 500, 100)
+    put("FeaturesTraits2", "", 500, 50)
+    for k, v in extra.items():
+        put(k, v, 700, 100)
+    return f
+
+
+class Added(unittest.TestCase):
+    ADDED = {"prof": 2, "level": 3, "skills": ["perception"], "expertise": ["stealth"], "saves": ["dex"],
+             "profs": [{"type": "tool", "name": "Thieves' Tools"}, {"type": "language", "name": "Dwarvish"},
+                       {"type": "language", "name": "common"}, {"type": "weapon", "name": "Firearms"}],
+             "feats": [{"name": "Tough", "hpPerLevel": 2}, {"name": "Alert", "hpPerLevel": 0},
+                       {"name": "Durable", "hpPerLevel": 1}],
+             "traits": [{"name": "Lucky Coin", "text": "Once a day, reroll a 1."}]}
+
+    def test_writes_what_the_app_added(self):
+        f = ddb_fields()
+        values = {}
+        notes = sheet.added_values(f, self.ADDED, values)
+        self.assertEqual(notes, [])
+        self.assertEqual(values["Stealth"], "+7")          # Dexterity +3, expertise 2 x 2
+        self.assertEqual(values["StealthProf"], "E")
+        self.assertEqual(values["Perception"], "+3")
+        self.assertEqual(values["PerceptionProf"], "P")
+        self.assertEqual(values["Passive1"], "13")         # follows Perception
+        self.assertEqual(values["ST Dexterity"], "+5")
+        profs = values["ProficienciesLang"]
+        self.assertIn("=== TOOLS === \nCarpenter's Tools, Thieves' Tools", profs)
+        self.assertIn("=== LANGUAGES === \nCommon, Dwarvish", profs)
+        self.assertNotIn("common,", profs.lower().replace("common, dwarvish", ""))
+        self.assertIn("Weapons: Firearms", profs)
+        features = values["FeaturesTraits1"]
+        self.assertIn("* Feat: Alert", features)
+        self.assertIn("* Feat: Durable", features)
+        self.assertEqual(features.count("Tough"), 1)       # already on the sheet
+        self.assertIn("* Lucky Coin\nOnce a day", features)
+        # Durable is new here: +1 per level for 3 levels. Tough was there.
+        self.assertEqual(values["MaxHP"], "31")
+        self.assertEqual(values["CurrentHP"], "23")
+
+    def test_writing_twice_changes_nothing(self):
+        f = ddb_fields()
+        values = {}
+        sheet.added_values(f, self.ADDED, values)
+        after = {name: sheet.Field(name, values.get(name, field.value), field.page, field.rect, field.kind)
+                 for name, field in f.items()}
+        again = {}
+        sheet.added_values(after, self.ADDED, again)
+        self.assertEqual(again, {})
+
+    def test_adds_to_a_wrapped_list(self):
+        f = ddb_fields()
+        f["ProficienciesLang"] = sheet.Field("ProficienciesLang", "=== TOOLS ===\nCarpenter's Tools, Tinker's\nTools\n\n=== LANGUAGES ===\nCommon",
+                                             0, [300, 100, 330, 108], "/Tx")
+        values = {}
+        sheet.added_values(f, {"prof": 2, "level": 3, "profs": [{"type": "tool", "name": "Smith's Tools"},
+                                                                {"type": "language", "name": "Giant"}]}, values)
+        self.assertEqual(values["ProficienciesLang"],
+                         "=== TOOLS ===\nCarpenter's Tools, Tinker's\nTools, Smith's Tools\n\n=== LANGUAGES ===\nCommon, Giant")
+
+    def test_never_lowers_a_number(self):
+        f = ddb_fields()
+        f["Stealth"] = sheet.Field("Stealth", "+9", 0, [120, 500, 150, 508], "/Tx")
+        values = {}
+        sheet.added_values(f, {"prof": 2, "level": 3, "skills": ["stealth"]}, values)
+        self.assertNotIn("Stealth", values)
+        self.assertEqual(values["StealthProf"], "P")
+
+
 class FreshSheet(unittest.TestCase):
     def test_text_carried_from_beyond(self):
         source = sheet_fields("PersonalityTraits ", "AGE", "FeaturesTraits1", "FeaturesTraits2", "SpellName0",

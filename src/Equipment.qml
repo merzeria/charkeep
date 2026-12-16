@@ -627,9 +627,9 @@ Item {
                         color: win.subtle
                         font.pixelSize: 12
                         text: page.section === "extras" && page.hasSheet
-                              ? (win.mouseMode ? qsTr("Hit points, saves, skills and speed come from the sheet; change those there. The bonuses here count in attacks and Armor Class, which Write to the sheet puts on it.") : qsTr("Hit points, saves, skills and speed come from the sheet; change those there. The bonuses here count in attacks and Armor Class, which %1 writes to the sheet.").arg(win.k("writeSheet")))
+                              ? (win.mouseMode ? qsTr("Hit points, saves, skills and speed come from the sheet. Write to the sheet adds the skills, saves, proficiencies, feats and traits added here, and the bonuses here count in the attacks and Armor Class it writes.") : qsTr("Hit points, saves, skills and speed come from the sheet. %1 adds the skills, saves, proficiencies, feats and traits added here, and the bonuses here count in the attacks and Armor Class it writes.").arg(win.k("writeSheet")))
                               : page.hasSheet
-                              ? (win.mouseMode ? qsTr("Saved to the character list. Write to the sheet puts attacks, Armor Class, gear and coins on it.") : qsTr("Saved to the character list. Press %1 to write attacks, Armor Class, gear and coins to the sheet.").arg(win.k("writeSheet")))
+                              ? (win.mouseMode ? qsTr("Saved to the character list. Write to the sheet puts attacks, Armor Class, gear, coins, and what was added under Bonuses and traits on it.") : qsTr("Saved to the character list. Press %1 to write attacks, Armor Class, gear, coins, and what was added under Bonuses and traits to the sheet.").arg(win.k("writeSheet")))
                               : (win.mouseMode ? qsTr("Saved to the character list. Printable sheet, on the character's page, makes one.") : qsTr("Saved to the character list. Press %1 for a printable sheet.").arg(win.k("makeSheet")))
                     }
                 }

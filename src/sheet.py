@@ -52,7 +52,9 @@ A plan or a wiki list for a character without a sheet takes "-" as the PDF,
 and a plan for a new character goes --from 0 --to 1.
 
 `apply` writes a character's equipment to its sheet: attacks, Armor Class,
-coins, inventory, attuned items and carried weight. `fill` makes a fresh
+coins, inventory, attuned items and carried weight, and what was added in
+the app ("added": skills, expertise, saves, proficiencies, feats, traits;
+see added_values()). `fill` makes a fresh
 sheet from the official blank one (downloaded once from Wizards of the Coast,
 checked against its known hash, and kept in the cache) with everything in
 --values, and the text Omasheet doesn't keep (features, personality,
@@ -2652,6 +2654,147 @@ def skill_values(fields, plan, keys, values):
     return notes
 
 
+PROF_HEADINGS = {"armor": "ARMOR", "weapon": "WEAPONS", "tool": "TOOLS", "language": "LANGUAGES"}
+PROF_LABELS = {"armor": "Armor", "weapon": "Weapons", "tool": "Tools", "language": "Languages"}
+
+
+def added_values(fields, added, values):
+    """What was added in the Omasheet app onto a sheet of its own: skills,
+    expertise and saves raised to at least what proficiency makes them,
+    with their box ticked; tools, languages, weapons and armor in the
+    proficiencies box; feats and traits in the features box. Only ever
+    adds, so writing twice changes nothing. Returns notes on what had no
+    place."""
+    notes = []
+    prof = number_of(added.get("prof"), 2, 6)
+    level = number_of(added.get("level"), 1, 20)
+    if prof is None:
+        return notes
+    prof = int(prof)
+    mods = {a: (v or {}).get("mod") for a, v in stats_of(fields)["abilities"].items()}
+
+    def raise_to(target, ability, times, letter):
+        marker = marker_of(fields, target)
+        mod = mods.get(ability)
+        current = parse_int(values.get(target.name, target.value))
+        if marker is not None and proficiency_of(fields, target) < times:
+            values[marker.name] = "/Yes" if marker.kind == "/Btn" else letter
+        if mod is None or current is None:
+            return 0
+        wanted = mod + prof * times
+        if current >= wanted:
+            return 0
+        values[target.name] = signed(wanted)
+        return wanted - current
+
+    skills = [k for k in added.get("skills") or [] if k in SKILL_KEYS.values()][:18]
+    expertise = [k for k in added.get("expertise") or [] if k in SKILL_KEYS.values()][:18]
+    for key in dict.fromkeys(skills + expertise):
+        target = next((f for f in fields.values() if SKILL_KEYS.get(norm(f.name)) == key), None)
+        if target is None:
+            notes.append("skill-" + key)
+            continue
+        times = 2 if key in expertise else 1
+        gain = raise_to(target, SKILL_ABILITY[norm(target.name)], times, "E" if times == 2 else "P")
+        if gain:
+            for f in fields.values():
+                if PASSIVES.get(norm(f.name)) == key.lower():
+                    n = parse_int(values.get(f.name, f.value))
+                    if n is not None:
+                        values[f.name] = str(n + gain)
+
+    for ability in [a for a in added.get("saves") or [] if a in ABILITIES][:6]:
+        name = SAVES[ABILITIES.index(ability)]
+        target = next((f for f in fields.values() if norm(f.name) == "st" + name), None)
+        if target is None:
+            notes.append("save-" + ability)
+            continue
+        raise_to(target, ability, 1, "P")
+
+    # Tools, languages, weapons and armor: under D&D Beyond's heading for
+    # them, or on a line of their own.
+    profs = [p for p in added.get("profs") or [] if isinstance(p, dict) and p.get("type") in PROF_HEADINGS][:40]
+    if profs:
+        box = next((f for f in fields.values() if norm(f.name) in ("proficiencieslang", "otherproficienciesandlanguages",
+                                                                     "proficienciesandlanguages", "proficiencies")), None)
+        if box is None:
+            notes.append("proficiencies")
+        else:
+            text = values.get(box.name, box.value if box.value != "None" else "")
+            for p in profs:
+                name = text_of(p.get("name"), 60)
+                if not name or re.search(r"(?<!\w)%s(?!\w)" % re.escape(name), text, re.I):
+                    continue
+                heading = "=== %s ===" % PROF_HEADINGS[p["type"]]
+                at = text.find(heading)
+                if at >= 0:
+                    # The heading's list runs to the blank line or the next
+                    # heading; a write may have wrapped it over several lines.
+                    body = at + len(heading)
+                    ends = [i for i in (text.find("\n\n", body), text.find("===", body)) if i >= 0]
+                    end = min(ends) if ends else len(text)
+                    section = text[body:end].rstrip().rstrip(",")
+                    joined = section + (", " if section.strip() else "\n") + name
+                    text = text[:body] + joined + text[end:]
+                else:
+                    label = PROF_LABELS[p["type"]] + ": "
+                    lines = text.split("\n")
+                    i = next((i for i, l in enumerate(lines) if l.startswith(label)), -1)
+                    if i >= 0:
+                        lines[i] = lines[i].rstrip() + ", " + name
+                    else:
+                        lines.append(label + name)
+                    text = "\n".join(l for l in lines if l is not None).strip("\n")
+            if text != (box.value if box.value != "None" else ""):
+                values[box.name] = text
+
+    # Feats and traits: each by name, once. A feat that adds hit points every
+    # level (Tough) raises the maximum as it goes on the sheet.
+    feats = [f for f in added.get("feats") or [] if isinstance(f, dict) and text_of(f.get("name"), 60)][:40]
+    traits = [t for t in added.get("traits") or [] if isinstance(t, dict) and text_of(t.get("name"), 80)][:40]
+    if feats or traits:
+        on_sheet = "\n".join(values.get(f.name, f.value) for f in fields.values()
+                             if re.match(r"^(featurestraits\d*|featuresandtraits|feattraits|features\w*|traits\w*|actions\d*)$",
+                                         norm(f.name)) and isinstance(f.value, str))
+        lines = []
+        hp_gain = 0
+        for f in feats:
+            name = text_of(f.get("name"), 60)
+            if re.search(r"(?<!\w)%s(?!\w)" % re.escape(name), on_sheet, re.I):
+                continue
+            lines.append("* Feat: " + name)
+            per = number_of(f.get("hpPerLevel"), 0, 5) or 0
+            if per and level:
+                hp_gain += int(per) * int(level)
+        for t in traits:
+            name = text_of(t.get("name"), 80)
+            if re.search(r"(?<!\w)%s(?!\w)" % re.escape(name), on_sheet, re.I):
+                continue
+            body = text_of(t.get("text"), 600)
+            lines.append("* " + name + ("\n" + body if body else ""))
+        if lines:
+            target = features_field(fields)
+            if target:
+                current = values.get(target, fields[target].value)
+                current = "" if current == "None" else current
+                block = "=== ADDED IN OMASHEET ===\n" + "\n".join(lines) if "=== ADDED IN OMASHEET ===" not in on_sheet \
+                    else "\n".join(lines)
+                values[target] = (current.rstrip() + "\n\n" + block) if current.strip() else block
+            else:
+                notes.append("features")
+        roles = find_roles(fields)
+        if hp_gain and "maxHp" in roles:
+            n = parse_int(values.get(roles["maxHp"], fields[roles["maxHp"]].value))
+            if n is not None:
+                values[roles["maxHp"]] = str(n + hp_gain)
+                for f in fields.values():
+                    if norm(f.name) in CURRENT_HP:
+                        cur = parse_int(values.get(f.name, f.value))
+                        if cur is not None:
+                            values[f.name] = str(cur + hp_gain)
+    return notes
+
+
 def marker_of(fields, target):
     """The proficiency box or letter just left of a save or skill."""
     best = None
@@ -2937,6 +3080,7 @@ def cmd_apply(path, data):
     reader, fields = opened
     values = {}
     notes = equipment_values(fields, data, values)
+    notes += added_values(fields, data.get("added") if isinstance(data.get("added"), dict) else {}, values)
     try:
         save_values(path, reader, values)
     except SheetChanged:
