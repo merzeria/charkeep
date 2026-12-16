@@ -20,6 +20,8 @@ class Settings;
 class QPainter;
 class QRectF;
 
+class Updates;
+
 class Backend : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantList characters READ characters NOTIFY charactersChanged)
@@ -32,6 +34,8 @@ class Backend : public QObject {
     Q_PROPERTY(QObject *sessionLog READ sessionLogObject CONSTANT)
     // The app's settings: see settings.h.
     Q_PROPERTY(QObject *settings READ settingsObject CONSTANT)
+    // Whether a newer Omasheet is out (updates.cpp).
+    Q_PROPERTY(QObject *updates READ updatesObject CONSTANT)
     Q_PROPERTY(QString defaultPictureStyle READ defaultPictureStyle CONSTANT)
     Q_PROPERTY(int targetLevel READ targetLevel NOTIFY currentChanged)
     // A new character made above level 1: the level its level-ups run to.
@@ -260,6 +264,8 @@ public:
     static QVariantMap applyLevelInput(const QString &text, int current);
     static QVariantMap applyHpInput(const QString &text, const QVariantMap &hp);
 
+    Updates *updates() const { return m_updates; }
+    QObject *updatesObject() const;
     QString dataFolder() const;
     bool dataFolderIsDefault() const;
     bool dataFolderFixed() const { return m_storeFixed; }
@@ -456,6 +462,7 @@ private:
     // What the open file chooser is for: "portrait" or "full", or a sheet.
     QString m_pickFor;
     bool m_storeFixed = false;
+    Updates *m_updates = nullptr;
     QVariantList m_backups;
     QVariantMap m_pendingFolder;
     QVariantMap m_dataNote;

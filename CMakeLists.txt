@@ -52,6 +52,28 @@ else()
   target_compile_options(omasheet_core PUBLIC -Wall -Wextra)
 endif()
 
+# The version is the release's tag: given by the release build, or the
+# newest v* tag before this commit. Unknown (and no update notice) without
+# either. Configuring again after each commit keeps it current.
+set(OMASHEET_VERSION "" CACHE STRING "The version, such as 1.8.0; from git when empty")
+set(omasheet_version "${OMASHEET_VERSION}")
+if(omasheet_version STREQUAL "" AND EXISTS "${CMAKE_SOURCE_DIR}/.git")
+  find_package(Git QUIET)
+  if(GIT_FOUND)
+    execute_process(COMMAND "${GIT_EXECUTABLE}" describe --tags --match "v[0-9]*" --abbrev=0
+                    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" OUTPUT_VARIABLE omasheet_version
+                    OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+  endif()
+  if(EXISTS "${CMAKE_SOURCE_DIR}/.git/logs/HEAD")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/.git/logs/HEAD")
+  endif()
+endif()
+string(REGEX REPLACE "^v" "" omasheet_version "${omasheet_version}")
+if(NOT omasheet_version MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
+  set(omasheet_version "")
+endif()
+message(STATUS "Omasheet version: ${omasheet_version}")
+
 if(WIN32)
   # A window app, without a console, with the icon Explorer shows.
   # Inter is bundled for Windows, whose own UI font doesn't suit the app.
@@ -59,6 +81,7 @@ if(WIN32)
 else()
   add_executable(omasheet src/main.cpp src/resources.qrc)
 endif()
+target_compile_definitions(omasheet PRIVATE OMASHEET_VERSION="${omasheet_version}")
 target_link_libraries(omasheet PRIVATE omasheet_core)
 
 if(OMASHEET_TESTS)

@@ -38,7 +38,9 @@ jobs:
       - name: Build
         shell: pwsh
         run: |
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          # A release build knows its version from the tag; it says when a newer one is out.
+          $version = if ("${{ github.ref }}" -like "refs/tags/v*") { "${{ github.ref_name }}" } else { "" }
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DOMASHEET_VERSION=$version"
           cmake --build build
 
       - name: Gather Qt and the C++ runtime

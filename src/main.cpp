@@ -16,6 +16,7 @@
 #include <QUrl>
 
 #include "backend.h"
+#include "updates.h"
 #include "builder.h"
 #include "theme.h"
 #include "singleinstance.h"
@@ -32,7 +33,7 @@ using NativeFilePicker = PortalFilePicker;
 int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
     app.setApplicationName("omasheet");
-    app.setApplicationVersion("0.1.0");
+    app.setApplicationVersion(QStringLiteral(OMASHEET_VERSION));
 
     // Matches the window to omasheet.desktop, so the compositor (Wayland app_id)
     // and the launcher pick up the installed icon. The compiled-in copy covers
@@ -86,8 +87,10 @@ int main(int argc, char *argv[]) {
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;
-    if (!looking)
+    if (!looking) {
         backend.startAutoBackups();
+        backend.updates()->start();
+    }
     // A new data folder: the app starts again on it, on the same character.
     // The new one listens under the new folder's name, so it doesn't hand
     // itself back to this one.

@@ -204,6 +204,8 @@ Characters are kept in `Documents\Omasheet`, as on Linux, or in a folder of your
 
 Windows may warn about an app from an unknown publisher the first time, since the build isn't signed: choose *More info*, then *Run anyway*.
 
+When a newer version is out, a line at the top of the window says so, with a link to download it. Omasheet asks GitHub once a day which version is newest; nothing about you or your characters is sent, nothing is installed by itself, and Settings can turn it off.
+
 ## Building
 
 It builds on Arch and Omarchy with Qt 6:

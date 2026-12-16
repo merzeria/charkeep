@@ -3,6 +3,7 @@
 #include "encounter.h"
 #include "sessionlog.h"
 #include "settings.h"
+#include "updates.h"
 #include "character.h"
 
 #include <QCoreApplication>
@@ -96,6 +97,7 @@ Backend::Backend(const QString &storePath, const QStringList &helper, QObject *p
                          : QFileInfo(m_storePath).absolutePath() + "/.omasheet-window.ini";
     m_listOpen = QSettings(m_settingsPath, QSettings::IniFormat).value("window/listOpen", true).toBool();
     m_settings = new Settings(m_settingsPath, this);
+    m_updates = new Updates(m_settingsPath, QCoreApplication::applicationVersion(), Updates::kSource, this);
     // The bar plugin writes the store too; follow it, once its write settles.
     m_reload.setSingleShot(true);
     m_reload.setInterval(150);
@@ -315,6 +317,8 @@ QVariantMap Backend::character() const {
 QObject *Backend::encounterObject() const {
     return m_encounter;
 }
+
+QObject *Backend::updatesObject() const { return m_updates; }
 
 QObject *Backend::sessionLogObject() const {
     return m_log;

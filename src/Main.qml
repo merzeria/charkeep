@@ -499,6 +499,34 @@ ApplicationWindow {
                             onClicked: pageMenu.opened ? pageMenu.close() : pageMenu.popup(pageMenuButton, 0, pageMenuButton.height)
                         }
                         Item { Layout.fillWidth: true }
+                        // A newer Omasheet is out: where to get it, until dismissed.
+                        RowLayout {
+                            objectName: "updateNotice"
+                            visible: backend.updates.available
+                            spacing: 2
+                            Label {
+                                Layout.rightMargin: 6
+                                text: qsTr("Omasheet %1 is out").arg(backend.updates.latest)
+                                color: theme.accent
+                                font.bold: true
+                            }
+                            Button {
+                                objectName: "updateDownloadButton"
+                                text: qsTr("Download")
+                                flat: true
+                                Material.roundedScale: theme.radius
+                                focusPolicy: Qt.NoFocus
+                                onClicked: backend.updates.openDownload()
+                            }
+                            Button {
+                                objectName: "updateDismissButton"
+                                text: qsTr("Not now")
+                                flat: true
+                                Material.roundedScale: theme.radius
+                                focusPolicy: Qt.NoFocus
+                                onClicked: backend.updates.dismiss()
+                            }
+                        }
                         Button {
                             objectName: "showListButton"
                             visible: !backend.listOpen

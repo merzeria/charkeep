@@ -889,5 +889,10 @@
   "When Omasheet opened": "When Omasheet opened",
   "While Omasheet was open": "While Omasheet was open",
   "Your characters": "Your characters",
-  "Your characters are already kept there.": "Your characters are already kept there."
+  "Your characters are already kept there.": "Your characters are already kept there.",
+  "Download": "Download",
+  "Not now": "Not now",
+  "Omasheet %1 is out": "Omasheet %1 is out",
+  "Say when a new version of Omasheet is out": "Say when a new version of Omasheet is out",
+  "This is version %1. Once a day Omasheet asks GitHub which version is newest; nothing about you or your characters is sent, and nothing is installed without you.": "This is version %1. Once a day Omasheet asks GitHub which version is newest; nothing about you or your characters is sent, and nothing is installed without you."
 }

@@ -158,6 +158,25 @@ Item {
             wrapMode: Text.Wrap
         }
 
+        // New versions.
+        Switch {
+            objectName: "updatesSwitch"
+            visible: backend.updates.current !== ""
+            Layout.leftMargin: -6
+            text: qsTr("Say when a new version of Omasheet is out")
+            checked: backend.updates.enabled
+            focusPolicy: Qt.NoFocus
+            onToggled: backend.updates.enabled = checked
+        }
+        Label {
+            visible: backend.updates.current !== ""
+            Layout.fillWidth: true
+            Layout.topMargin: -10
+            text: qsTr("This is version %1. Once a day Omasheet asks GitHub which version is newest; nothing about you or your characters is sent, and nothing is installed without you.").arg(backend.updates.current)
+            color: win.subtle
+            wrapMode: Text.Wrap
+        }
+
         // Where the characters are kept, and their backups.
         Label {
             Layout.topMargin: 8

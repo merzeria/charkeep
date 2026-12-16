@@ -23,6 +23,7 @@
 #include "sessionlog.h"
 #include "datafolder.h"
 #include "settings.h"
+#include "updates.h"
 #include "character.h"
 #include "theme.h"
 #include "singleinstance.h"
@@ -1679,6 +1680,108 @@ private slots:
         backend.backUpNow();
         QCOMPARE(backend.dataNote().value("kind").toString(), QString("unchanged"));
         QCOMPARE(backend.backups().size(), 3);
+    }
+
+    void updatesSayWhenANewerOneIsOut() {
+        QCOMPARE(Updates::compare("1.10.0", "1.9.2"), 1);
+        QCOMPARE(Updates::compare("v1.8.0", "1.8.0"), 0);
+        QCOMPARE(Updates::compare("1.8.0", "2.0.0"), -1);
+        QCOMPARE(Updates::compare("latest", "1.0.0"), 0);      // not a version: never newer
+
+        QTemporaryDir dir;
+        const QString ini = dir.filePath("omasheet.ini"), feed = dir.filePath("latest.json");
+        const auto release = [&](const QString &tag, const QString &url = {}, bool pre = false) {
+            const QString link = url.isEmpty() ? "https://github.com/merzeria/omasheet/releases/tag/" + tag : url;
+            write(feed, QJsonDocument(QJsonObject{{"tag_name", tag}, {"html_url", link}, {"prerelease", pre}, {"draft", false}}).toJson());
+        };
+        qint64 clock = 1797400000000;
+        const auto ask = [&](Updates &u, bool force = false) {
+            u.setNow(clock);
+            u.check(force);
+            QTRY_VERIFY(!u.busy());
+        };
+
+        release("v1.9.0");
+        Updates u(ini, "1.8.0", QUrl::fromLocalFile(feed));
+        QSignalSpy changed(&u, &Updates::changed);
+        QVERIFY(!u.available());
+        ask(u);
+        QVERIFY(u.available());
+        QCOMPARE(u.latest(), QString("1.9.0"));
+
+        // Asked once a day, not more.
+        release("v2.0.0");
+        clock += 60 * 60 * 1000;
+        ask(u);
+        QCOMPARE(u.latest(), QString("1.9.0"));
+        clock += 24LL * 60 * 60 * 1000;
+        ask(u);
+        QCOMPARE(u.latest(), QString("2.0.0"));
+
+        // Not now: quiet until a newer one, also after a restart.
+        u.dismiss();
+        QVERIFY(!u.available());
+        {
+            Updates again(ini, "1.8.0", QUrl::fromLocalFile(feed));
+            QCOMPARE(again.latest(), QString("2.0.0"));
+            QVERIFY(!again.available());
+        }
+        release("v2.1.0");
+        ask(u, true);
+        QVERIFY(u.available());
+
+        // What isn't a release of Omasheet changes nothing.
+        release("v9.0.0", "https://example.com/omasheet.exe");
+        ask(u, true);
+        release("v9.0.0", {}, true);
+        ask(u, true);
+        release("nightly");
+        ask(u, true);
+        write(feed, "not json");
+        ask(u, true);
+        QCOMPARE(u.latest(), QString("2.1.0"));
+
+        // A newer or the same version running: nothing to say.
+        Updates same(ini, "2.1.0", QUrl::fromLocalFile(feed));
+        QVERIFY(!same.available());
+
+        // Switched off: says nothing and asks nothing, also after a restart.
+        u.setEnabled(false);
+        QVERIFY(!u.available());
+        release("v3.0.0");
+        ask(u, true);
+        QCOMPARE(u.latest(), QString("2.1.0"));
+        Updates off(ini, "1.8.0", QUrl::fromLocalFile(feed));
+        QVERIFY(!off.enabled());
+
+        // A build that doesn't know its version never asks.
+        Updates unknown(dir.filePath("other.ini"), "", QUrl::fromLocalFile(feed));
+        unknown.check(true);
+        QVERIFY(!unknown.busy());
+        QVERIFY(!unknown.available());
+    }
+
+    void updateNoticeInTheWindow() {
+        QCoreApplication::setApplicationVersion("1.8.0");
+        Window w;
+        QCoreApplication::setApplicationVersion(QString());
+        QVERIFY(QTest::qWaitForWindowExposed(w.window));
+        std::function<QQuickItem *(QQuickItem *, const QString &)> find = [&](QQuickItem *i, const QString &name) -> QQuickItem * {
+            if (i->objectName() == name) return i;
+            for (QQuickItem *c : i->childItems()) if (QQuickItem *f = find(c, name)) return f;
+            return nullptr;
+        };
+        QQuickItem *notice = find(w.window->contentItem(), "updateNotice");
+        QVERIFY(notice);
+        QVERIFY(!notice->isVisible());
+        w.backend.updates()->arrived(QJsonDocument(QJsonObject{{"tag_name", "v1.9.0"},
+            {"html_url", "https://github.com/merzeria/omasheet/releases/tag/v1.9.0"}}).toJson());
+        QTRY_VERIFY(notice->isVisible());
+        QQuickItem *later = find(w.window->contentItem(), "updateDismissButton");
+        QVERIFY(later);
+        QMetaObject::invokeMethod(later, "clicked");
+        QTRY_VERIFY(!notice->isVisible());
+        QVERIFY2(w.warnings.isEmpty(), qPrintable(w.warnings.join("\n")));
     }
 
     void settingsKeepKeysApart() {
