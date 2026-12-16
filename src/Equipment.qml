@@ -190,6 +190,30 @@ Item {
     function attune() { if (row.kind === "magic") backend.changeEquipment("magic", row.index, "attune") }
     function toggleProficient() { if (row.kind === "weapon") backend.changeEquipment("weapon", row.index, "proficient") }
     function add() { picker.open() }
+    // The highlighted row's menu: the ⋯ button or a right-click.
+    function rowActions() {
+        const r = row, out = []
+        const step = function (text, by) { return { text: text, run: function () { page.adjust(by) } } }
+        const del = { text: qsTr("Remove it") + win.fixedHint("Del"), run: remove }
+        if (r.kind === "weapon" || r.kind === "armor" || r.kind === "shield") {
+            out.push(step(qsTr("Magic bonus +1"), 1), step(qsTr("Magic bonus −1"), -1))
+            if (r.kind === "weapon") out.push({ text: qsTr("Proficient, or not") + win.hint("proficient"), run: toggleProficient })
+            out.push(del)
+        } else if (r.kind === "item") {
+            out.push(step(qsTr("One more"), 1), step(qsTr("One fewer"), -1), del)
+        } else if (r.kind === "magic") {
+            out.push({ text: qsTr("Attune, or end it") + win.hint("attune"), run: attune }, del)
+        } else if (r.kind === "coin") {
+            out.push({ text: qsTr("Type the amount") + win.fixedHint("Enter"), run: choose },
+                     step(qsTr("+1"), 1), step(qsTr("−1"), -1), step(qsTr("+10"), 10), step(qsTr("−10"), -10))
+        } else if (r.kind === "bonus") {
+            out.push(step(qsTr("Raise it"), 1), step(qsTr("Lower it"), -1))
+            if (r.key !== "hp") out.push({ text: qsTr("Clear it") + win.fixedHint("Del"), run: remove })
+        } else if (r.kind === "feat" || r.kind === "prof" || r.kind === "trait") {
+            out.push(del)
+        }
+        return out
+    }
 
     // Side by side when there's room; in a narrow window the summary goes
     // on top, scrolling on its own, and the list below.
@@ -264,12 +288,20 @@ Item {
                         implicitHeight: rowLayout.implicitHeight + 16
                         radius: Math.min(4, theme.radius)
                         color: entry.index === page.selected ? theme.colors.selection : "transparent"
+                        RowMenu {
+                            id: itemMenu
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.rightMargin: 4
+                            onOpening: page.selected = entry.index
+                            actions: page.rowActions
+                        }
 
                         RowLayout {
                             id: rowLayout
                             anchors.fill: parent
                             anchors.leftMargin: 12
-                            anchors.rightMargin: 12
+                            anchors.rightMargin: 12 + itemMenu.width
                             spacing: 12
 
                             ColumnLayout {
@@ -328,6 +360,7 @@ Item {
                             }
                         }
                         TapHandler { onTapped: page.selected = entry.index }
+                        TapHandler { acceptedButtons: Qt.RightButton; onTapped: itemMenu.open(true) }
                     }
                 }
             }
@@ -336,8 +369,8 @@ Item {
                 visible: page.section === "extras" ? page.rows.filter(function (r) { return r.kind !== "bonus" }).length === 0
                                                    : page.rows.length <= 5
                 text: page.section === "extras"
-                      ? qsTr("←→ change the highlighted bonus. Press A to add a feat, a proficiency, a language or a trait, such as one of a species Omasheet doesn't know.")
-                      : qsTr("Nothing carried yet. Press A to add weapons, armor, gear or magic items.")
+                      ? (win.mouseMode ? qsTr("A row's ⋯ button changes or removes it. Add brings a feat, a proficiency, a language or a trait, such as one of a species Omasheet doesn't know.") : qsTr("←→ change the highlighted bonus. Press %1 to add a feat, a proficiency, a language or a trait, such as one of a species Omasheet doesn't know.").arg(win.k("add")))
+                      : (win.mouseMode ? qsTr("Nothing carried yet. Add brings weapons, armor, gear or magic items.") : qsTr("Nothing carried yet. Press %1 to add weapons, armor, gear or magic items.").arg(win.k("add")))
                 color: win.subtle
                 wrapMode: Text.Wrap
             }
@@ -566,10 +599,10 @@ Item {
                         color: win.subtle
                         font.pixelSize: 12
                         text: page.section === "extras" && page.hasSheet
-                              ? qsTr("Hit points, saves, skills and speed come from the sheet; change those there. The bonuses here count in attacks and Armor Class, which W writes to the sheet.")
+                              ? (win.mouseMode ? qsTr("Hit points, saves, skills and speed come from the sheet; change those there. The bonuses here count in attacks and Armor Class, which Write to the sheet puts on it.") : qsTr("Hit points, saves, skills and speed come from the sheet; change those there. The bonuses here count in attacks and Armor Class, which %1 writes to the sheet.").arg(win.k("writeSheet")))
                               : page.hasSheet
-                              ? qsTr("Saved to the character list. Press W to write attacks, Armor Class, gear and coins to the sheet.")
-                              : qsTr("Saved to the character list. Press S for a printable sheet.")
+                              ? (win.mouseMode ? qsTr("Saved to the character list. Write to the sheet puts attacks, Armor Class, gear and coins on it.") : qsTr("Saved to the character list. Press %1 to write attacks, Armor Class, gear and coins to the sheet.").arg(win.k("writeSheet")))
+                              : (win.mouseMode ? qsTr("Saved to the character list. Printable sheet, on the character's page, makes one.") : qsTr("Saved to the character list. Press %1 for a printable sheet.").arg(win.k("makeSheet")))
                     }
                 }
             }

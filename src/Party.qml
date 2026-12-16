@@ -93,6 +93,16 @@ Item {
         encounter.remove(chosen.key)
         selected = Math.min(selected, rows.length - 1)
     }
+    // The highlighted one's menu: the ⋯ button or a right-click.
+    function rowActions() {
+        if (!chosen) return []
+        const out = [{ text: qsTr("Type the initiative") + win.fixedHint("Enter"), run: editInitiative },
+                     { text: qsTr("Damage or healing") + win.hint("hp"), run: focusHp },
+                     { text: qsTr("Conditions") + win.hint("conditions"), run: openConditions }]
+        if (chosen.kind === "pc") out.push({ text: qsTr("Open their page"), run: openChosen })
+        out.push({ text: qsTr("Take them out of the fight") + win.fixedHint("Del"), run: removeChosen })
+        return out
+    }
     function openChosen() {
         if (!chosen || chosen.kind !== "pc") return
         backend.selectId(chosen.id)
@@ -130,7 +140,7 @@ Item {
                           ? (party.current ? qsTr("Round %1 · %2's turn").arg(encounter.round).arg(party.current.name)
                                            : qsTr("Round %1").arg(encounter.round))
                           : party.rows.length === 0 ? qsTr("Nobody here yet")
-                          : qsTr("No fight yet: type each player's initiative roll, or let R roll the rest.")
+                          : (win.mouseMode ? qsTr("No fight yet: click each one's initiative to type their roll, or let Roll initiative roll the rest.") : qsTr("No fight yet: type each player's initiative roll, or let %1 roll the rest.").arg(win.k("rollInitiative")))
                     textFormat: Text.PlainText
                     color: win.subtle
                     wrapMode: Text.Wrap
@@ -150,7 +160,7 @@ Item {
                 spacing: 8
                 Button {
                     objectName: "addMonstersButton"
-                    text: qsTr("Add monsters  (A)")
+                    text: (qsTr("Add monsters") + win.hint("add"))
                     flat: true
                     Material.roundedScale: theme.radius
                     focusPolicy: Qt.NoFocus
@@ -166,7 +176,7 @@ Item {
                 }
                 Button {
                     visible: party.rows.some(function (r) { return r.init === null || r.init === undefined })
-                    text: qsTr("Roll initiative  (R)")
+                    text: (qsTr("Roll initiative") + win.hint("rollInitiative"))
                     flat: true
                     Material.roundedScale: theme.radius
                     focusPolicy: Qt.NoFocus
@@ -184,7 +194,7 @@ Item {
                     id: turnButton
                     objectName: "turnButton"
                     enabled: party.rows.length > 0
-                    text: party.fighting ? qsTr("Next turn  (Space)") : qsTr("Start the fight  (Space)")
+                    text: party.fighting ? (qsTr("Next turn") + win.fixedHint("Space")) : (qsTr("Start the fight") + win.fixedHint("Space"))
                     highlighted: true
                     Material.roundedScale: theme.radius
                     focusPolicy: Qt.NoFocus
@@ -231,6 +241,15 @@ Item {
                     onTapped: party.selected = entry.index
                     onDoubleTapped: { party.selected = entry.index; party.openChosen() }
                 }
+                TapHandler { acceptedButtons: Qt.RightButton; onTapped: fighterMenu.open(true) }
+                RowMenu {
+                    id: fighterMenu
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.rightMargin: 6
+                    onOpening: party.selected = entry.index
+                    actions: party.rowActions
+                }
 
                 // Whose turn it is.
                 Rectangle {
@@ -248,7 +267,7 @@ Item {
                     id: entryRow
                     anchors.fill: parent
                     anchors.leftMargin: 18
-                    anchors.rightMargin: 14
+                    anchors.rightMargin: 14 + fighterMenu.width
                     spacing: 14
 
                     // Initiative: a click or Enter types it.
@@ -408,7 +427,7 @@ Item {
                 visible: list.count === 0
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
-                text: qsTr("Add characters with N or I, and monsters with A.")
+                text: (win.mouseMode ? qsTr("Add characters from the menu, and monsters with Add monsters.") : qsTr("Add characters with %1 or %2, and monsters with %3.").arg(win.k("newCharacter")).arg(win.k("addFromPdf")).arg(win.k("add")))
                 color: win.subtle
             }
         }
@@ -426,7 +445,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.maximumWidth: 420
                 enabled: !!party.chosen
-                placeholderText: party.chosen ? qsTr("Damage or healing for %1  (H)").arg(party.chosen.name) : ""
+                placeholderText: party.chosen ? (qsTr("Damage or healing for %1") + win.hint("hp")).arg(party.chosen.name) : ""
                 Material.roundedScale: theme.radius
                 Keys.onReturnPressed: { if (party.chosen && encounter.changeHp(party.chosen.key, text)) text = ""; }
                 Keys.onEnterPressed: { if (party.chosen && encounter.changeHp(party.chosen.key, text)) text = ""; }
@@ -434,7 +453,7 @@ Item {
             }
             Label {
                 Layout.fillWidth: true
-                text: qsTr("7 is damage, +5 heals, t5 gives temporary hit points. K conditions, Enter types the initiative, Delete takes them out of the fight.")
+                text: (win.mouseMode ? qsTr("7 is damage, +5 heals, t5 gives temporary hit points. A row's ⋯ button has the rest.") : qsTr("7 is damage, +5 heals, t5 gives temporary hit points. %1 conditions, Enter types the initiative, Delete takes them out of the fight.").arg(win.k("conditions")))
                 color: win.subtle
                 font.pixelSize: 12
                 wrapMode: Text.Wrap

@@ -227,6 +227,17 @@ Item {
     }
     function toggleOnlyPrepared() { if (prepares) onlyPrepared = !onlyPrepared }
     function remove() { if (row.from === "own") backend.removeSpell(row.index) }
+    // The highlighted spell's menu: the ⋯ button or a right-click.
+    function rowActions() {
+        if (row.kind !== "spell") return []
+        const s = row.spell
+        const out = [{ text: qsTr("Cast it") + win.fixedHint("Enter"), run: choose }]
+        if (prepares && s.level > 0 && needsPreparing(s) && !alwaysPrepared(s))
+            out.push({ text: (isPrepared(s) ? qsTr("Unprepare it") : qsTr("Prepare it")) + win.hint("prepare"), run: togglePrepared })
+        if (row.from === "own")
+            out.push({ text: qsTr("Remove it") + win.fixedHint("Del"), run: remove })
+        return out
+    }
 
     // P: prepared today, or not. Cantrips and the always-prepared stay.
     function togglePrepared() {
@@ -301,7 +312,7 @@ Item {
             Button {
                 objectName: "onlyPreparedButton"
                 visible: page.prepares && page.all.length > 0
-                text: page.onlyPrepared ? qsTr("All spells  (V)") : qsTr("Only prepared  (V)")
+                text: page.onlyPrepared ? (qsTr("All spells") + win.hint("filter")) : (qsTr("Only prepared") + win.hint("filter"))
                 flat: true
                 Material.roundedScale: theme.radius
                 focusPolicy: Qt.NoFocus
@@ -311,7 +322,7 @@ Item {
                 objectName: "spellCardsButton"
                 visible: page.rows.some(function (r) { return r.kind === "spell" })
                 enabled: backend.loading.indexOf("spellcards") < 0
-                text: backend.loading.indexOf("spellcards") >= 0 ? qsTr("Making cards…") : qsTr("Spell cards  (Ctrl+P)")
+                text: backend.loading.indexOf("spellcards") >= 0 ? qsTr("Making cards…") : (qsTr("Spell cards") + win.hint("print"))
                 flat: true
                 Material.roundedScale: theme.radius
                 focusPolicy: Qt.NoFocus
@@ -330,7 +341,7 @@ Item {
                 objectName: "spellSearch"
                 Layout.preferredWidth: Math.min(220, page.width / 3)
                 visible: page.all.length > 0 || page.query !== ""
-                placeholderText: qsTr("Search  (/)")
+                placeholderText: (qsTr("Search") + win.hint("search"))
                 Material.roundedScale: theme.radius
                 onTextEdited: { page.query = text; page.selected = 0; list.positionViewAtBeginning() }
                 onAccepted: listPane.forceActiveFocus()
@@ -475,6 +486,15 @@ Item {
                         radius: Math.min(4, theme.radius)
                         color: open ? theme.colors.selection : "transparent"
                         TapHandler { onTapped: page.selected = entry.index }
+                        TapHandler { acceptedButtons: Qt.RightButton; onTapped: spellMenu.open(true) }
+                        RowMenu {
+                            id: spellMenu
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: 4
+                            onOpening: page.selected = entry.index
+                            actions: page.rowActions
+                        }
 
                         ColumnLayout {
                             id: body
@@ -483,7 +503,7 @@ Item {
                             anchors.top: parent.top
                             anchors.margins: 8
                             anchors.leftMargin: 12
-                            anchors.rightMargin: 12
+                            anchors.rightMargin: 12 + spellMenu.width
                             spacing: 3
 
                             RowLayout {
@@ -592,8 +612,8 @@ Item {
             color: win.subtle
             text: page.pdf !== "" && (page.reading || !page.current) ? qsTr("Reading the spells from the sheet…")
                 : page.query !== "" ? qsTr("No spell mentions “%1”.").arg(page.query)
-                : page.onlyPrepared ? qsTr("No spells are prepared. P prepares the highlighted one; V shows them all.")
-                : qsTr("No spells yet. They're read from the character's sheet, such as a D&D Beyond export; add one with A.")
+                : page.onlyPrepared ? (win.mouseMode ? qsTr("No spells are prepared. The circle by a spell prepares it; All spells shows them all.") : qsTr("No spells are prepared. %1 prepares the highlighted one; %2 shows them all.").arg(win.k("prepare")).arg(win.k("filter")))
+                : (win.mouseMode ? qsTr("No spells yet. They're read from the character's sheet, such as a D&D Beyond export; Add… adds one.") : qsTr("No spells yet. They're read from the character's sheet, such as a D&D Beyond export; add one with %1.").arg(win.k("add")))
         }
         Label {
             objectName: "spellNote"
@@ -601,8 +621,8 @@ Item {
             visible: text !== ""
             text: page.note !== "" ? page.note
                 : page.row.kind !== "spell" ? ""
-                : page.row.from === "own" ? qsTr("Enter casts it · P prepares it · Delete removes it")
-                : page.prepares ? qsTr("Enter casts it · P prepares it") : qsTr("Enter casts it")
+                : page.row.from === "own" ? (win.mouseMode ? "" : qsTr("Enter casts it · %1 prepares it · Delete removes it").arg(win.k("prepare")))
+                : page.prepares ? (win.mouseMode ? "" : qsTr("Enter casts it · %1 prepares it").arg(win.k("prepare"))) : (win.mouseMode ? "" : qsTr("Enter casts it"))
             horizontalAlignment: Text.AlignRight
             elide: Text.ElideRight
             color: page.note !== "" ? theme.accent : win.subtle

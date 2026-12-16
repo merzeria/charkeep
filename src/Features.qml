@@ -107,6 +107,13 @@ Item {
         else if (row.sheet) backend.hideFeature(row.feature.name, !row.hidden)
     }
     function toggleHidden() { showHidden = !showHidden }
+    // The highlighted feature's menu: the ⋯ button or a right-click.
+    function rowActions() {
+        if (row.own) return [{ text: qsTr("Change it") + win.fixedHint("Enter"), run: choose },
+                             { text: qsTr("Remove it") + win.fixedHint("Del"), run: remove }]
+        if (row.sheet) return [{ text: (row.hidden ? qsTr("Show it again") : qsTr("Hide it")) + win.fixedHint("Del"), run: remove }]
+        return []
+    }
     // Escape in the search: the window's Escape takes the key, and asks this.
     function leaveSearch() {
         if (!search.activeFocus)
@@ -132,7 +139,7 @@ Item {
             Button {
                 objectName: "showHiddenButton"
                 visible: page.hiddenCount > 0
-                text: page.showHidden ? qsTr("Leave out the hidden  (V)") : qsTr("%Ln hidden  (V)", "", page.hiddenCount)
+                text: page.showHidden ? (qsTr("Leave out the hidden") + win.hint("filter")) : qsTr("%Ln hidden  (V)", "", page.hiddenCount)
                 flat: true
                 Material.roundedScale: theme.radius
                 focusPolicy: Qt.NoFocus
@@ -151,7 +158,7 @@ Item {
                 objectName: "featureSearch"
                 Layout.preferredWidth: Math.min(220, page.width / 3)
                 visible: page.rows.length > 0 || page.query !== ""
-                placeholderText: qsTr("Search  (/)")
+                placeholderText: (qsTr("Search") + win.hint("search"))
                 Material.roundedScale: theme.radius
                 onTextEdited: { page.query = text; page.selected = 0; list.positionViewAtBeginning() }
                 onAccepted: listPane.forceActiveFocus()
@@ -200,6 +207,15 @@ Item {
                         opacity: row.modelData.hidden ? 0.5 : 1
                         color: row.index === page.selected ? theme.colors.selection : "transparent"
                         TapHandler { onTapped: page.selected = row.index }
+                        TapHandler { acceptedButtons: Qt.RightButton; onTapped: featureMenu.open(true) }
+                        RowMenu {
+                            id: featureMenu
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: 4
+                            onOpening: page.selected = row.index
+                            actions: page.rowActions
+                        }
 
                         ColumnLayout {
                             id: body
@@ -208,7 +224,7 @@ Item {
                             anchors.top: parent.top
                             anchors.margins: 10
                             anchors.leftMargin: 12
-                            anchors.rightMargin: 12
+                            anchors.rightMargin: 12 + featureMenu.width
                             spacing: 4
 
                             RowLayout {
@@ -294,7 +310,7 @@ Item {
             verticalAlignment: Text.AlignTop
             wrapMode: Text.Wrap
             color: win.subtle
-            text: page.pdf === "" ? qsTr("Features and what they do are read from the character's PDF sheet, such as a D&D Beyond export. Add one with I, or add the character's own features with A.")
+            text: page.pdf === "" ? (win.mouseMode ? qsTr("Features and what they do are read from the character's PDF sheet, such as a D&D Beyond export. Add one with Add from PDF in the menu, or add the character's own features with Add.") : qsTr("Features and what they do are read from the character's PDF sheet, such as a D&D Beyond export. Add one with %1, or add the character's own features with %2.").arg(win.k("addFromPdf")).arg(win.k("add")))
                 : page.reading || !page.current ? qsTr("Reading the features from the sheet…")
                 : page.query !== "" ? qsTr("No feature mentions “%1”.").arg(page.query)
                 : qsTr("The sheet's Features & Traits are empty.")
@@ -305,8 +321,8 @@ Item {
             visible: page.row.own === true || page.row.sheet === true
             horizontalAlignment: Text.AlignRight
             elide: Text.ElideRight
-            text: page.row.own ? qsTr("Enter changes it · Delete removes it")
-                               : page.row.hidden ? qsTr("Delete shows it again") : qsTr("Delete hides it; the sheet stays as it is")
+            text: page.row.own ? (win.mouseMode ? "" : qsTr("Enter changes it · Delete removes it"))
+                               : page.row.hidden ? (win.mouseMode ? "" : qsTr("Delete shows it again")) : (win.mouseMode ? "" : qsTr("Delete hides it; the sheet stays as it is"))
             color: win.subtle
             font.pixelSize: 12
         }

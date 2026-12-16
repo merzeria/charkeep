@@ -6,6 +6,8 @@
         <file alias="Picture.qml">Picture.qml</file>
         <file alias="Party.qml">Party.qml</file>
         <file alias="Sessions.qml">Sessions.qml</file>
+        <file alias="AppSettings.qml">AppSettings.qml</file>
+        <file alias="RowMenu.qml">RowMenu.qml</file>
         <file alias="MonsterPicker.qml">MonsterPicker.qml</file>
         <file alias="Wizard.qml">Wizard.qml</file>
         <file alias="ChoiceCard.qml">ChoiceCard.qml</file>

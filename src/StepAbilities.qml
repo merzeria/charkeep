@@ -62,7 +62,7 @@ Item {
             }
             Pill {
                 objectName: "featMode"
-                text: qsTr("A feat  (F)")
+                text: (qsTr("A feat") + win.hint("featToggle"))
                 on: step.featMode
                 onClicked: backend.setAsiMode("feat")
             }

@@ -434,13 +434,13 @@ Item {
                                 return qsTr("From %1. Enter reads what it brings.").arg(win.sourceName(s.entry))
                             }
                             if (s.name === "custom" && pick.lookupState === "missing")
-                                return qsTr("Not on the D&D 5e Wiki by that name. It can still be your own: once the character is made, B adds its traits, proficiencies and bonuses.")
+                                return (win.mouseMode ? qsTr("Not on the D&D 5e Wiki by that name. It can still be your own: once the character is made, Bonuses and traits adds its traits, proficiencies and bonuses.") : qsTr("Not on the D&D 5e Wiki by that name. It can still be your own: once the character is made, %1 adds its traits, proficiencies and bonuses.").arg(win.k("extras")))
                             if (s.name === "custom" && pick.lookupState === "offline")
-                                return qsTr("The D&D 5e Wiki couldn't be reached. It can still be your own, with its traits added with B later.")
+                                return (win.mouseMode ? qsTr("The D&D 5e Wiki couldn't be reached. It can still be your own, with its traits added under Bonuses and traits later.") : qsTr("The D&D 5e Wiki couldn't be reached. It can still be your own, with its traits added with %1 later.").arg(win.k("extras")))
                             if (s.name === "custom")
                                 return pick.isSpecies
-                                    ? qsTr("Any species from another book or your table. Type its name and press Enter to look it up on the D&D 5e Wiki, or keep it your own and add its traits with B once the character is made.")
-                                    : qsTr("Any background. Type its name and press Enter to look it up on the D&D 5e Wiki, or keep it your own: pick two skills in the skills step, and add its tools and languages with B.")
+                                    ? (win.mouseMode ? qsTr("Any species from another book or your table. Type its name and press Enter to look it up on the D&D 5e Wiki, or keep it your own and add its traits under Bonuses and traits once the character is made.") : qsTr("Any species from another book or your table. Type its name and press Enter to look it up on the D&D 5e Wiki, or keep it your own and add its traits with %1 once the character is made.").arg(win.k("extras")))
+                                    : (win.mouseMode ? qsTr("Any background. Type its name and press Enter to look it up on the D&D 5e Wiki, or keep it your own: pick two skills in the skills step, and add its tools and languages under Bonuses and traits.") : qsTr("Any background. Type its name and press Enter to look it up on the D&D 5e Wiki, or keep it your own: pick two skills in the skills step, and add its tools and languages with %1.").arg(win.k("extras")))
                             const lines = []
                             if (pick.isSpecies) {
                                 lines.push(qsTr("Speed %1 ft., %2").arg(s.speed).arg(s.size === "Small" ? qsTr("Small") : s.size === "Large" ? qsTr("Large") : qsTr("Medium")))
@@ -512,7 +512,7 @@ Item {
                 Pill { objectName: "methodPoints"; text: qsTr("Point buy"); on: maker.draft.method === "pointbuy"; onClicked: builder.set("method", "pointbuy") }
                 Pill {
                     objectName: "methodRoll"
-                    text: qsTr("Roll 4d6  (R)")
+                    text: (qsTr("Roll 4d6") + win.hint("rollAbilities"))
                     on: maker.draft.method === "roll"
                     onClicked: (maker.draft.rolled || []).length === 6 ? builder.set("method", "roll") : builder.roll()
                 }
@@ -526,7 +526,7 @@ Item {
                       : maker.draft.method === "roll" && (maker.draft.rolled || []).length === 6
                         ? qsTr("Rolled %1. The roll stands; ← → move each number to where you want it.").arg(maker.draft.rolled.join(", "))
                         : maker.draft.method === "roll"
-                          ? qsTr("Press R to roll 4d6 six times, keeping the highest three each time.")
+                          ? (win.mouseMode ? qsTr("Roll 4d6 rolls six times, keeping the highest three each time.") : qsTr("Press %1 to roll 4d6 six times, keeping the highest three each time.").arg(win.k("rollAbilities")))
                           : qsTr("15, 14, 13, 12, 10 and 8, one to each. ← → trade the highlighted score with its neighbour.")
             }
             Repeater {
@@ -842,7 +842,7 @@ Item {
             TextField {
                 id: search
                 Layout.fillWidth: true
-                placeholderText: qsTr("Search spells  (/)")
+                placeholderText: (qsTr("Search spells") + win.hint("search"))
                 Material.roundedScale: theme.radius
                 onTextChanged: spellList.currentIndex = 0
                 onAccepted: listPane.forceActiveFocus()
@@ -965,7 +965,7 @@ Item {
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     color: win.subtle
-                    text: qsTr("Space creates the character. Then S makes a printable sheet, and E opens what they carry.")
+                    text: (win.mouseMode ? qsTr("Create makes the character. Then Printable sheet makes a sheet, and Equipment has what they carry.") : qsTr("Space creates the character. Then %1 makes a printable sheet, and %2 opens what they carry.").arg(win.k("makeSheet")).arg(win.k("equipment")))
                 }
             }
         }

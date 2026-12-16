@@ -16,6 +16,7 @@
 // step at a time, and the write to the character's sheet through sheet.py.
 class Encounter;
 class SessionLog;
+class Settings;
 class QPainter;
 class QRectF;
 
@@ -29,6 +30,8 @@ class Backend : public QObject {
     Q_PROPERTY(QObject *encounter READ encounterObject CONSTANT)
     // What happened, session by session: see sessionlog.h.
     Q_PROPERTY(QObject *sessionLog READ sessionLogObject CONSTANT)
+    // The app's settings: see settings.h.
+    Q_PROPERTY(QObject *settings READ settingsObject CONSTANT)
     Q_PROPERTY(QString defaultPictureStyle READ defaultPictureStyle CONSTANT)
     Q_PROPERTY(int targetLevel READ targetLevel NOTIFY currentChanged)
     // A new character made above level 1: the level its level-ups run to.
@@ -103,6 +106,8 @@ public:
     QObject *encounterObject() const;
     SessionLog *sessionLog() const { return m_log; }
     QObject *sessionLogObject() const;
+    Settings *settings() const { return m_settings; }
+    QObject *settingsObject() const;
     int current() const { return m_current; }
     void setCurrent(int index);
     QVariantMap character() const;
@@ -355,6 +360,7 @@ private:
     QString m_storePath;
     Encounter *m_encounter = nullptr;
     SessionLog *m_log = nullptr;
+    Settings *m_settings = nullptr;
     // This computer's window settings: in the config folder, or beside a
     // list given by path (a test's, or OMASHEET_STORE's), never the user's.
     QString m_settingsPath;

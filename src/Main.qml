@@ -22,6 +22,27 @@ ApplicationWindow {
     readonly property color subtle: Qt.alpha(theme.foreground, 0.62)
     readonly property color surface: theme.colors.lighter_background || theme.colors.selection
     readonly property var character: backend.character
+    // The app's settings: keyboard or mouse, and the keys.
+    readonly property var settings: backend.settings
+    readonly property var keys: settings.keys
+    readonly property bool mouseMode: settings.mouseMode
+    // An action's key as it reads, such as "Ctrl+P", or several together.
+    // Read from the keys themselves, so a binding follows a change.
+    function k(...ids) {
+        const keys = win.keys
+        return ids.map(function (id) { return keys[id] !== undefined ? win.settings.keyText(id) : id }).join("  ")
+    }
+    // A button's key, after its words: "  (E)", or nothing in mouse mode.
+    function hint(id) { return mouseMode ? "" : "  (" + k(id) + ")" }
+    function fixedHint(text) { return mouseMode ? "" : "  (" + text + ")" }
+    // The pages, by their view, as the page menu names them.
+    function pageName(v) {
+        return ({ overview: qsTr("Character"), equipment: mode === "extras" ? qsTr("Bonuses and traits") : qsTr("Equipment"),
+                  features: qsTr("Features"), spells: qsTr("Spells"), party: qsTr("Party"), log: qsTr("Session log"),
+                  settings: qsTr("Settings"), empty: qsTr("Characters"), wizard: qsTr("Level up"),
+                  builder: qsTr("New character") })[v] || ""
+    }
+    function go(page) { mode = mode === page && page !== "overview" ? "overview" : page }
     // What the window shows: the builder, a level-up, a character's
     // equipment, or the character.
     property string mode: "overview"
@@ -34,6 +55,7 @@ ApplicationWindow {
     readonly property string view: builder.active ? "builder" : backend.leveling ? "wizard"
                                    : mode === "party" ? "party"
                                    : mode === "log" ? "log"
+                                   : mode === "settings" ? "settings"
                                    : backend.current < 0 ? "empty" : mode === "extras" ? "equipment" : mode
     readonly property var page: view === "builder" ? builderView.loader.item
                               : view === "wizard" ? wizardLoader.item
@@ -41,11 +63,12 @@ ApplicationWindow {
                               : view === "features" ? featuresView
                               : view === "spells" ? spellsView
                               : view === "party" ? partyView
-                              : view === "log" ? sessionsView : null
+                              : view === "log" ? sessionsView
+                              : view === "settings" ? settingsView : null
     // Letter keys are off while a text field has the keyboard, or typing a
     // spell's name would roll hit points.
     readonly property bool typing: activeFocusItem instanceof TextInput || activeFocusItem instanceof TextEdit
-    readonly property bool asking: help.opened || quitDialog.opened || pictureView.opened || (equipmentView.picking === true) || overviewPage.asking || featuresView.asking || spellsView.asking || partyView.asking
+    readonly property bool asking: settingsView.capturing || pageMenu.opened || help.opened || quitDialog.opened || pictureView.opened || (equipmentView.picking === true) || overviewPage.asking || featuresView.asking || spellsView.asking || partyView.asking
     readonly property bool hasSheet: (character.pdf || "") !== ""
 
     function abilityName(key) {
@@ -133,7 +156,7 @@ ApplicationWindow {
     function back() {
         if (builder.active) builder.back()
         else if (backend.leveling) backend.back()
-        else if (view === "equipment" || view === "features" || view === "spells" || view === "party" || view === "log") mode = "overview"
+        else if (view === "equipment" || view === "features" || view === "spells" || view === "party" || view === "log" || view === "settings") mode = "overview"
         else backend.dismissNotice()
     }
     function newCharacter() {
@@ -149,8 +172,8 @@ ApplicationWindow {
         if (win.page && typeof win.page[name] === "function") win.page[name](argument)
     }
 
-    Shortcut { sequence: "?"; enabled: !win.typing; onActivated: help.opened ? help.close() : help.open() }
-    Shortcut { sequence: "Q"; enabled: !win.typing && !win.asking; onActivated: win.tryQuit() }
+    Shortcut { sequence: win.keys.help; enabled: !win.typing; onActivated: help.opened ? help.close() : help.open() }
+    Shortcut { sequence: win.keys.quit; enabled: !win.typing && !win.asking; onActivated: win.tryQuit() }
     // The new character's starting level.
     Shortcut {
         sequences: ["+", "="]
@@ -192,63 +215,66 @@ ApplicationWindow {
     Shortcut { sequence: "Shift+Right"; enabled: !win.typing && !win.asking && win.view === "equipment"; onActivated: win.call("adjust", win.rightToLeft ? -10 : 10) }
     Shortcut { sequence: "Return"; enabled: !win.typing && !win.asking; onActivated: win.page ? win.call("choose") : win.primary() }
     Shortcut { sequence: "Enter"; enabled: !win.typing && !win.asking; onActivated: win.page ? win.call("choose") : win.primary() }
-    Shortcut { sequence: "A"; enabled: !win.typing && backend.leveling && backend.stepName === "hp"; onActivated: backend.chooseHp("average") }
-    Shortcut { sequence: "R"; enabled: !win.typing && backend.leveling && backend.stepName === "hp"; onActivated: backend.chooseHp("roll") }
-    Shortcut { sequence: "R"; enabled: !win.typing && !win.asking && builder.active && builder.stepName === "abilities"; onActivated: builder.roll() }
-    Shortcut { sequence: "A"; enabled: !win.typing && !win.asking && win.view === "equipment"; onActivated: equipmentView.add() }
-    Shortcut { sequence: "A"; enabled: win.free && win.view === "features"; onActivated: featuresView.add() }
-    Shortcut { sequence: "V"; enabled: win.free && win.view === "features"; onActivated: featuresView.toggleHidden() }
+    Shortcut { sequence: win.keys.hpAverage; enabled: !win.typing && backend.leveling && backend.stepName === "hp"; onActivated: backend.chooseHp("average") }
+    Shortcut { sequence: win.keys.hpRoll; enabled: !win.typing && backend.leveling && backend.stepName === "hp"; onActivated: backend.chooseHp("roll") }
+    Shortcut { sequence: win.keys.rollAbilities; enabled: !win.typing && !win.asking && builder.active && builder.stepName === "abilities"; onActivated: builder.roll() }
+    Shortcut { sequence: win.keys.add; enabled: !win.typing && !win.asking && win.view === "equipment"; onActivated: equipmentView.add() }
+    Shortcut { sequence: win.keys.add; enabled: win.free && win.view === "features"; onActivated: featuresView.add() }
+    Shortcut { sequence: win.keys.filter; enabled: win.free && win.view === "features"; onActivated: featuresView.toggleHidden() }
     Shortcut { sequence: "Delete"; enabled: win.free && win.view === "features"; onActivated: featuresView.remove() }
     Shortcut { sequence: "Backspace"; enabled: win.free && win.view === "features"; onActivated: featuresView.remove() }
-    Shortcut { sequence: "E"; enabled: win.free && backend.current >= 0; onActivated: win.mode = win.mode === "equipment" ? "overview" : "equipment" }
-    Shortcut { sequence: "B"; enabled: win.free && backend.current >= 0; onActivated: win.mode = win.mode === "extras" ? "overview" : "extras" }
+    Shortcut { sequence: win.keys.equipment; enabled: win.free && backend.current >= 0; onActivated: win.mode = win.mode === "equipment" ? "overview" : "equipment" }
+    Shortcut { sequence: win.keys.extras; enabled: win.free && backend.current >= 0; onActivated: win.mode = win.mode === "extras" ? "overview" : "extras" }
     // F is the level-up's feat switch while levelling, and the features otherwise.
     Shortcut {
-        sequence: "F"
+        sequence: win.keys.features
         enabled: win.free && backend.current >= 0 && !backend.leveling && !builder.active
         onActivated: win.mode = win.mode === "features" ? "overview" : "features"
     }
-    Shortcut { sequence: "M"; enabled: win.free && backend.current >= 0; onActivated: win.mode = win.mode === "spells" ? "overview" : "spells" }
-    Shortcut { sequence: "A"; enabled: win.free && win.view === "spells"; onActivated: spellsView.add() }
-    Shortcut { sequence: "P"; enabled: win.free && win.view === "spells"; onActivated: spellsView.togglePrepared() }
-    Shortcut { sequence: "V"; enabled: win.free && win.view === "spells"; onActivated: spellsView.toggleOnlyPrepared() }
+    Shortcut { sequence: win.keys.spells; enabled: win.free && backend.current >= 0; onActivated: win.mode = win.mode === "spells" ? "overview" : "spells" }
+    Shortcut { sequence: win.keys.add; enabled: win.free && win.view === "spells"; onActivated: spellsView.add() }
+    Shortcut { sequence: win.keys.prepare; enabled: win.free && win.view === "spells"; onActivated: spellsView.togglePrepared() }
+    Shortcut { sequence: win.keys.filter; enabled: win.free && win.view === "spells"; onActivated: spellsView.toggleOnlyPrepared() }
     Shortcut { sequence: "Delete"; enabled: win.free && win.view === "spells"; onActivated: spellsView.remove() }
     Shortcut { sequence: "Backspace"; enabled: win.free && win.view === "spells"; onActivated: spellsView.remove() }
     // The party and the fight.
     Shortcut {
-        sequence: "P"
+        sequence: win.keys.party
         enabled: win.free && win.view !== "equipment" && win.view !== "spells"
         onActivated: win.mode = win.mode === "party" ? "overview" : "party"
     }
-    Shortcut { sequence: "Shift+Space"; enabled: win.free && win.view === "party"; onActivated: partyView.previousTurn() }
+    Shortcut { sequence: win.keys.previousTurn; enabled: win.free && win.view === "party"; onActivated: partyView.previousTurn() }
     // The session log.
-    Shortcut { sequence: "J"; enabled: win.free; onActivated: win.mode = win.mode === "log" ? "overview" : "log" }
-    Shortcut { sequence: "A"; enabled: win.free && win.view === "log"; onActivated: sessionsView.focusNote() }
+    Shortcut { sequence: win.keys.log; enabled: win.free; onActivated: win.go("log") }
+    Shortcut { sequence: win.keys.settings; enabled: win.free; onActivated: win.go("settings") }
+    Shortcut { sequence: "Delete"; enabled: win.free && win.view === "settings"; onActivated: settingsView.remove() }
+    Shortcut { sequence: "Backspace"; enabled: win.free && win.view === "settings"; onActivated: settingsView.remove() }
+    Shortcut { sequence: win.keys.add; enabled: win.free && win.view === "log"; onActivated: sessionsView.focusNote() }
     Shortcut { sequence: "Delete"; enabled: win.free && win.view === "log"; onActivated: sessionsView.remove() }
     Shortcut { sequence: "Backspace"; enabled: win.free && win.view === "log"; onActivated: sessionsView.remove() }
-    Shortcut { sequences: [StandardKey.Undo]; enabled: win.free && win.view === "log"; onActivated: backend.sessionLog.restore() }
-    Shortcut { sequence: "A"; enabled: win.free && win.view === "party"; onActivated: partyView.addMonsters() }
-    Shortcut { sequence: "R"; enabled: win.free && win.view === "party"; onActivated: backend.encounter.rollInitiative() }
-    Shortcut { sequence: "H"; enabled: win.free && win.view === "party"; onActivated: partyView.focusHp() }
-    Shortcut { sequence: "K"; enabled: win.free && win.view === "party"; onActivated: partyView.openConditions() }
+    Shortcut { sequence: win.keys.restore; enabled: win.free && win.view === "log"; onActivated: backend.sessionLog.restore() }
+    Shortcut { sequence: win.keys.add; enabled: win.free && win.view === "party"; onActivated: partyView.addMonsters() }
+    Shortcut { sequence: win.keys.rollInitiative; enabled: win.free && win.view === "party"; onActivated: backend.encounter.rollInitiative() }
+    Shortcut { sequence: win.keys.hp; enabled: win.free && win.view === "party"; onActivated: partyView.focusHp() }
+    Shortcut { sequence: win.keys.conditions; enabled: win.free && win.view === "party"; onActivated: partyView.openConditions() }
     Shortcut { sequence: "Delete"; enabled: win.free && win.view === "party"; onActivated: partyView.removeChosen() }
     Shortcut { sequence: "Backspace"; enabled: win.free && win.view === "party"; onActivated: partyView.removeChosen() }
     // Ctrl+P prints what's in view: the spells as cards, or the character.
     Shortcut {
-        sequence: "Ctrl+P"
+        sequence: win.keys.print
         enabled: !win.asking && !builder.active && !backend.leveling && backend.current >= 0
                  && backend.loading.indexOf("card") < 0 && backend.loading.indexOf("spellcards") < 0
         onActivated: win.view === "spells" ? spellsView.printCards() : backend.makeCard()
     }
-    Shortcut { sequence: "N"; enabled: win.free; onActivated: win.newCharacter() }
-    Shortcut { sequence: "I"; enabled: win.free; onActivated: backend.addFromPdf() }
-    Shortcut { sequence: "H"; enabled: win.free && win.view === "overview" && backend.current >= 0; onActivated: overviewPage.focusHp() }
-    Shortcut { sequence: "X"; enabled: win.free && win.view === "overview" && backend.current >= 0; onActivated: overviewPage.focusXp() }
-    Shortcut { sequence: "L"; enabled: win.free && backend.current >= 0; onActivated: backend.longRest() }
-    Shortcut { sequence: "D"; enabled: win.free && win.view === "overview" && overviewPage.down; onActivated: overviewPage.rollDeathSave() }
-    Shortcut { sequence: "K"; enabled: win.free && win.view === "overview" && backend.current >= 0; onActivated: overviewPage.openConditions() }
-    Shortcut { sequence: "C"; enabled: !win.typing && !win.asking; onActivated: backend.listOpen = !backend.listOpen }
-    Shortcut { sequence: "R"; enabled: win.free && win.view === "overview" && backend.current >= 0; onActivated: overviewPage.openShortRest() }
+    Shortcut { sequence: win.keys.newCharacter; enabled: win.free; onActivated: win.newCharacter() }
+    Shortcut { sequence: win.keys.addFromPdf; enabled: win.free; onActivated: backend.addFromPdf() }
+    Shortcut { sequence: win.keys.hp; enabled: win.free && win.view === "overview" && backend.current >= 0; onActivated: overviewPage.focusHp() }
+    Shortcut { sequence: win.keys.xp; enabled: win.free && win.view === "overview" && backend.current >= 0; onActivated: overviewPage.focusXp() }
+    Shortcut { sequence: win.keys.longRest; enabled: win.free && backend.current >= 0; onActivated: backend.longRest() }
+    Shortcut { sequence: win.keys.deathSave; enabled: win.free && win.view === "overview" && overviewPage.down; onActivated: overviewPage.rollDeathSave() }
+    Shortcut { sequence: win.keys.conditions; enabled: win.free && win.view === "overview" && backend.current >= 0; onActivated: overviewPage.openConditions() }
+    Shortcut { sequence: win.keys.characters; enabled: !win.typing && !win.asking; onActivated: backend.listOpen = !backend.listOpen }
+    Shortcut { sequence: win.keys.shortRest; enabled: win.free && win.view === "overview" && backend.current >= 0; onActivated: overviewPage.openShortRest() }
     // 1 to 9 use one of the character's first nine resources.
     Instantiator {
         model: 9
@@ -259,21 +285,21 @@ ApplicationWindow {
             onActivated: overviewPage.useResource(index)
         }
     }
-    Shortcut { sequence: "G"; enabled: win.free && backend.guideUrl !== ""; onActivated: backend.openGuide() }
-    Shortcut { sequence: "S"; enabled: win.free && backend.current >= 0 && backend.loading.indexOf("fill") < 0; onActivated: backend.makeSheet() }
-    Shortcut { sequence: "W"; enabled: win.free && win.hasSheet && backend.loading.indexOf("apply") < 0; onActivated: backend.writeEquipment() }
-    Shortcut { sequence: "T"; enabled: win.free && win.view === "equipment"; onActivated: equipmentView.attune() }
-    Shortcut { sequence: "P"; enabled: win.free && win.view === "equipment"; onActivated: equipmentView.toggleProficient() }
+    Shortcut { sequence: win.keys.guide; enabled: win.free && backend.guideUrl !== ""; onActivated: backend.openGuide() }
+    Shortcut { sequence: win.keys.makeSheet; enabled: win.free && backend.current >= 0 && backend.loading.indexOf("fill") < 0; onActivated: backend.makeSheet() }
+    Shortcut { sequence: win.keys.writeSheet; enabled: win.free && win.hasSheet && backend.loading.indexOf("apply") < 0; onActivated: backend.writeEquipment() }
+    Shortcut { sequence: win.keys.attune; enabled: win.free && win.view === "equipment"; onActivated: equipmentView.attune() }
+    Shortcut { sequence: win.keys.proficient; enabled: win.free && win.view === "equipment"; onActivated: equipmentView.toggleProficient() }
     Shortcut { sequence: "Delete"; enabled: win.free && win.view === "equipment"; onActivated: equipmentView.remove() }
     Shortcut { sequence: "Backspace"; enabled: win.free && win.view === "equipment"; onActivated: equipmentView.remove() }
     Shortcut {
-        sequence: "F"
+        sequence: win.keys.featToggle
         enabled: !win.typing && backend.stepName === "asi"
         onActivated: backend.setAsiMode(backend.choices.asiMode === "feat" ? "scores" : "feat")
     }
-    Shortcut { sequence: "/"; enabled: !win.typing && (backend.leveling || builder.active || win.view === "features" || win.view === "spells"); onActivated: win.call("focusSearch") }
-    Shortcut { sequence: "O"; enabled: win.free && win.hasSheet; onActivated: backend.openSheet() }
-    Shortcut { sequence: "V"; enabled: win.free && backend.current >= 0 && win.view !== "features" && win.view !== "spells"; onActivated: pictureView.open() }
+    Shortcut { sequence: win.keys.search; enabled: !win.typing && (backend.leveling || builder.active || win.view === "features" || win.view === "spells"); onActivated: win.call("focusSearch") }
+    Shortcut { sequence: win.keys.openSheet; enabled: win.free && win.hasSheet; onActivated: backend.openSheet() }
+    Shortcut { sequence: win.keys.pictures; enabled: win.free && backend.current >= 0 && win.view !== "features" && win.view !== "spells"; onActivated: pictureView.open() }
 
     // Right-to-left languages mirror the window; the Translator sets the
     // application's layout direction.
@@ -315,7 +341,7 @@ ApplicationWindow {
                         }
                         Button {
                             objectName: "hideListButton"
-                            text: qsTr("Hide  (C)")
+                            text: (qsTr("Hide") + win.hint("characters"))
                             flat: true
                             font.pixelSize: 12
                             Material.roundedScale: theme.radius
@@ -414,7 +440,7 @@ ApplicationWindow {
                     anchors.right: parent.right
                     anchors.leftMargin: 12
                     anchors.rightMargin: 12
-                    text: qsTr("Add from PDF  (I)")
+                    text: (qsTr("Add from PDF") + win.hint("addFromPdf"))
                     flat: true
                     enabled: !builder.active && !backend.leveling
                     Material.roundedScale: theme.radius
@@ -428,7 +454,7 @@ ApplicationWindow {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.margins: 12
-                    text: qsTr("New character  (N)")
+                    text: (qsTr("New character") + win.hint("newCharacter"))
                     flat: true
                     enabled: !builder.active && !backend.leveling
                     Material.roundedScale: theme.radius
@@ -455,14 +481,41 @@ ApplicationWindow {
                 ColumnLayout {
                     anchors.fill: parent
                     anchors.margins: 28
+                    anchors.topMargin: 10
                     spacing: 18
+
+                    // The page menu: every page, the settings, help and
+                    // quitting, a click away.
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        Button {
+                            id: pageMenuButton
+                            objectName: "pageMenuButton"
+                            text: "☰  " + win.pageName(win.view) + "  ▾"
+                            flat: true
+                            Material.roundedScale: theme.radius
+                            focusPolicy: Qt.NoFocus
+                            onClicked: pageMenu.opened ? pageMenu.close() : pageMenu.popup(pageMenuButton, 0, pageMenuButton.height)
+                        }
+                        Item { Layout.fillWidth: true }
+                        Button {
+                            objectName: "showListButton"
+                            visible: !backend.listOpen
+                            text: qsTr("Characters") + win.hint("characters")
+                            flat: true
+                            Material.roundedScale: theme.radius
+                            focusPolicy: Qt.NoFocus
+                            onClicked: backend.listOpen = true
+                        }
+                    }
 
                     // The character's name and where its sheet is, with the
                     // page's buttons beside it, or under it when it's narrow.
                     GridLayout {
                         id: header
                         Layout.fillWidth: true
-                        visible: backend.current >= 0 && !builder.active && win.view !== "party" && win.view !== "log"
+                        visible: backend.current >= 0 && !builder.active && win.view !== "party" && win.view !== "log" && win.view !== "settings"
                         columns: width >= actions.rowWidth + (backend.listOpen ? 280 : 420) ? 2 : 1
                         rowSpacing: 8
                         columnSpacing: 16
@@ -470,15 +523,6 @@ ApplicationWindow {
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 12
-                            Button {
-                                objectName: "showListButton"
-                                visible: !backend.listOpen
-                                text: qsTr("Characters  (C)")
-                                flat: true
-                                Material.roundedScale: theme.radius
-                                focusPolicy: Qt.NoFocus
-                                onClicked: backend.listOpen = true
-                            }
                             // The portrait: a click (or V) shows the pictures.
                             Portrait {
                                 objectName: "headerPortrait"
@@ -492,7 +536,7 @@ ApplicationWindow {
                                     onClicked: pictureView.open()
                                 }
                                 ToolTip.visible: portraitHover.hovered
-                                ToolTip.text: qsTr("Pictures  (V)")
+                                ToolTip.text: (qsTr("Pictures") + win.hint("pictures"))
                                 ToolTip.delay: 600
                                 HoverHandler { id: portraitHover }
                             }
@@ -536,7 +580,7 @@ ApplicationWindow {
                             Button {
                                 objectName: "equipmentButton"
                                 visible: !backend.leveling && win.view === "equipment"
-                                text: win.mode === "equipment" ? qsTr("Bonuses and traits  (B)") : qsTr("Equipment  (E)")
+                                text: win.mode === "equipment" ? (qsTr("Bonuses and traits") + win.hint("extras")) : (qsTr("Equipment") + win.hint("equipment"))
                                 flat: true
                                 Material.roundedScale: theme.radius
                                 focusPolicy: Qt.NoFocus
@@ -544,15 +588,25 @@ ApplicationWindow {
                             }
                             Button {
                                 visible: !backend.leveling && (win.view === "equipment" || win.view === "features" || win.view === "spells")
-                                text: qsTr("Character  (Esc)")
+                                text: (qsTr("Character") + win.fixedHint("Esc"))
                                 flat: true
                                 Material.roundedScale: theme.radius
                                 focusPolicy: Qt.NoFocus
                                 onClicked: win.mode = "overview"
                             }
                             Button {
+                                objectName: "writeSheetButton"
+                                visible: !backend.leveling && win.view === "equipment" && win.hasSheet
+                                enabled: backend.loading.indexOf("apply") < 0
+                                text: qsTr("Write to the sheet") + win.hint("writeSheet")
+                                flat: true
+                                Material.roundedScale: theme.radius
+                                focusPolicy: Qt.NoFocus
+                                onClicked: backend.writeEquipment()
+                            }
+                            Button {
                                 visible: (win.character.pdf || "") !== ""
-                                text: qsTr("Open sheet")
+                                text: qsTr("Open sheet") + win.hint("openSheet")
                                 flat: true
                                 Material.roundedScale: theme.radius
                                 focusPolicy: Qt.NoFocus
@@ -564,7 +618,7 @@ ApplicationWindow {
                     StackLayout {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        currentIndex: ({ empty: 0, overview: 1, wizard: 2, equipment: 3, builder: 4, features: 5, spells: 6, party: 7, log: 8 })[win.view]
+                        currentIndex: ({ empty: 0, overview: 1, wizard: 2, equipment: 3, builder: 4, features: 5, spells: 6, party: 7, log: 8, settings: 9 })[win.view]
 
                         // No characters: say where they come from.
                         Item {
@@ -583,7 +637,7 @@ ApplicationWindow {
                                 Label {
                                     Layout.fillWidth: true
                                     horizontalAlignment: Text.AlignHCenter
-                                    text: qsTr("Make one with N, or add one from their PDF sheet with I. They're kept in Documents/Omasheet, together with their sheets.")
+                                    text: (win.mouseMode ? qsTr("Make one with New character, or add one from their PDF sheet with Add from PDF. They're kept in Documents/Omasheet, together with their sheets.") : qsTr("Make one with %1, or add one from their PDF sheet with %2. They're kept in Documents/Omasheet, together with their sheets.").arg(win.k("newCharacter")).arg(win.k("addFromPdf")))
                                     color: win.subtle
                                     wrapMode: Text.Wrap
                                 }
@@ -622,6 +676,10 @@ ApplicationWindow {
 
                         Sessions {
                             id: sessionsView
+                        }
+
+                        AppSettings {
+                            id: settingsView
                         }
                     }
 
@@ -664,6 +722,35 @@ ApplicationWindow {
 
     Picture { id: pictureView }
 
+    Menu {
+        id: pageMenu
+        objectName: "pageMenu"
+        Material.roundedScale: theme.radius
+        background: Rectangle {
+            implicitWidth: 300
+            color: win.surface
+            border.color: theme.colors.selection
+            radius: Math.min(4, theme.radius)
+        }
+        readonly property bool busy: builder.active || backend.leveling
+        readonly property bool someone: backend.current >= 0 && !busy
+        MenuItem { text: qsTr("Character") + win.fixedHint("Esc"); enabled: pageMenu.someone; font.bold: win.view === "overview"; onTriggered: win.mode = "overview" }
+        MenuItem { text: qsTr("Equipment") + win.hint("equipment"); enabled: pageMenu.someone; font.bold: win.mode === "equipment"; onTriggered: win.mode = "equipment" }
+        MenuItem { text: qsTr("Bonuses and traits") + win.hint("extras"); enabled: pageMenu.someone; font.bold: win.mode === "extras"; onTriggered: win.mode = "extras" }
+        MenuItem { text: qsTr("Features") + win.hint("features"); enabled: pageMenu.someone; font.bold: win.view === "features"; onTriggered: win.mode = "features" }
+        MenuItem { text: qsTr("Spells") + win.hint("spells"); enabled: pageMenu.someone; font.bold: win.view === "spells"; onTriggered: win.mode = "spells" }
+        MenuSeparator { }
+        MenuItem { text: qsTr("Party") + win.hint("party"); enabled: !pageMenu.busy; font.bold: win.view === "party"; onTriggered: win.mode = "party" }
+        MenuItem { text: qsTr("Session log") + win.hint("log"); enabled: !pageMenu.busy; font.bold: win.view === "log"; onTriggered: win.mode = "log" }
+        MenuSeparator { }
+        MenuItem { text: qsTr("New character") + win.hint("newCharacter"); enabled: !pageMenu.busy; onTriggered: win.newCharacter() }
+        MenuItem { text: qsTr("Add from PDF") + win.hint("addFromPdf"); enabled: !pageMenu.busy; onTriggered: backend.addFromPdf() }
+        MenuSeparator { }
+        MenuItem { text: qsTr("Settings") + win.hint("settings"); enabled: !pageMenu.busy; font.bold: win.view === "settings"; onTriggered: win.mode = "settings" }
+        MenuItem { text: qsTr("Keyboard shortcuts") + win.hint("help"); onTriggered: help.open() }
+        MenuItem { text: qsTr("Quit") + win.hint("quit"); onTriggered: win.tryQuit() }
+    }
+
     Popup {
         id: help
         objectName: "help"
@@ -697,45 +784,46 @@ ApplicationWindow {
                     { keys: "↑ ↓", action: qsTr("Choose a character, or move through a list") },
                     { keys: "Enter", action: qsTr("Pick what's highlighted in a list") },
                     { keys: "← →", action: qsTr("Lower or raise the highlighted value") },
-                    { keys: "A  R", action: qsTr("Take the average hit points, or roll them") },
-                    { keys: "F", action: qsTr("Switch between ability scores and a feat") },
-                    { keys: "/", action: qsTr("Search the list") },
-                    { keys: "O", action: qsTr("Open the character's sheet") },
-                    { keys: "V", action: qsTr("The character's pictures: portrait and full picture") },
-                    { keys: "?", action: qsTr("Show or hide the shortcuts") },
-                    { keys: "C", action: qsTr("Hide or show the character list") },
-                    { keys: "F", action: qsTr("The character's features, and what they do") },
-                    { keys: "V", action: qsTr("On the features: show or leave out the hidden ones") },
-                    { keys: "M", action: qsTr("The character's spells, with their slots") },
-                    { keys: "P", action: qsTr("The party, and the fight in initiative order") },
-                    { keys: "J", action: qsTr("The session log: what happened, session by session") },
-                    { keys: "A  Enter  Del", action: qsTr("In the log: write a note, title a session, or remove a line") },
-                    { keys: "Ctrl+Z", action: qsTr("In the log: put back the line just removed") },
-                    { keys: "Ctrl+P", action: qsTr("Make a printable card of the character, or on the spells, a card for each spell") },
-                    { keys: "Space  ⇧Space", action: qsTr("In a fight: the next turn, or back one") },
-                    { keys: "A  R", action: qsTr("In the party: add monsters, or roll the initiative still missing") },
-                    { keys: "Enter  H  K", action: qsTr("In the party: type the initiative, hit points or conditions of the highlighted one") },
-                    { keys: "Enter  P", action: qsTr("On the spells: cast the highlighted one, or prepare it") },
-                    { keys: "Q", action: qsTr("Quit") },
-                    { keys: "N", action: qsTr("Make a new character") },
-                    { keys: "I", action: qsTr("Add a character from their PDF sheet") },
-                    { keys: "H", action: qsTr("Hit points: damage, healing, temporary") },
-                    { keys: "X", action: qsTr("Give XP, or set a milestone level") },
-                    { keys: "L", action: qsTr("Long rest: hit points, hit dice and resources back") },
-                    { keys: "R", action: qsTr("Short rest: spend hit dice, and resources come back") },
+                    { keys: win.k("hpAverage", "hpRoll"), action: qsTr("Take the average hit points, or roll them") },
+                    { keys: win.k("featToggle"), action: qsTr("Switch between ability scores and a feat") },
+                    { keys: win.k("search"), action: qsTr("Search the list") },
+                    { keys: win.k("openSheet"), action: qsTr("Open the character's sheet") },
+                    { keys: win.k("pictures"), action: qsTr("The character's pictures: portrait and full picture") },
+                    { keys: win.k("help"), action: qsTr("Show or hide the shortcuts") },
+                    { keys: win.k("characters"), action: qsTr("Hide or show the character list") },
+                    { keys: win.k("features"), action: qsTr("The character's features, and what they do") },
+                    { keys: win.k("filter"), action: qsTr("On the features: show or leave out the hidden ones") },
+                    { keys: win.k("spells"), action: qsTr("The character's spells, with their slots") },
+                    { keys: win.k("party"), action: qsTr("The party, and the fight in initiative order") },
+                    { keys: win.k("log"), action: qsTr("The session log: what happened, session by session") },
+                    { keys: win.k("add") + "  Enter  Del", action: qsTr("In the log: write a note, title a session, or remove a line") },
+                    { keys: win.k("restore"), action: qsTr("In the log: put back the line just removed") },
+                    { keys: win.k("print"), action: qsTr("Make a printable card of the character, or on the spells, a card for each spell") },
+                    { keys: "Space  " + win.k("previousTurn"), action: qsTr("In a fight: the next turn, or back one") },
+                    { keys: win.k("add", "rollInitiative"), action: qsTr("In the party: add monsters, or roll the initiative still missing") },
+                    { keys: "Enter  " + win.k("hp", "conditions"), action: qsTr("In the party: type the initiative, hit points or conditions of the highlighted one") },
+                    { keys: "Enter  " + win.k("prepare"), action: qsTr("On the spells: cast the highlighted one, or prepare it") },
+                    { keys: win.k("quit"), action: qsTr("Quit") },
+                    { keys: win.k("settings"), action: qsTr("Settings: keyboard or mouse, and the keys") },
+                    { keys: win.k("newCharacter"), action: qsTr("Make a new character") },
+                    { keys: win.k("addFromPdf"), action: qsTr("Add a character from their PDF sheet") },
+                    { keys: win.k("hp"), action: qsTr("Hit points: damage, healing, temporary") },
+                    { keys: win.k("xp"), action: qsTr("Give XP, or set a milestone level") },
+                    { keys: win.k("longRest"), action: qsTr("Long rest: hit points, hit dice and resources back") },
+                    { keys: win.k("shortRest"), action: qsTr("Short rest: spend hit dice, and resources come back") },
                     { keys: "1–9", action: qsTr("Use one of a resource, such as Second Wind") },
-                    { keys: "D", action: qsTr("At 0 hit points: roll a death save") },
-                    { keys: "K", action: qsTr("Conditions and exhaustion") },
-                    { keys: "E", action: qsTr("Equipment, and back") },
-                    { keys: "B", action: qsTr("Bonuses, feats, proficiencies and traits") },
-                    { keys: "A", action: qsTr("Add to the page: gear, a feat, proficiency or trait, or a feature") },
+                    { keys: win.k("deathSave"), action: qsTr("At 0 hit points: roll a death save") },
+                    { keys: win.k("conditions"), action: qsTr("Conditions and exhaustion") },
+                    { keys: win.k("equipment"), action: qsTr("Equipment, and back") },
+                    { keys: win.k("extras"), action: qsTr("Bonuses, feats, proficiencies and traits") },
+                    { keys: win.k("add"), action: qsTr("Add to the page: gear, a feat, proficiency or trait, or a feature") },
                     { keys: "Del", action: qsTr("Remove the highlighted item, or hide a sheet's feature") },
-                    { keys: "P", action: qsTr("Proficient with the highlighted weapon, or not") },
-                    { keys: "T", action: qsTr("Attune to the highlighted magic item, or end it") },
+                    { keys: win.k("proficient"), action: qsTr("Proficient with the highlighted weapon, or not") },
+                    { keys: win.k("attune"), action: qsTr("Attune to the highlighted magic item, or end it") },
                     { keys: "⇧ ← →", action: qsTr("Change coins by 10") },
-                    { keys: "W", action: qsTr("Write equipment to the sheet") },
-                    { keys: "S", action: qsTr("Make a fresh printable sheet") },
-                    { keys: "G", action: qsTr("Open rpgbot.net's guide to the class") }
+                    { keys: win.k("writeSheet"), action: qsTr("Write equipment to the sheet") },
+                    { keys: win.k("makeSheet"), action: qsTr("Make a fresh printable sheet") },
+                    { keys: win.k("guide"), action: qsTr("Open rpgbot.net's guide to the class") }
                 ]
                 delegate: RowLayout {
                     required property var modelData

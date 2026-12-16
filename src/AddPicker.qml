@@ -273,7 +273,7 @@ Popup {
             Label {
                 Layout.fillWidth: true
                 text: picker.custom ? qsTr("Give a gun the firearm property, and Firearms training counts for it.")
-                                    : qsTr("↑ ↓ to choose, Enter to add, Esc to close")
+                                    : (win.mouseMode ? "" : qsTr("↑ ↓ to choose, Enter to add, Esc to close"))
                 color: win.subtle
                 font.pixelSize: 12
                 wrapMode: Text.Wrap

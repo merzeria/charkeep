@@ -182,7 +182,7 @@ Item {
                         textFormat: Text.PlainText
                         text: {
                             const n = backend.notice
-                            if (n.kind === "created") return qsTr("Press E for what they carry, or S to make a printable sheet, which becomes their sheet.")
+                            if (n.kind === "created") return (win.mouseMode ? qsTr("Equipment has what they carry, and Printable sheet makes one, which becomes their sheet.") : qsTr("Press %1 for what they carry, or %2 to make a printable sheet, which becomes their sheet.").arg(win.k("equipment")).arg(win.k("makeSheet")))
                             if (n.kind === "imported") return n.copied ? qsTr("Their sheet is copied to %1, and the copy is the one Omasheet writes to. The original is left as it was.").arg(n.path)
                                                                        : qsTr("Their sheet is %1.").arg(n.path)
                             if (n.kind === "applied") return qsTr("Attacks, Armor Class, gear, coins and attunement. The previous version is kept beside it as %1.").arg(win.fileName(n.path) + ".bak")
@@ -270,7 +270,7 @@ Item {
                         Layout.fillWidth: true
                         Layout.maximumWidth: 420
                         property bool bad: false
-                        placeholderText: overview.character.milestone ? qsTr("Set the level  (X)") : qsTr("Give XP  (X)")
+                        placeholderText: overview.character.milestone ? (qsTr("Set the level") + win.hint("xp")) : (qsTr("Give XP") + win.hint("xp"))
                         Material.roundedScale: theme.radius
                         Material.accent: bad ? theme.colors.red : theme.accent
                         onTextEdited: bad = false
@@ -420,7 +420,7 @@ Item {
                             Button {
                                 objectName: "deathSaveButton"
                                 visible: !overview.stable && !overview.dead
-                                text: qsTr("Roll a death save  (D)")
+                                text: (qsTr("Roll a death save") + win.hint("deathSave"))
                                 flat: true
                                 Material.roundedScale: theme.radius
                                 focusPolicy: Qt.NoFocus
@@ -455,7 +455,7 @@ Item {
                             Layout.fillWidth: true
                             Layout.maximumWidth: 420
                             property bool bad: false
-                            placeholderText: qsTr("Damage or healing  (H)")
+                            placeholderText: (qsTr("Damage or healing") + win.hint("hp"))
                             Material.roundedScale: theme.radius
                             Material.accent: bad ? theme.colors.red : theme.accent
                             onTextEdited: bad = false
@@ -469,14 +469,14 @@ Item {
                             }
                         }
                         Button {
-                            text: qsTr("Short rest  (R)")
+                            text: (qsTr("Short rest") + win.hint("shortRest"))
                             flat: true
                             Material.roundedScale: theme.radius
                             focusPolicy: Qt.NoFocus
                             onClicked: overview.openShortRest()
                         }
                         Button {
-                            text: qsTr("Long rest  (L)")
+                            text: (qsTr("Long rest") + win.hint("longRest"))
                             flat: true
                             Material.roundedScale: theme.radius
                             focusPolicy: Qt.NoFocus
@@ -517,7 +517,7 @@ Item {
                         }
                         Button {
                             objectName: "conditionsButton"
-                            text: qsTr("Change  (K)")
+                            text: (qsTr("Change") + win.hint("conditions"))
                             flat: true
                             Material.roundedScale: theme.radius
                             focusPolicy: Qt.NoFocus
@@ -529,7 +529,7 @@ Item {
                         visible: overview.conditions.length === 0 && overview.exhaustion === 0
                         color: win.subtle
                         wrapMode: Text.Wrap
-                        text: qsTr("None. K adds one, such as Poisoned or Prone, or a level of exhaustion.")
+                        text: (win.mouseMode ? qsTr("None. Change adds one, such as Poisoned or Prone, or a level of exhaustion.") : qsTr("None. %1 adds one, such as Poisoned or Prone, or a level of exhaustion.").arg(win.k("conditions")))
                     }
                     Repeater {
                         model: overview.conditions.concat(overview.exhaustion > 0 ? ["@exhaustion"] : [])
@@ -683,14 +683,14 @@ Item {
                 Layout.fillWidth: true
                 spacing: 8
                 Button {
-                    text: qsTr("Equipment  (E)")
+                    text: (qsTr("Equipment") + win.hint("equipment"))
                     flat: true
                     Material.roundedScale: theme.radius
                     focusPolicy: Qt.NoFocus
                     onClicked: win.mode = "equipment"
                 }
                 Button {
-                    text: qsTr("Bonuses and traits  (B)")
+                    text: (qsTr("Bonuses and traits") + win.hint("extras"))
                     flat: true
                     Material.roundedScale: theme.radius
                     focusPolicy: Qt.NoFocus
@@ -698,7 +698,7 @@ Item {
                 }
                 Button {
                     objectName: "spellsButton"
-                    text: qsTr("Spells  (M)")
+                    text: (qsTr("Spells") + win.hint("spells"))
                     flat: true
                     Material.roundedScale: theme.radius
                     focusPolicy: Qt.NoFocus
@@ -706,7 +706,7 @@ Item {
                 }
                 Button {
                     objectName: "featuresButton"
-                    text: qsTr("Features  (F)")
+                    text: (qsTr("Features") + win.hint("features"))
                     flat: true
                     Material.roundedScale: theme.radius
                     focusPolicy: Qt.NoFocus
@@ -714,7 +714,7 @@ Item {
                 }
                 Button {
                     objectName: "sheetButton"
-                    text: backend.loading.indexOf("fill") >= 0 ? qsTr("Making the sheet…") : qsTr("Printable sheet  (S)")
+                    text: backend.loading.indexOf("fill") >= 0 ? qsTr("Making the sheet…") : (qsTr("Printable sheet") + win.hint("makeSheet"))
                     enabled: backend.loading.indexOf("fill") < 0
                     flat: true
                     Material.roundedScale: theme.radius
@@ -723,7 +723,7 @@ Item {
                 }
                 Button {
                     visible: backend.guideUrl !== ""
-                    text: qsTr("Class guide on rpgbot.net  (G)")
+                    text: (qsTr("Class guide on rpgbot.net") + win.hint("guide"))
                     flat: true
                     Material.roundedScale: theme.radius
                     focusPolicy: Qt.NoFocus
@@ -768,7 +768,7 @@ Item {
                 Label { text: qsTr("Sheet"); color: win.subtle }
                 Label {
                     Layout.fillWidth: true
-                    text: overview.character.pdf || qsTr("None linked. Press S to make a printable one, or I to add the character again from their own PDF.")
+                    text: overview.character.pdf || (win.mouseMode ? qsTr("None linked. Printable sheet makes one, or Add from PDF adds the character again from their own PDF.") : qsTr("None linked. Press %1 to make a printable one, or %2 to add the character again from their own PDF.").arg(win.k("makeSheet")).arg(win.k("addFromPdf")))
                     textFormat: Text.PlainText
                     wrapMode: Text.WrapAnywhere
                 }
@@ -883,7 +883,7 @@ Item {
                     anchors.rightMargin: 4
                     Label {
                         Layout.fillWidth: true
-                        text: qsTr("Exhaustion  (← →)")
+                        text: (qsTr("Exhaustion") + win.fixedHint("← →"))
                         font.bold: overview.exhaustion > 0
                     }
                     Button {

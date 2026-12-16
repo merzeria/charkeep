@@ -340,7 +340,7 @@ Popup {
                     }
                     Button {
                         objectName: "makeCardButton"
-                        text: qsTr("Printable card  (Ctrl+P)")
+                        text: (qsTr("Printable card") + win.hint("print"))
                         flat: true
                         enabled: backend.loading.indexOf("card") < 0
                         Material.roundedScale: theme.radius
@@ -438,7 +438,7 @@ Popup {
         }
             Button {
                 Layout.alignment: Qt.AlignRight
-                text: qsTr("Close  (Esc)")
+                text: (qsTr("Close") + win.fixedHint("Esc"))
                 flat: true
                 Material.roundedScale: theme.radius
                 focusPolicy: Qt.NoFocus

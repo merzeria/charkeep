@@ -45,7 +45,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
                 value: "+" + (step.plan.hpAverage || 0)
-                caption: qsTr("Take the average  (A)")
+                caption: (qsTr("Take the average") + win.hint("hpAverage"))
                 detail: qsTr("%1 on the die, plus %2").arg(Math.floor((step.plan.hitDie || 0) / 2) + 1).arg(win.signed(step.bonus))
                 chosen: step.hp.how === "average"
                 available: step.hp.how !== "roll"
@@ -56,7 +56,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
                 value: step.hp.how === "roll" ? "+" + step.hp.gain : "1d" + (step.plan.hitDie || 0) + (step.bonus ? win.signed(step.bonus) : "")
-                caption: step.hp.how === "roll" ? qsTr("Rolled") : qsTr("Roll for it  (R)")
+                caption: step.hp.how === "roll" ? qsTr("Rolled") : (qsTr("Roll for it") + win.hint("hpRoll"))
                 detail: step.hp.how === "roll"
                         ? qsTr("%1 on the d%2, plus %3. A roll stands once it's made.").arg(step.hp.face).arg(step.plan.hitDie).arg(win.signed(step.bonus))
                         : qsTr("Rolled once, with the system's random source.")

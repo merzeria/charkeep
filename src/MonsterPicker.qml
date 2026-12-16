@@ -239,7 +239,7 @@ Popup {
             }
             Label {
                 Layout.fillWidth: true
-                text: picker.problem !== "" ? picker.problem : qsTr("↑ ↓ to choose, Enter to add, Esc to close")
+                text: picker.problem !== "" ? picker.problem : (win.mouseMode ? "" : qsTr("↑ ↓ to choose, Enter to add, Esc to close"))
                 color: picker.problem !== "" ? theme.colors.red : win.subtle
                 font.pixelSize: 12
                 wrapMode: Text.Wrap

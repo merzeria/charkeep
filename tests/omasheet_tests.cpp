@@ -1,3 +1,5 @@
+#include <QJSValue>
+#include <QSettings>
 #include <QDir>
 #include <QFile>
 #include <QJsonArray>
@@ -19,6 +21,7 @@
 #include "builder.h"
 #include "encounter.h"
 #include "sessionlog.h"
+#include "settings.h"
 #include "character.h"
 #include "theme.h"
 #include "singleinstance.h"
@@ -1509,6 +1512,133 @@ private slots:
         QCOMPARE(log.sessions().first().toMap().value("title").toString(), QString("Docks"));
         QTest::keyClick(w.window, Qt::Key_Escape);
         QTRY_COMPARE(w.window->property("view").toString(), QString("overview"));
+        QVERIFY2(w.warnings.isEmpty(), qPrintable(w.warnings.join("\n")));
+    }
+
+    void settingsKeepKeysApart() {
+        QTemporaryDir dir;
+        const QString ini = dir.path() + "/settings.ini";
+        {
+            Settings settings(ini);
+            QVERIFY(!settings.mouseMode());
+            QCOMPARE(settings.keys().value("party").toString(), QString("P"));
+            // Taken where both work; fine where they don't meet.
+            QCOMPARE(settings.setKey("log", "E"), QString("equipment"));
+            QCOMPARE(settings.setKey("shortRest", "T"), QString());          // T attunes, but only on the equipment
+            QCOMPARE(settings.setKey("log", "Down"), QString("fixed"));
+            QCOMPARE(settings.setKey("log", "5"), QString("fixed"));
+            QCOMPARE(settings.setKey("log", "Ctrl+C"), QString("fixed"));
+            QCOMPARE(settings.setKey("log", ""), QString("empty"));
+            QCOMPARE(settings.setKey("log", "Ctrl+J"), QString());
+            QCOMPARE(settings.keyText("log"), QString("Ctrl+J"));
+            settings.setMouseMode(true);
+        }
+        {
+            Settings settings(ini);       // kept
+            QVERIFY(settings.mouseMode());
+            QCOMPARE(settings.keys().value("log").toString(), QString("Ctrl+J"));
+            QCOMPARE(settings.keys().value("shortRest").toString(), QString("T"));
+            // Back to R: and back to its own default, if another had it.
+            QCOMPARE(settings.setKey("attune", "Y"), QString());
+            settings.resetKey("shortRest");
+            QCOMPARE(settings.keys().value("shortRest").toString(), QString("R"));
+            settings.resetKeys();
+            QCOMPARE(settings.keys().value("log").toString(), QString("J"));
+            QCOMPARE(settings.keys().value("attune").toString(), QString("T"));
+        }
+        // Two keys swapped, one at a time, come back swapped.
+        {
+            Settings settings(ini);
+            QCOMPARE(settings.setKey("equipment", "Z"), QString());
+            QCOMPARE(settings.setKey("log", "E"), QString());
+            QCOMPARE(settings.setKey("equipment", "J"), QString());
+        }
+        QCOMPARE(Settings(ini).keys().value("log").toString(), QString("E"));
+        QCOMPARE(Settings(ini).keys().value("equipment").toString(), QString("J"));
+        // A file changed by hand into a clash keeps the defaults.
+        QSettings(ini, QSettings::IniFormat).setValue("keys/log", "M");
+        QCOMPARE(Settings(ini).keys().value("log").toString(), QString("J"));
+        QCOMPARE(Settings(ini).keys().value("equipment").toString(), QString("E"));
+        // The key pressed: ? is ?, even if Shift reached it; Shift+A stays.
+        QCOMPARE(Settings::sequenceFrom(Qt::Key_Question, Qt::ShiftModifier, "?"), QString("?"));
+        QCOMPARE(Settings::sequenceFrom(Qt::Key_A, Qt::ShiftModifier, "A"), QString("Shift+A"));
+        QCOMPARE(Settings::sequenceFrom(Qt::Key_Control, Qt::ControlModifier, ""), QString());
+        QCOMPARE(Settings::sequenceFrom(Qt::Key_K, Qt::ControlModifier, "\x0b"), QString("Ctrl+K"));
+    }
+
+    void settingsPageChangesKeysAndMode() {
+        Window w;
+        QVERIFY(QTest::qWaitForWindowExposed(w.window));
+        Settings &settings = *w.backend.settings();
+        // The page menu goes to the settings.
+        QObject *menu = w.window->findChild<QObject *>("pageMenu");
+        QVERIFY(menu);
+        QTest::keyClick(w.window, Qt::Key_Comma, Qt::ControlModifier);
+        QTRY_COMPARE(w.window->property("view").toString(), QString("settings"));
+        QObject *page = w.window->findChild<QObject *>("settingsView");
+        // Down to the log's key, Enter, and a new key: Y.
+        const QVariantList actions = settings.actions();
+        int log = 0;
+        while (actions.at(log).toMap().value("id") != "log")
+            ++log;
+        for (int i = 0; i < log; ++i)
+            QTest::keyClick(w.window, Qt::Key_Down);
+        QTest::keyClick(w.window, Qt::Key_Return);
+        QTRY_VERIFY(page->property("capturing").toBool());
+        QTest::keyClick(w.window, Qt::Key_E);              // the equipment's: refused
+        QVERIFY(!page->property("capturing").toBool());
+        QVERIFY(page->property("note").toString().contains("Equipment"));
+        QCOMPARE(settings.keys().value("log").toString(), QString("J"));
+        QTest::keyClick(w.window, Qt::Key_Return);
+        QTRY_VERIFY(page->property("capturing").toBool());
+        QTest::keyClick(w.window, Qt::Key_Y);
+        QCOMPARE(settings.keys().value("log").toString(), QString("Y"));
+        QCOMPARE(w.window->property("view").toString(), QString("settings"));   // taken, not acted on
+        // The new key works, the old one doesn't.
+        QTest::keyClick(w.window, Qt::Key_Escape);
+        QTRY_COMPARE(w.window->property("view").toString(), QString("overview"));
+        QTest::keyClick(w.window, Qt::Key_J);
+        QCOMPARE(w.window->property("view").toString(), QString("overview"));
+        QTest::keyClick(w.window, Qt::Key_Y);
+        QTRY_COMPARE(w.window->property("view").toString(), QString("log"));
+        // Delete on the settings puts it back.
+        QTest::keyClick(w.window, Qt::Key_Comma, Qt::ControlModifier);
+        QTRY_COMPARE(w.window->property("view").toString(), QString("settings"));
+        QCOMPARE(page->property("selected").toInt(), log);
+        QTest::keyClick(w.window, Qt::Key_Delete);
+        QCOMPARE(settings.keys().value("log").toString(), QString("J"));
+
+        // Mouse mode: no keys on the buttons.
+        QObject *show = w.window->findChild<QObject *>("addFromPdfButton");
+        QCOMPARE(show->property("text").toString(), QString("Add from PDF  (I)"));
+        settings.setMouseMode(true);
+        QCOMPARE(show->property("text").toString(), QString("Add from PDF"));
+        QVERIFY2(w.warnings.isEmpty(), qPrintable(w.warnings.join("\n")));
+    }
+
+    void rowMenuDoesWhatTheKeysDo() {
+        Window w;
+        QVERIFY(QTest::qWaitForWindowExposed(w.window));
+        w.backend.settings()->setMouseMode(true);
+        w.backend.selectId("mira");
+        w.backend.addSpell({{"name", "Mage Armor"}, {"level", 1}});
+        QTest::keyClick(w.window, Qt::Key_M);
+        QTRY_COMPARE(w.window->property("view").toString(), QString("spells"));
+        QObject *spells = w.window->findChild<QObject *>("spellsView");
+        QVariant result;
+        QVERIFY(QMetaObject::invokeMethod(spells, "rowActions", Q_RETURN_ARG(QVariant, result)));
+        const QJSValue list = result.value<QJSValue>();
+        QStringList texts;
+        QJSValue remove;
+        for (int i = 0; i < list.property("length").toInt(); ++i) {
+            texts << list.property(i).property("text").toString();
+            if (texts.last() == "Remove it")
+                remove = list.property(i).property("run");
+        }
+        QCOMPARE(texts, QStringList({"Cast it", "Prepare it", "Remove it"}));      // mouse mode: no keys
+        QVERIFY(remove.isCallable());
+        remove.call();
+        QTRY_VERIFY(w.backend.character().value("extras").toMap().value("spells").toList().isEmpty());
         QVERIFY2(w.warnings.isEmpty(), qPrintable(w.warnings.join("\n")));
     }
 

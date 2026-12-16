@@ -110,7 +110,15 @@ A character with several classes shows them as "Fighter 3 / Wizard 2", read that
 
 It works with the official fillable 5e sheet and with D&D Beyond's PDF exports. Characters without a sheet level up in the character list only. G opens rpgbot.net's guide to the character's class, for what to pick.
 
+## Mouse or keyboard
+
+Everything can be done either way. The menu at the top left (☰) goes to every page (the character, equipment, bonuses and traits, features, spells, the party and the session log), and has New character, Add from PDF, Settings, the shortcuts and Quit. A right-click on a row in a list shows what can be done with it: cast a spell or prepare it, remove an item or change its magic bonus, attune, hide a feature, take someone out of the fight.
+
+**Settings** (in the menu, or **Ctrl+,**) has the choice of **Keyboard** or **Mouse**. In mouse mode the buttons say only what they do, without their keys, the hints under the lists that name keys are left out, and each row has a **⋯** button for its menu; the keys still work. Below that, every key can be changed: choose the action (a click, or Enter) and press the new key, or Esc to keep it. A key another action already has on the same page is refused, saying which; *Reset* puts one back, *Reset all keys* the lot. The arrows, Enter, Esc, Space, Delete, 1–9 and copy and paste stay as they are. The settings are kept in `omasheet.ini` in the app's settings folder.
+
 ## Shortcuts
+
+These are the keys as they come; Settings changes them, and the buttons and **?** follow.
 
 | Key | Action |
 | --- | --- |
@@ -157,6 +165,7 @@ It works with the official fillable 5e sheet and with D&D Beyond's PDF exports. 
 | Enter, H, K | In the party: type the highlighted one's initiative, hit points or conditions |
 | Enter, P | On the spells: cast the highlighted one, or prepare it |
 | Q | Quit (asks first in the middle of a level-up or a new character) |
+| Ctrl+, | Settings: keyboard or mouse, and the keys |
 
 ## Where things come from
 

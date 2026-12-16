@@ -53,6 +53,15 @@ Item {
     function remove() {
         if (row.kind === "entry") log.remove(row.entry.n)
     }
+    // The highlighted line's menu: the ⋯ button or a right-click.
+    function rowActions() {
+        if (row.kind === "session")
+            return [{ text: qsTr("Give it a title") + win.fixedHint("Enter"), run: editTitle },
+                    { text: qsTr("Copy session"), run: copySession }]
+        if (row.kind === "entry")
+            return [{ text: qsTr("Remove the line") + win.fixedHint("Del"), run: remove }]
+        return []
+    }
     function copySession() {
         const s = row.session || (log.sessions.length > 0 ? log.sessions[0] : null)
         if (!s) return
@@ -192,6 +201,16 @@ Item {
                 radius: Math.min(4, theme.radius)
                 color: index === page.selected ? theme.colors.selection : "transparent"
                 TapHandler { onTapped: page.selected = line.index; onDoubleTapped: { page.selected = line.index; page.editTitle() } }
+                TapHandler { acceptedButtons: Qt.RightButton; onTapped: lineMenu.open(true) }
+                RowMenu {
+                    id: lineMenu
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: line.header ? 8 : (parent.height - height) / 2
+                    anchors.rightMargin: 4
+                    onOpening: page.selected = line.index
+                    actions: page.rowActions
+                }
 
                 // A session: its number, title and day.
                 ColumnLayout {
@@ -243,7 +262,7 @@ Item {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.leftMargin: 10
-                    anchors.rightMargin: 10
+                    anchors.rightMargin: 10 + lineMenu.width
                     spacing: 12
                     Label {
                         Layout.preferredWidth: 54
@@ -276,7 +295,7 @@ Item {
                 visible: list.count === 0
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
-                text: qsTr("Nothing yet. Damage and healing, XP, levels, conditions, rests, spells and fights are written here as they happen, from the app and the bar plugin alike. A writes a note of your own.")
+                text: (win.mouseMode ? qsTr("Nothing yet. Damage and healing, XP, levels, conditions, rests, spells and fights are written here as they happen, from the app and the bar plugin alike. Write a note of your own below.") : qsTr("Nothing yet. Damage and healing, XP, levels, conditions, rests, spells and fights are written here as they happen, from the app and the bar plugin alike. %1 writes a note of your own.").arg(win.k("add")))
                 color: win.subtle
             }
         }
@@ -293,7 +312,7 @@ Item {
             }
             Button {
                 objectName: "restoreLineButton"
-                text: qsTr("Put it back  (Ctrl+Z)")
+                text: (qsTr("Put it back") + win.hint("restore"))
                 flat: true
                 Material.roundedScale: theme.radius
                 focusPolicy: Qt.NoFocus
@@ -310,7 +329,7 @@ Item {
                 objectName: "sessionNoteField"
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
-                placeholderText: qsTr("Write what happened  (A)")
+                placeholderText: (qsTr("Write what happened") + win.hint("add"))
                 Material.roundedScale: theme.radius
                 Keys.onReturnPressed: { if (page.log.note(text)) { text = ""; page.selected = 0; list.positionViewAtBeginning() } }
                 Keys.onEnterPressed: { if (page.log.note(text)) { text = ""; page.selected = 0; list.positionViewAtBeginning() } }
@@ -318,7 +337,7 @@ Item {
             }
             Label {
                 visible: page.width >= 760
-                text: qsTr("Enter titles a session · Delete removes a line")
+                text: (win.mouseMode ? "" : qsTr("Enter titles a session · Delete removes a line"))
                 color: win.subtle
                 font.pixelSize: 12
             }
