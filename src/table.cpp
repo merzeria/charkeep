@@ -262,8 +262,11 @@ void Backend::shortRest(int dice, int rolled) {
             if (spent > 0 && rolled >= 0) {
                 healed = std::max(spent, rolled + spent * con);
             } else {
+                // Several classes: each die at its own size, largest first.
+                const QJsonArray sizes = derived.value("hitDiceList").toArray();
                 for (int i = 0; i < spent; ++i) {
-                    const int roll = int(QRandomGenerator::global()->bounded(1, die + 1));
+                    const int size = i < sizes.size() ? sizes[i].toInt() : die;
+                    const int roll = int(QRandomGenerator::global()->bounded(1, size + 1));
                     rolls << roll;
                     healed += std::max(1, roll + con);
                 }
@@ -405,7 +408,10 @@ void Backend::flushSheetWrites() {
         flushSheetWrites();
         return;
     }
-    QStringList args{"write", pdf, "--level", QString::number(sheetLevelOf(c)), "--class", c.value("className").toString()};
+    // Several classes go on the sheet written out, "Fighter 3 / Wizard 2".
+    const QJsonObject asJson = QJsonObject::fromVariantMap(c);
+    const QString classBox = Character::multiclassed(asJson) ? Character::classText(asJson) : c.value("className").toString();
+    QStringList args{"write", pdf, "--level", QString::number(sheetLevelOf(c)), "--class", classBox};
     if (c.value("milestone").toBool())
         args << "--milestone";
     else

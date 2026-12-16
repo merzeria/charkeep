@@ -84,6 +84,21 @@ QString knownStyle(const QString &name);
 QString styleText(const QString &name, const QString &rules);
 QStringList stylesOnSheet(const QJsonArray &sections);
 
+// Several classes: the list in build.classes, each {name, level, subclass},
+// first the character's own; a single class is a list of one. asClass() is
+// the character as though it had only that class, at that class's level,
+// for the rules written for one class (resources, slots, styles).
+QJsonArray classesOf(const QJsonObject &c);
+bool multiclassed(const QJsonObject &c);
+QJsonObject asClass(const QJsonObject &c, const QJsonObject &entry);
+// "Fighter 3 / Wizard 2", or the class's name alone.
+QString classText(const QJsonObject &c);
+// Armor or weapon training ("armor", "weapons") from every class: all of
+// the first's, and what multiclassing into each later one brings.
+QJsonArray classProficiencies(const QJsonObject &c, const QString &kind);
+// The abilities short of 13 that multiclassing into this class needs.
+QStringList missingForClass(const QString &className, const QHash<QString, int> &scores);
+
 // "+3" or "-1".
 QString signedText(int n);
 

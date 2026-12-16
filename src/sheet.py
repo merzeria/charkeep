@@ -8,6 +8,9 @@
   sheet.py plan    <pdf> --class NAME --rules 2014|2024 --from N --to N
   sheet.py levelup <pdf> --class NAME --rules 2014|2024 --from N --to N
                    [--hp-gain N] [--xp N | --milestone] [--choices JSON]
+                   [--class-text "Fighter 3 / Wizard 2" --total N]
+                   (--from and --to are the levels of the class levelled;
+                   --total is the character's, for the proficiency bonus)
   sheet.py subclasses <class> --rules 2014|2024
   sheet.py features   <link or name> --class NAME --rules 2014|2024
   sheet.py feats      - --rules 2014|2024
@@ -253,6 +256,18 @@ def split_class_level(text):
     if m:
         return m.group(1).strip(), int(m.group(2))
     return text, None
+
+
+def split_classes(text):
+    """'Fighter 3 / Wizard 2' -> [{"name": "Fighter", "level": 3}, {"name": "Wizard", "level": 2}].
+    A subclass in brackets is left out: 'Fighter (Champion) 3' is a Fighter 3."""
+    found = []
+    for part in (text or "").split("/")[:13]:
+        part = re.sub(r"\([^)]*\)", " ", part)
+        name, level = split_class_level(re.sub(r"\s+", " ", part).strip())
+        if name and level:
+            found.append({"name": clean(name, 40), "level": max(1, min(20, level))})
+    return found
 
 
 def detect_rules(fields):
@@ -1465,7 +1480,11 @@ def cmd_read(path):
         return error
     _, fields = opened
     roles = find_roles(fields)
-    class_name, level = split_class_level(fields[roles["classLevel"]].value if "classLevel" in roles else "")
+    class_text = fields[roles["classLevel"]].value if "classLevel" in roles else ""
+    class_name, level = split_class_level(class_text)
+    classes = split_classes(class_text) if "/" in class_text else []
+    if len(classes) > 1:
+        class_name, level = classes[0]["name"], min(20, sum(c["level"] for c in classes))
     xp_text = fields[roles["xp"]].value if "xp" in roles else ""
     digits = re.sub(r"[^\d]", "", xp_text)
     return out({
@@ -1473,6 +1492,7 @@ def cmd_read(path):
         "name": clean(fields[roles["name"]].value, 60) if "name" in roles else "",
         "className": clean(class_name, 60),
         "level": level,
+        "classes": classes if len(classes) > 1 else [],
         "xp": int(digits[:9]) if digits else 0,
         "milestone": "milestone" in xp_text.lower(),
         "rules": detect_rules(fields),
@@ -1493,6 +1513,11 @@ def base_values(fields, xp, level, class_name):
     class_fields = [f.name for f in fields.values() if norm(f.name).rstrip("0123456789") in CANDIDATES["classLevel"]]
     for name in class_fields or ([roles["classLevel"]] if "classLevel" in roles else []):
         current_name, _ = split_class_level(fields[name].value)
+        # Several classes come written out, "Fighter 3 / Wizard 2", and are
+        # written so; a sheet that has them is never made one class again.
+        if class_name and len(split_classes(class_name)) > 1:
+            values[name] = class_name
+            continue
         if "/" in current_name:
             skipped.append("classLevel-multiclass")
             break
@@ -1982,13 +2007,15 @@ def cmd_plan(path, class_name, rules, level_from, level_to):
 
 
 def cmd_levelup(path, class_name, rules, level_from, level_to, hp_gain, xp, hp_current=None, hp_temp=None,
-                choices=None):
+                choices=None, class_text="", total=None):
     opened, error = open_pdf(path)
     if error is not None:
         return error
     reader, fields = opened
     plan = make_plan(fields, class_name, rules, level_from, level_to)
-    values, skipped = base_values(fields, xp, level_to, class_name)
+    # With several classes, the box shows them all and the proficiency
+    # bonus follows the total; the plan follows the class levelled.
+    values, skipped = base_values(fields, xp, total or level_to, class_text or class_name)
     _, notes = level_up_values(fields, plan, hp_gain, values, choices)
     values.update(hp_values(fields, hp_current, hp_temp))
     try:
@@ -2478,10 +2505,10 @@ def main(argv):
             xp = None if "--milestone" in on else whole(opts["--xp"], 0, 10_000_000)
             current = whole(opts["--hp-current"], 0, 9999) if opts["--hp-current"] is not None else None
             temp = whole(opts["--hp-temp"], 0, 9999) if opts["--hp-temp"] is not None else None
-            return cmd_write(path, xp, whole(opts["--level"], 1, 20), clean(opts["--class"] or "", 40), current, temp)
+            return cmd_write(path, xp, whole(opts["--level"], 1, 20), clean(opts["--class"] or "", 160), current, temp)
         if command in ("plan", "levelup"):
             opts, on = parse_args(rest, ["--class", "--rules", "--from", "--to", "--hp-gain", "--xp",
-                                         "--hp-current", "--hp-temp", "--choices"], ["--milestone"])
+                                         "--hp-current", "--hp-temp", "--choices", "--class-text", "--total"], ["--milestone"])
             rules = opts["--rules"] if opts["--rules"] in WIKI else "2014"
             class_name = clean(opts["--class"] or "", 40)
             # A new character's plan goes from level 0, with no sheet yet.
@@ -2494,7 +2521,9 @@ def main(argv):
             current = whole(opts["--hp-current"], 0, 9999) if opts["--hp-current"] is not None else None
             temp = whole(opts["--hp-temp"], 0, 9999) if opts["--hp-temp"] is not None else None
             choices = parse_choices(opts["--choices"])
-            return cmd_levelup(path, class_name, rules, level_from, level_to, hp_gain, xp, current, temp, choices)
+            total = whole(opts["--total"], 1, 20) if opts["--total"] is not None else None
+            return cmd_levelup(path, class_name, rules, level_from, level_to, hp_gain, xp, current, temp, choices,
+                               clean(opts["--class-text"] or "", 160), total)
     except (TypeError, ValueError, AttributeError, json.JSONDecodeError) as error:
         return fail("usage", error)
     return fail("usage", __doc__.strip().splitlines()[0])

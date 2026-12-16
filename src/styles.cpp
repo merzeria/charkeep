@@ -24,7 +24,32 @@ QJsonObject styleData(const QString &name) {
 
 QString knownStyle(const QString &name) { return styleData(name).value("name").toString(); }
 
+namespace {
+QJsonArray styleOptionsOne(const QJsonObject &c);
+int styleCountOne(const QJsonObject &c);
+}
+
+// With several classes, every class's choices, and one from each that has
+// them (two different styles, then).
 QJsonArray styleOptions(const QJsonObject &c) {
+    QJsonArray out;
+    for (const QJsonValue &v : classesOf(c))
+        for (const QJsonValue &name : styleOptionsOne(asClass(c, v.toObject())))
+            if (!out.contains(name))
+                out.append(name);
+    return out;
+}
+
+int styleCount(const QJsonObject &c) {
+    int n = 0;
+    for (const QJsonValue &v : classesOf(c))
+        n += styleCountOne(asClass(c, v.toObject()));
+    return n;
+}
+
+namespace {
+
+QJsonArray styleOptionsOne(const QJsonObject &c) {
     const QString rulesName = rulesOf(c);
     const QString cls = slug(c.value("className").toString());
     QJsonArray out;
@@ -39,7 +64,7 @@ QJsonArray styleOptions(const QJsonObject &c) {
     return out;
 }
 
-int styleCount(const QJsonObject &c) {
+int styleCountOne(const QJsonObject &c) {
     const QString cls = slug(c.value("className").toString());
     const int level = levelOf(c);
     const bool is2024 = rulesOf(c) == "2024";
@@ -55,6 +80,8 @@ int styleCount(const QJsonObject &c) {
     }
     return n;
 }
+
+} // namespace
 
 QStringList stylesOf(const QJsonObject &c) {
     QStringList out;

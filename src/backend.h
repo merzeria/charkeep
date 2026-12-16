@@ -220,6 +220,8 @@ public:
     // Reads them for the current character, unless they're read already and
     // the sheet hasn't changed since.
     Q_INVOKABLE void loadTraits();
+    // "Fighter 3 / Wizard 2", or "Fighter 5": the classes and their levels.
+    Q_INVOKABLE QString classLine(const QVariantMap &c) const;
 
     QVariantMap spellbook() const { return m_spellbook; }
     QString spellbookPdf() const { return m_spellbookPdf; }

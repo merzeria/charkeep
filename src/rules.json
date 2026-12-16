@@ -1,5 +1,5 @@
 {
- "about": "Equipment, class proficiencies and kits, species, backgrounds and magic items from the System Reference Document 5.1 and 5.2 by Wizards of the Coast LLC, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Kits follow the 2024 Player's Handbook's first option. Firearms beyond the Pistol and Musket: the Dungeon Master's Guide's modern and futuristic ones, and the Gunslinger's (Matt Mercer's homebrew subclass), as dnd5e.wikidot.com lists them. Class resources follow the Player's Handbooks; Grit follows the Gunslinger. Fighting styles, conditions and exhaustion are summarised from the System Reference Document 5.1 and 5.2. Fighting styles beyond the SRD's follow Tasha's Cauldron of Everything, in short.",
+ "about": "Equipment, class proficiencies and kits, species, backgrounds and magic items from the System Reference Document 5.1 and 5.2 by Wizards of the Coast LLC, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Kits follow the 2024 Player's Handbook's first option. Firearms beyond the Pistol and Musket: the Dungeon Master's Guide's modern and futuristic ones, and the Gunslinger's (Matt Mercer's homebrew subclass), as dnd5e.wikidot.com lists them. Class resources follow the Player's Handbooks; Grit follows the Gunslinger. Fighting styles, conditions and exhaustion are summarised from the System Reference Document 5.1 and 5.2. Fighting styles beyond the SRD's follow Tasha's Cauldron of Everything, in short. Multiclassing follows the Player's Handbooks: 13 in the class's abilities, and the proficiencies a new class brings.",
  "skills": {
   "acrobatics": "dex",
   "animalHandling": "wis",
@@ -1240,7 +1240,22 @@
    ],
    "kitGold": 15,
    "startingGold": 75,
-   "unarmored": "con"
+   "unarmored": "con",
+   "multiclass": {
+    "requires": {
+     "all": [
+      "str"
+     ]
+    },
+    "armor": [
+     "shields"
+    ],
+    "weapons": [
+     "simple",
+     "martial"
+    ],
+    "other": []
+   }
   },
   "bard": {
    "hitDie": 8,
@@ -1291,7 +1306,22 @@
     "simple"
    ],
    "kitGold": 19,
-   "startingGold": 90
+   "startingGold": 90,
+   "multiclass": {
+    "requires": {
+     "all": [
+      "cha"
+     ]
+    },
+    "armor": [
+     "light"
+    ],
+    "weapons": [],
+    "other": [
+     "one skill",
+     "one musical instrument"
+    ]
+   }
   },
   "cleric": {
    "hitDie": 8,
@@ -1324,7 +1354,21 @@
     "Priest's Pack"
    ],
    "kitGold": 7,
-   "startingGold": 110
+   "startingGold": 110,
+   "multiclass": {
+    "requires": {
+     "all": [
+      "wis"
+     ]
+    },
+    "armor": [
+     "light",
+     "medium",
+     "shields"
+    ],
+    "weapons": [],
+    "other": []
+   }
   },
   "druid": {
    "hitDie": 8,
@@ -1373,7 +1417,21 @@
     "simple"
    ],
    "kitGold": 9,
-   "startingGold": 50
+   "startingGold": 50,
+   "multiclass": {
+    "requires": {
+     "all": [
+      "wis"
+     ]
+    },
+    "armor": [
+     "light",
+     "medium",
+     "shields"
+    ],
+    "weapons": [],
+    "other": []
+   }
   },
   "fighter": {
    "hitDie": 10,
@@ -1429,7 +1487,25 @@
     "survival"
    ],
    "kitGold": 4,
-   "startingGold": 155
+   "startingGold": 155,
+   "multiclass": {
+    "requires": {
+     "any": [
+      "str",
+      "dex"
+     ]
+    },
+    "armor": [
+     "light",
+     "medium",
+     "shields"
+    ],
+    "weapons": [
+     "simple",
+     "martial"
+    ],
+    "other": []
+   }
   },
   "monk": {
    "hitDie": 8,
@@ -1468,7 +1544,21 @@
    ],
    "kitGold": 11,
    "startingGold": 50,
-   "unarmored": "wis"
+   "unarmored": "wis",
+   "multiclass": {
+    "requires": {
+     "all": [
+      "dex",
+      "wis"
+     ]
+    },
+    "armor": [],
+    "weapons": [
+     "simple",
+     "Shortsword"
+    ],
+    "other": []
+   }
   },
   "paladin": {
    "hitDie": 10,
@@ -1510,7 +1600,25 @@
     "Priest's Pack"
    ],
    "kitGold": 9,
-   "startingGold": 150
+   "startingGold": 150,
+   "multiclass": {
+    "requires": {
+     "all": [
+      "str",
+      "cha"
+     ]
+    },
+    "armor": [
+     "light",
+     "medium",
+     "shields"
+    ],
+    "weapons": [
+     "simple",
+     "martial"
+    ],
+    "other": []
+   }
   },
   "ranger": {
    "hitDie": 10,
@@ -1550,7 +1658,27 @@
     "Explorer's Pack"
    ],
    "kitGold": 7,
-   "startingGold": 150
+   "startingGold": 150,
+   "multiclass": {
+    "requires": {
+     "all": [
+      "dex",
+      "wis"
+     ]
+    },
+    "armor": [
+     "light",
+     "medium",
+     "shields"
+    ],
+    "weapons": [
+     "simple",
+     "martial"
+    ],
+    "other": [
+     "one skill"
+    ]
+   }
   },
   "rogue": {
    "hitDie": 8,
@@ -1600,7 +1728,22 @@
     "martial:light"
    ],
    "kitGold": 8,
-   "startingGold": 100
+   "startingGold": 100,
+   "multiclass": {
+    "requires": {
+     "all": [
+      "dex"
+     ]
+    },
+    "armor": [
+     "light"
+    ],
+    "weapons": [],
+    "other": [
+     "one skill",
+     "Thieves' Tools"
+    ]
+   }
   },
   "sorcerer": {
    "hitDie": 6,
@@ -1637,7 +1780,17 @@
     "simple"
    ],
    "kitGold": 28,
-   "startingGold": 50
+   "startingGold": 50,
+   "multiclass": {
+    "requires": {
+     "all": [
+      "cha"
+     ]
+    },
+    "armor": [],
+    "weapons": [],
+    "other": []
+   }
   },
   "warlock": {
    "hitDie": 8,
@@ -1671,7 +1824,21 @@
     "Scholar's Pack"
    ],
    "kitGold": 15,
-   "startingGold": 100
+   "startingGold": 100,
+   "multiclass": {
+    "requires": {
+     "all": [
+      "cha"
+     ]
+    },
+    "armor": [
+     "light"
+    ],
+    "weapons": [
+     "simple"
+    ],
+    "other": []
+   }
   },
   "wizard": {
    "hitDie": 6,
@@ -1718,7 +1885,17 @@
     "religion"
    ],
    "kitGold": 5,
-   "startingGold": 55
+   "startingGold": 55,
+   "multiclass": {
+    "requires": {
+     "all": [
+      "int"
+     ]
+    },
+    "armor": [],
+    "weapons": [],
+    "other": []
+   }
   },
   "artificer": {
    "hitDie": 8,
@@ -1754,7 +1931,24 @@
     "Dungeoneer's Pack"
    ],
    "kitGold": 10,
-   "startingGold": 150
+   "startingGold": 150,
+   "multiclass": {
+    "requires": {
+     "all": [
+      "int"
+     ]
+    },
+    "armor": [
+     "light",
+     "medium",
+     "shields"
+    ],
+    "weapons": [],
+    "other": [
+     "Thieves' Tools",
+     "Tinker's Tools"
+    ]
+   }
   }
  },
  "species": {

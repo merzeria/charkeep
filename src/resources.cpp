@@ -65,9 +65,8 @@ QString resourceRecharge(const QJsonObject &r, int level) {
 
 QJsonArray resources(const QJsonObject &c, const QHash<QString, int> &mod) {
     const QString rulesName = rulesOf(c);
-    const QString cls = slug(c.value("className").toString());
-    const QString subclass = c.value("subclass").toObject().value("name").toString();
-    const int level = levelOf(c);
+    const QJsonArray classes = classesOf(c);
+    int level = levelOf(c);
     const QJsonObject table = tableOf(c);
     const QJsonObject used = table.value("used").toObject();
 
@@ -84,15 +83,22 @@ QJsonArray resources(const QJsonObject &c, const QHash<QString, int> &mod) {
                                {"used", spent},          {"left", max - spent},
                                {"recharge", resourceRecharge(r, level)}, {"custom", custom}});
     };
-    for (const QJsonValue &v : rules().value("resources").toArray()) {
-        const QJsonObject r = v.toObject();
-        const QString edition = r.value("rules").toString();
-        if (edition != "both" && edition != rulesName)
-            continue;
-        if ((r.contains("class") && r.value("class").toString() == cls)
-            || (r.contains("subclass") && !subclass.isEmpty() && sameName(r.value("subclass").toString(), subclass)))
-            add(r, false);
+    // Each class's, at that class's level.
+    for (const QJsonValue &entry : classes) {
+        const QString cls = slug(entry.toObject().value("name").toString());
+        const QString subclass = entry.toObject().value("subclass").toObject().value("name").toString();
+        level = entry.toObject().value("level").toInt();
+        for (const QJsonValue &v : rules().value("resources").toArray()) {
+            const QJsonObject r = v.toObject();
+            const QString edition = r.value("rules").toString();
+            if (edition != "both" && edition != rulesName)
+                continue;
+            if ((r.contains("class") && r.value("class").toString() == cls)
+                || (r.contains("subclass") && !subclass.isEmpty() && sameName(r.value("subclass").toString(), subclass)))
+                add(r, false);
+        }
     }
+    level = levelOf(c);
     // Added by hand: a known one (Grit for a Gunslinger the app doesn't know
     // is one) follows its rule; any other keeps the numbers it was given.
     for (const QJsonValue &v : table.value("custom").toArray()) {

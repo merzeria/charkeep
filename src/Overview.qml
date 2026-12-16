@@ -439,8 +439,8 @@ Item {
                         objectName: "hitDice"
                         visible: overview.hitDie > 0
                         color: win.subtle
-                        text: qsTr("Hit dice: %1 of %2 left (d%3)").arg(overview.hitDiceLeft).arg(backend.derived.level || overview.character.sheetLevel || 1)
-                                                                  .arg(overview.hitDie)
+                        text: qsTr("Hit dice: %1 of %2 left (%3)").arg(overview.hitDiceLeft).arg(backend.derived.level || overview.character.sheetLevel || 1)
+                                                                  .arg(overview.derived.hitDiceTotal || ("d" + overview.hitDie))
                     }
                     RowLayout {
                         Layout.fillWidth: true
@@ -944,7 +944,7 @@ Item {
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: overview.hitDie > 0 ? qsTr("Hit dice to spend (d%1, %2 left). ↑ ↓ change it.").arg(overview.hitDie).arg(overview.hitDiceLeft)
+                text: overview.hitDie > 0 ? qsTr("Hit dice to spend (%1, %2 left). ↑ ↓ change it.").arg(overview.derived.hitDice || ("d" + overview.hitDie)).arg(overview.hitDiceLeft)
                                           : qsTr("This class has no hit dice the app knows.")
             }
             RowLayout {

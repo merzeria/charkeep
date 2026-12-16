@@ -614,3 +614,26 @@ You reroll one die.
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Multiclass(unittest.TestCase):
+    def test_class_box(self):
+        self.assertEqual(sheet.split_classes("Fighter 3 / Wizard 2"),
+                         [{"name": "Fighter", "level": 3}, {"name": "Wizard", "level": 2}])
+        self.assertEqual(sheet.split_classes("Fighter (Champion) 3/Rogue 1"),
+                         [{"name": "Fighter", "level": 3}, {"name": "Rogue", "level": 1}])
+        self.assertEqual(sheet.split_classes("Fighter 30 / Bard"), [{"name": "Fighter", "level": 20}])
+
+    def test_written_out(self):
+        class Field:
+            def __init__(self, name, value):
+                self.name, self.value = name, value
+        fields = {"ClassLevel": Field("ClassLevel", "Fighter 3"), "ProfBonus": Field("ProfBonus", "+2")}
+        values, _ = sheet.base_values(fields, 0, 5, "Fighter 3 / Wizard 2")
+        self.assertEqual(values["ClassLevel"], "Fighter 3 / Wizard 2")
+        self.assertEqual(values["ProfBonus"], "+3")
+        # One class on a sheet that has several is never written.
+        fields["ClassLevel"].value = "Fighter 3 / Wizard 2"
+        values, skipped = sheet.base_values(fields, 0, 6, "Fighter")
+        self.assertNotIn("ClassLevel", values)
+        self.assertIn("classLevel-multiclass", skipped)

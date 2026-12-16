@@ -328,7 +328,7 @@ ApplicationWindow {
                                 }
                                 Label {
                                     Layout.fillWidth: true
-                                    text: qsTr("%1 %2").arg(modelData.className || qsTr("Adventurer")).arg(modelData.sheetLevel)
+                                    text: backend.classLine(modelData)
                                           + (modelData.subclass && modelData.subclass.name ? " · " + modelData.subclass.name : "")
                                     textFormat: Text.PlainText
                                     color: win.subtle
@@ -432,7 +432,7 @@ ApplicationWindow {
                                 }
                                 Label {
                                     Layout.fillWidth: true
-                                    text: [qsTr("%1 %2").arg(win.character.className || qsTr("Adventurer")).arg(win.character.sheetLevel || 1),
+                                    text: [backend.classLine(win.character),
                                            win.character.subclass && win.character.subclass.name ? win.character.subclass.name : "",
                                            win.character.rules === "2024" ? qsTr("2024 rules") : qsTr("2014 rules")]
                                           .filter(function (s) { return s !== "" }).join(" · ")

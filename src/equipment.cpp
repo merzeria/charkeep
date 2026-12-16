@@ -570,6 +570,15 @@ void Backend::importPdf(const QString &path) {
                           {"rules", reply.value("rules").toString() == "2024" ? "2024" : "2014"},
                           {"pdf", portablePdf(sheet)},
                           {"hp", QJsonObject{{"max", 0}, {"current", 0}, {"temp", 0}}}};
+            // Several classes: each with its level, the first the character's own.
+            QJsonArray classes;
+            for (const QJsonValue &v : reply.value("classes").toArray()) {
+                const QString cls = cleanName(v.toObject().value("name").toString(), 40);
+                if (!Character::classData(cls).isEmpty())
+                    classes.append(QJsonObject{{"name", cls}, {"level", qBound(1, v.toObject().value("level").toInt(), 20)}});
+            }
+            if (classes.size() > 1)
+                c["build"] = QJsonObject{{"classes", classes}};
             const QString id = insertCharacter(c);
             if (id.isEmpty()) {
                 if (sheet != source)
@@ -632,4 +641,12 @@ void Backend::addWikiItem(const QString &name) {
         addEquipment({{"kind", "magic"}, {"name", item.value("name").toString()},
                       {"wiki", item.toVariantMap()}});
     });
+}
+
+QString Backend::classLine(const QVariantMap &c) const {
+    const QJsonObject o = QJsonObject::fromVariantMap(c);
+    if (Character::multiclassed(o))
+        return Character::classText(o);
+    return tr("%1 %2").arg(o.value("className").toString().isEmpty() ? tr("Adventurer") : o.value("className").toString())
+        .arg(Character::levelOf(o));
 }

@@ -672,6 +672,101 @@ private slots:
         QCOMPARE(backend.derived().value("ac").toInt(), 17);
     }
 
+    void classesFollowTheTotalLevel() {
+        QJsonObject c{{"className", "Fighter"}, {"rules", "2014"}, {"level", 5}, {"sheetLevel", 5},
+                      {"subclass", QJsonObject{{"name", "Eldritch Knight"}}},
+                      {"build", QJsonObject{{"classes", QJsonArray{
+                          QJsonObject{{"name", "Fighter"}, {"level", 3}},
+                          QJsonObject{{"name", "Wizard"}, {"level", 2}},
+                          QJsonObject{{"name", "Wizard"}, {"level", 4}},         // twice: dropped
+                          QJsonObject{{"name", "Nonsense"}, {"level", 1}}}}}}};  // unknown: dropped
+        QJsonArray list = Character::classesOf(c);
+        QCOMPARE(list.size(), 2);
+        QCOMPARE(list[0].toObject().value("subclass").toObject().value("name").toString(), QString("Eldritch Knight"));
+        QCOMPARE(Character::classText(c), QString("Fighter 3 / Wizard 2"));
+        // The plugin's quick level-up raised only the total: the first class takes it.
+        c["sheetLevel"] = 6;
+        QCOMPARE(Character::classText(c), QString("Fighter 4 / Wizard 2"));
+        // A lower total comes off the first class, then the last ones.
+        c["sheetLevel"] = 2;
+        QCOMPARE(Character::classText(c), QString("Fighter 1 / Wizard 1"));
+        // One class is a list of one.
+        c["build"] = QJsonObject{};
+        c["sheetLevel"] = 4;
+        QCOMPARE(Character::classesOf(c).size(), 1);
+        QCOMPARE(Character::classText(c), QString("Fighter"));
+        QVERIFY(!Character::multiclassed(c));
+    }
+
+    void multiclassNumbers() {
+        // Fighter 3 (Eldritch Knight) / Wizard 2: proficiency from 5, a Fighter's
+        // saves and armor, a d10 for each fighter level and a d6 for each wizard one.
+        QJsonObject c{{"className", "Fighter"}, {"rules", "2014"}, {"level", 5}, {"sheetLevel", 5},
+                      {"subclass", QJsonObject{{"name", "Eldritch Knight"}}},
+                      {"build", QJsonObject{{"abilities", QJsonObject{{"str", 16}, {"dex", 12}, {"int", 14}}},
+                                            {"classes", QJsonArray{QJsonObject{{"name", "Fighter"}, {"level", 3}},
+                                                                   QJsonObject{{"name", "Wizard"}, {"level", 2}}}}}},
+                      {"equipment", QJsonObject{{"armor", QJsonObject{{"name", "Plate Armor"}}}}},
+                      {"extras", QJsonObject{{"table", QJsonObject{{"hitDiceUsed", 1}}}}}};
+        QJsonObject d = Character::derive(c);
+        QCOMPARE(d.value("prof").toInt(), 3);
+        QCOMPARE(d.value("classLevel").toString(), QString("Fighter 3 / Wizard 2"));
+        QCOMPARE(d.value("hitDiceTotal").toString(), QString("3d10 + 2d6"));
+        QCOMPARE(d.value("hitDiceLeft").toInt(), 4);
+        QCOMPARE(d.value("hitDiceList").toArray(), (QJsonArray{10, 10, 6, 6}));   // a d10 was spent
+        QVERIFY(!d.value("warnings").toArray().contains("armor-untrained"));
+        QCOMPARE(d.value("saves").toObject().value("str").toObject().value("prof").toDouble(), 1.0);
+        QCOMPARE(d.value("saves").toObject().value("int").toObject().value("prof").toDouble(), 0.0);
+        // Caster level 1 (a third of 3) + 2 = 3: four 1st-level slots, two 2nd.
+        QJsonArray slotRows = d.value("spellSlots").toObject().value("slots").toArray();
+        QCOMPARE(slotRows.size(), 2);
+        QCOMPARE(slotRows[0].toObject().value("max").toInt(), 4);
+        QCOMPARE(slotRows[1].toObject().value("max").toInt(), 2);
+        // Both cast with Intelligence; Second Wind and Action Surge at fighter level 3.
+        QCOMPARE(d.value("castings").toArray().size(), 2);
+        QStringList names;
+        for (const QJsonValue &r : d.value("resources").toArray())
+            names << r.toObject().value("name").toString();
+        QVERIFY(names.contains("Second Wind") && names.contains("Action Surge"));
+        QCOMPARE(d.value("styleCount").toInt(), 1);
+
+        // Wizard first, then Fighter: only what multiclassing into Fighter
+        // brings, so no heavy armor, and the wizard's saves.
+        c["className"] = "Wizard";
+        c.remove("subclass");
+        c["build"] = QJsonObject{{"abilities", QJsonObject{{"str", 16}, {"int", 14}}},
+                                 {"classes", QJsonArray{QJsonObject{{"name", "Wizard"}, {"level", 4}},
+                                                        QJsonObject{{"name", "Fighter"}, {"level", 1}}}}};
+        d = Character::derive(c);
+        QVERIFY(d.value("warnings").toArray().contains("armor-untrained"));
+        QCOMPARE(d.value("saves").toObject().value("int").toObject().value("prof").toDouble(), 1.0);
+        c["equipment"] = QJsonObject{{"armor", QJsonObject{{"name", "Chain Shirt"}}},
+                                     {"weapons", QJsonArray{QJsonObject{{"name", "Longsword"}}}}};
+        d = Character::derive(c);
+        QVERIFY(!d.value("warnings").toArray().contains("armor-untrained"));
+        QVERIFY(d.value("attacks").toArray()[0].toObject().value("proficient").toBool());
+
+        // Paladin 2 / Sorcerer 3: caster level 1 + 3 = 4, so three 2nd-level slots.
+        // A warlock's pact slots stay apart, at the warlock's own level.
+        c["className"] = "Paladin";
+        c["build"] = QJsonObject{{"classes", QJsonArray{QJsonObject{{"name", "Paladin"}, {"level", 2}},
+                                                        QJsonObject{{"name", "Sorcerer"}, {"level", 3}},
+                                                        QJsonObject{{"name", "Warlock"}, {"level", 2}}}}};
+        c["sheetLevel"] = 7;
+        c["level"] = 7;
+        const QJsonObject spells = Character::spellSlots(c);
+        QCOMPARE(spells.value("slots").toArray()[1].toObject().value("max").toInt(), 3);
+        QCOMPARE(spells.value("pact").toObject().value("max").toInt(), 2);
+        QCOMPARE(spells.value("pact").toObject().value("level").toInt(), 1);
+        QVERIFY(spells.value("prepares").toBool());
+        QCOMPARE(Character::derive(c).value("styleCount").toInt(), 1);
+
+        // Multiclassing into a class needs 13 in its abilities.
+        QCOMPARE(Character::missingForClass("Paladin", {{"str", 13}, {"cha", 12}}), QStringList{"cha"});
+        QVERIFY(Character::missingForClass("Fighter", {{"str", 8}, {"dex", 13}}).isEmpty());
+        QCOMPARE(Character::missingForClass("Fighter", {{"str", 8}, {"dex", 8}}), (QStringList{"str", "dex"}));
+    }
+
     void gunslingerFirearmsAttack() {
         // A 2014 fighter with the Gunslinger's guns, and the Pistol, which the
         // 2014 Dungeon Master's Guide has too.

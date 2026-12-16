@@ -255,10 +255,7 @@ static QJsonObject speciesData(const QJsonObject &c) {
 }
 
 bool proficientWith(const QJsonObject &c, const QJsonObject &w) {
-    const QJsonObject cls = classData(c.value("className").toString());
-    QJsonArray granted = cls.value("weapons").toArray();
-    if (rulesOf(c) == "2024" && cls.contains("weapons2024"))
-        granted = cls.value("weapons2024").toArray();
+    QJsonArray granted = classProficiencies(c, "weapons");
     for (const QJsonValue &v : speciesData(c).value("weapons").toArray())
         granted.append(v);
     for (const QJsonValue &v : objectOf(c, "build").value("weapons").toArray())
@@ -446,7 +443,7 @@ QJsonObject derive(const QJsonObject &c) {
                                 {"base", worn.value("base")}, {"dexMax", worn.value("dexMax")}};
     const bool wearing = !armorData.isEmpty();
     const bool shield = equipment.value("shield").isObject();
-    QJsonArray armorProf = cls.value("armor").toArray();
+    QJsonArray armorProf = classProficiencies(c, "armor");
     for (const QJsonValue &v : species.value("armor").toArray())
         armorProf.append(v);
     for (const QJsonValue &v : build.value("armor").toArray())
@@ -481,7 +478,10 @@ QJsonObject derive(const QJsonObject &c) {
         acParts.append(QJsonObject{{"part", "base"}, {"value", 10}});
         if (mod["dex"] != 0)
             acParts.append(QJsonObject{{"part", "dex"}, {"value", mod["dex"]}});
-        const QString extra = cls.value("unarmored").toString();
+        QString extra;
+        for (const QJsonValue &v : classesOf(c))
+            if (extra.isEmpty())
+                extra = classData(v.toObject().value("name").toString()).value("unarmored").toString();
         // A monk's Unarmored Defense ends with a shield; a barbarian's doesn't.
         if (!extra.isEmpty() && !(extra == "wis" && shield)) {
             ac += mod[extra];
@@ -566,11 +566,15 @@ QJsonObject derive(const QJsonObject &c) {
     }
     {
         // Martial Arts lets a monk punch with Dexterity and a bigger die.
-        const bool monk = slug(className) == "monk";
+        int monkLevel = 0;
+        for (const QJsonValue &v : classesOf(c))
+            if (slug(v.toObject().value("name").toString()) == "monk")
+                monkLevel = v.toObject().value("level").toInt();
+        const bool monk = monkLevel > 0;
         const QString ability = monk && mod["dex"] > mod["str"] ? "dex" : "str";
         QString dice = "1";
         if (monk) {
-            const int step = level >= 17 ? 3 : level >= 11 ? 2 : level >= 5 ? 1 : 0;
+            const int step = monkLevel >= 17 ? 3 : monkLevel >= 11 ? 2 : monkLevel >= 5 ? 1 : 0;
             dice = (rulesName == "2024" ? QStringList{"1d6", "1d8", "1d10", "1d12"}
                                         : QStringList{"1d4", "1d6", "1d8", "1d10"})[step];
         }
@@ -663,12 +667,18 @@ QJsonObject derive(const QJsonObject &c) {
     }
 
     QJsonValue spellcasting;
-    const QString castWith = spellAbility(c);
-    if (!castWith.isEmpty()) {
-        spellcasting = QJsonObject{
-            {"class", className}, {"ability", castWith.toUpper()},
+    QJsonArray castings;
+    for (const QJsonValue &v : classesOf(c)) {
+        const QString castWith = spellAbility(asClass(c, v.toObject()));
+        if (castWith.isEmpty())
+            continue;
+        const QJsonObject one{
+            {"class", v.toObject().value("name")}, {"ability", castWith.toUpper()},
             {"dc", 8 + prof + mod[castWith] + effectSum(effects, "spellDc") + bonusOf(c, "spellDc")},
             {"attack", prof + mod[castWith] + effectSum(effects, "spellAttack") + bonusOf(c, "spellAttack")}};
+        if (castings.isEmpty())
+            spellcasting = one;
+        castings.append(one);
     }
 
     // Proficiencies and features as text, for characters Omasheet built.
@@ -677,7 +687,7 @@ QJsonObject derive(const QJsonObject &c) {
         QStringList armorText, weaponText;
         for (const QJsonValue &v : armorProf)
             armorText << capitalized(v.toString()) + (v.toString() == "shields" ? "" : " armor");
-        QJsonArray granted = cls.value(rulesName == "2024" && cls.contains("weapons2024") ? "weapons2024" : "weapons").toArray();
+        QJsonArray granted = classProficiencies(c, "weapons");
         for (const QJsonValue &v : species.value("weapons").toArray())
             granted.append(v);
         for (const QJsonValue &v : build.value("weapons").toArray())
@@ -743,7 +753,30 @@ QJsonObject derive(const QJsonObject &c) {
     }
 
     const QJsonObject hp = objectOf(c, "hp");
-    const int hitDie = cls.value("hitDie").toInt();
+    // Hit dice from every class, largest first. Spent ones are taken as the
+    // largest (as players spend them), so what's left is the smaller rest.
+    QList<int> allDice;
+    QMap<int, int> diceCount;
+    for (const QJsonValue &v : classesOf(c)) {
+        const int die = classData(v.toObject().value("name").toString()).value("hitDie").toInt();
+        if (die <= 0)
+            continue;
+        for (int i = 0; i < v.toObject().value("level").toInt(); ++i)
+            allDice << die;
+        diceCount[die] += v.toObject().value("level").toInt();
+    }
+    std::sort(allDice.begin(), allDice.end(), std::greater<int>());
+    const int spentDice = std::min(hitDiceUsed(c), int(allDice.size()));
+    QJsonArray diceLeft;
+    for (int i = spentDice; i < allDice.size(); ++i)
+        diceLeft.append(allDice[i]);
+    const int hitDie = diceLeft.isEmpty() ? (allDice.isEmpty() ? 0 : allDice.first()) : diceLeft.first().toInt();
+    QStringList dieNames, diceTotal;
+    for (auto it = diceCount.constEnd(); it != diceCount.constBegin();) {
+        --it;
+        dieNames << QStringLiteral("d%1").arg(it.key());
+        diceTotal << QStringLiteral("%1d%2").arg(it.value()).arg(it.key());
+    }
     QString race = build.value("species").toString();
     const bool milestone = c.value("milestone").toBool();
     // Fighting styles, with what they do; one still to choose is a warning
@@ -765,7 +798,9 @@ QJsonObject derive(const QJsonObject &c) {
     return QJsonObject{
         {"name", c.value("name")},
         {"className", className},
-        {"classLevel", QStringLiteral("%1 %2").arg(className).arg(level).trimmed()},
+        {"classLevel", multiclassed(c) ? classText(c) : QStringLiteral("%1 %2").arg(className).arg(level).trimmed()},
+        {"classes", classesOf(c)},
+        {"castings", castings},
         {"background", build.value("background")},
         {"race", race},
         {"alignment", build.value("alignment")},
@@ -785,10 +820,11 @@ QJsonObject derive(const QJsonObject &c) {
         {"speed", speed},
         {"hpMax", hp.contains("max") ? hp.value("max") : QJsonValue()},
         {"hpCurrent", hp.contains("current") ? hp.value("current") : QJsonValue()},
-        {"hitDice", hitDie ? QStringLiteral("d%1").arg(hitDie) : QString()},
-        {"hitDiceTotal", hitDie ? QStringLiteral("%1d%2").arg(level).arg(hitDie) : QString()},
+        {"hitDice", dieNames.join(", ")},
+        {"hitDiceTotal", diceTotal.join(" + ")},
         {"hitDie", hitDie},
-        {"hitDiceLeft", level - hitDiceUsed(c)},
+        {"hitDiceList", diceLeft},
+        {"hitDiceLeft", int(allDice.size()) - spentDice},
         {"resources", resources(c, mod)},
         {"attacks", attacks},
         {"coins", QJsonObject{{"cp", coins.value("cp").toInt()}, {"sp", coins.value("sp").toInt()},
