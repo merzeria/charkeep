@@ -13,7 +13,8 @@ jobs:
     name: Build and test
     runs-on: ubuntu-latest
     # The app ships as an Arch package built against Arch's Qt, so it's tested there.
-    container: archlinux:latest
+    # From GitHub's own registry: Docker Hub limits pulls from shared runners.
+    container: ghcr.io/archlinux/archlinux:latest
     defaults:
       run:
         shell: bash
