@@ -415,6 +415,14 @@ class Added(unittest.TestCase):
         self.assertEqual(values["StealthProf"], "P")
 
 
+class Carrying(unittest.TestCase):
+    def test_hippo_build_counts_as_larger(self):
+        text = "* Hippo Build \u2022 SAiS\nYou have Advantage on Strength checks and count as one size larger when determining your carrying capacity."
+        self.assertTrue(sheet.carries_larger(fields(FeaturesTraits3=text)))
+        self.assertTrue(sheet.carries_larger(fields(FeaturesTraits1="* Powerful Build")))
+        self.assertFalse(sheet.carries_larger(fields(FeaturesTraits1="* Second Wind", Backstory="Hippo Build")))
+
+
 class FreshSheet(unittest.TestCase):
     def test_text_carried_from_beyond(self):
         source = sheet_fields("PersonalityTraits ", "AGE", "FeaturesTraits1", "FeaturesTraits2", "SpellName0",

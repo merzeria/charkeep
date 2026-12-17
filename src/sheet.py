@@ -1803,6 +1803,18 @@ def masteries_of(fields):
     return found
 
 
+CARRY_LARGER = re.compile(r"\b(Hippo|Powerful|Equine|Little Giant) Build\b|one size larger when determining your carrying capacity|"
+                          r"count as one size larger[^.]{0,80}carry", re.I)
+
+
+def carries_larger(fields):
+    """Whether a trait on the sheet counts the character as one size larger
+    for carrying capacity: a Giff's Hippo Build, a Goliath's or Firbolg's
+    Powerful Build, a Centaur's Equine Build."""
+    return any(isinstance(f.value, str) and CARRY_LARGER.search(f.value) for f in fields.values()
+               if re.match(r"^(featurestraits\d*|featuresandtraits|feattraits|features\w*|traits\w*|racialtraits\w*)$", norm(f.name)))
+
+
 def stats_of(fields):
     """Everything on the sheet a roll or the HP tracker needs."""
     by_norm = {}
@@ -1864,6 +1876,7 @@ def stats_of(fields):
     return {
         "abilities": abilities, "saves": saves, "skills": skills, "weapons": weapons[:8],
         "masteries": masteries_of(fields),
+        "carryLarger": carries_larger(fields),
         "initiative": num("init", "initiative"), "ac": num("ac", "armorclass"),
         "speed": clean(speed.value, 30) if speed and speed.value != "None" else "",
         "passive": passive, "spellAtk": spell_atk, "spellDc": spell_dc,

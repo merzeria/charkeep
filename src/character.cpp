@@ -751,7 +751,9 @@ QJsonObject derive(const QJsonObject &c) {
         coinCount += std::max(0, coins.value(k).toInt());
     weight += coinCount / 50.0;
     weight = std::round(weight * 100) / 100;
-    const bool larger = build.value("carryLarger").toBool() || species.value("size").toString() == "Large";
+    // A trait like the Giff's Hippo Build, from the builder or the sheet.
+    const bool larger = build.value("carryLarger").toBool() || stats.value("carryLarger").toBool()
+                        || species.value("size").toString() == "Large";
     const int capacity = abilities.value("str").toObject().value("score").toInt() * 15 * (larger ? 2 : 1);
     if (weight > capacity)
         warnings.append(QStringLiteral("over-capacity"));

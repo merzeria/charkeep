@@ -1130,6 +1130,13 @@ private slots:
             names << v.toObject().value("name").toString();
         QVERIFY(!names.contains("Flame Pistol +1"));
 
+        // A Giff's Hippo Build, read from the sheet, doubles what's carried.
+        const int capacity = Character::derive(c).value("capacity").toInt();
+        QJsonObject stats = c.value("stats").toObject();
+        stats["carryLarger"] = true;
+        c["stats"] = stats;
+        QCOMPARE(Character::derive(c).value("capacity").toInt(), capacity * 2);
+
         // Under the 2014 rules there are no masteries, and no extra attacks.
         c["rules"] = "2014";
         QCOMPARE(Character::derive(c).value("attacks").toArray().size(), 2);
