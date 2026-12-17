@@ -551,9 +551,8 @@ QJsonObject derive(const QJsonObject &c) {
         acParts.append(QJsonObject{{"part", "other"}, {"value", otherAc}});
     }
 
-    // Attacks: each weapon carried, then (2024 rules) each weapon the
-    // character has mastered but isn't carrying, then any other weapon the
-    // sheet itself lists, then an unarmed strike.
+    // Attacks: each weapon carried, then any other weapon the sheet itself
+    // lists, then an unarmed strike.
     QJsonArray attacks;
     const QJsonArray weapons = equipment.value("weapons").toArray();
     const QList<QPair<QString, QString>> mastered = rulesName == "2024" ? masteriesOf(c) : QList<QPair<QString, QString>>{};
@@ -628,17 +627,17 @@ QJsonObject derive(const QJsonObject &c) {
             continue;
         attacks.append(attackFor(held, data, i));
     }
-    // A mastered weapon is one the character fights with, so it has an
-    // attack even when it isn't in their equipment.
+    // Weapons mastered but not carried have no attack (nothing to roll with
+    // a weapon left at home); they're listed so they can be carried.
+    QJsonArray masteredOnly;
     for (const auto &[name, mastery] : mastered) {
         if (named.contains(name.toLower()))
             continue;
         const QJsonObject data = weapon(name, rulesName);
-        if (data.isEmpty())
-            continue;
-        QJsonObject attack = attackFor(QJsonObject{{"name", data.value("name")}}, data, -2);
-        attack["mastered"] = true;
-        attacks.append(attack);
+        masteredOnly.append(QJsonObject{{"name", data.isEmpty() ? name : data.value("name").toString()},
+                                        {"mastery", mastery},
+                                        {"masteryText", rules().value("masteries").toObject().value(mastery)},
+                                        {"known", !data.isEmpty()}});
     }
     // The sheet's own weapon rows that nothing above covers (a magic or
     // homebrew weapon written on it by hand or by D&D Beyond), as the sheet
@@ -932,6 +931,7 @@ QJsonObject derive(const QJsonObject &c) {
         {"hitDiceLeft", int(allDice.size()) - spentDice},
         {"resources", resources(c, mod)},
         {"attacks", attacks},
+        {"masteredNotCarried", masteredOnly},
         {"coins", QJsonObject{{"cp", coins.value("cp").toInt()}, {"sp", coins.value("sp").toInt()},
                               {"ep", coins.value("ep").toInt()}, {"gp", coins.value("gp").toInt()},
                               {"pp", coins.value("pp").toInt()}}},

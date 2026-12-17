@@ -69,13 +69,12 @@ Item {
         }
         // Weapons the character has mastered (2024 rules) without carrying
         // them: they have attacks all the same, and can be carried here.
-        for (let m = 0; m < attacks.length; m++) {
-            const a = attacks[m]
-            if (!a.mastered)
-                continue
-            out.push({ kind: "mastered", index: m, value: a.bonus || "", name: a.name,
-                       detail: [a.damage || "", a.notes || ""].filter(function (s) { return s !== "" }).join(" · "),
-                       proficient: a.proficient !== false, mastery: a.mastery || "", masteryText: a.masteryText || "" })
+        const masteredOnly = derived.masteredNotCarried || []
+        for (let m = 0; m < masteredOnly.length; m++) {
+            const a = masteredOnly[m]
+            out.push({ kind: "mastered", index: m, value: "", name: a.name, known: a.known,
+                       detail: a.known ? qsTr("No attack until it's carried") : qsTr("Not a weapon Omasheet knows; add it by hand"),
+                       proficient: true, mastery: a.mastery || "", masteryText: a.masteryText || "" })
         }
         if (equipment.armor)
             out.push({ kind: "armor", index: 0, name: equipment.armor.name + (equipment.armor.magic ? " +" + equipment.armor.magic : ""),
@@ -223,7 +222,7 @@ Item {
             if (r.key !== "hp") out.push({ text: qsTr("Clear it") + win.fixedHint("Del"), run: remove })
         } else if (r.kind === "feat" || r.kind === "prof" || r.kind === "trait") {
             out.push(del)
-        } else if (r.kind === "mastered") {
+        } else if (r.kind === "mastered" && r.known) {
             out.push({ text: qsTr("Carry it"), run: function () { backend.addEquipment({ kind: "weapon", name: r.name }) } })
         }
         return out
