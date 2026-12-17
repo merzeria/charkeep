@@ -337,6 +337,11 @@ public:
     Q_INVOKABLE QVariantList levelClassOptions() const;
     Q_INVOKABLE QVariantList levelSkillOptions() const;
     Q_INVOKABLE void chooseLevelSkill(const QString &key);
+    // Weapon Mastery (2024 rules): how many more weapons this level masters,
+    // the weapons to choose from, and choosing one or not.
+    Q_INVOKABLE int levelMasteryCount() const;
+    Q_INVOKABLE QVariantList levelMasteryOptions() const;
+    Q_INVOKABLE void toggleLevelMastery(const QString &weapon);
     // "Fighter 3 / Wizard 2", or "Fighter 5": the classes and their levels.
     Q_INVOKABLE QString classLine(const QVariantMap &c) const;
 

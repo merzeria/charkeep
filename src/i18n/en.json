@@ -922,5 +922,13 @@
   "Saved to the character list. Press %1 to write attacks, Armor Class, gear, coins, and what was added under Bonuses and traits to the sheet.": "Saved to the character list. Press %1 to write attacks, Armor Class, gear, coins, and what was added under Bonuses and traits to the sheet.",
   "Saved to the character list. Write to the sheet puts attacks, Armor Class, gear, coins, and what was added under Bonuses and traits on it.": "Saved to the character list. Write to the sheet puts attacks, Armor Class, gear, coins, and what was added under Bonuses and traits on it.",
   "No attack until it's carried": "No attack until it's carried",
-  "Not a weapon Omasheet knows; add it by hand": "Not a weapon Omasheet knows; add it by hand"
+  "Not a weapon Omasheet knows; add it by hand": "Not a weapon Omasheet knows; add it by hand",
+  "Already mastered": "Already mastered",
+  "Chosen %1 of %2. A mastered weapon uses its property whenever you attack with it.": "Chosen %1 of %2. A mastered weapon uses its property whenever you attack with it.",
+  "Mastery": "Mastery",
+  "Weapon mastery": "Weapon mastery",
+  "%Ln new weapon masteries": {
+    "one": "%Ln new weapon mastery",
+    "other": "%Ln new weapon masteries"
+  }
 }

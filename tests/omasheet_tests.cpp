@@ -388,7 +388,8 @@ private slots:
         Backend backend(table.store(), table.helper());
         backend.startLevelUp();
         QVERIFY(backend.leveling());
-        QTRY_COMPARE(backend.steps(), QStringList({"class", "hp", "asi", "subclass", "review"}));
+        // A 2024 fighter going to level 4 masters a fourth weapon.
+        QTRY_COMPARE(backend.steps(), QStringList({"class", "hp", "asi", "subclass", "mastery", "review"}));
         QTRY_COMPARE(backend.feats().size(), 2);
         QTRY_COMPARE(backend.subclasses().size(), 2);
         QVERIFY(table.calls().contains("plan /sheets/hollis.pdf --class Fighter --rules 2024 --from 3 --to 4"));
@@ -459,6 +460,21 @@ private slots:
         // Picked late, so its level-3 features are already on the sheet.
         QCOMPARE(backend.choices().value("subclass").toMap().value("new").toBool(), false);
         backend.next();
+        // Hollis has no masteries on record: all four of level 4 are open,
+        // and none hold the level-up back.
+        QCOMPARE(backend.stepName(), QString("mastery"));
+        QCOMPARE(backend.levelMasteryCount(), 4);
+        QVERIFY(backend.canGoOn());
+        QStringList offered;
+        for (const QVariant &o : backend.levelMasteryOptions())
+            offered << o.toMap().value("weapon").toString();
+        QVERIFY(offered.contains("Longsword"));
+        QVERIFY(offered.contains("Semiautomatic Pistol"));   // a 2024 firearm
+        QVERIFY(!offered.contains("Rifle, automatic"));       // the 2014 name
+        backend.toggleLevelMastery("Longsword");
+        backend.toggleLevelMastery("Not A Weapon");
+        QCOMPARE(backend.choices().value("masteries").toStringList(), QStringList{"Longsword"});
+        backend.next();
         QCOMPARE(backend.stepName(), QString("review"));
         backend.next();
         QTRY_VERIFY(backend.result().value("ok").toBool());
@@ -468,6 +484,10 @@ private slots:
         QVERIFY2(call.contains("--hp-gain 10 --milestone --hp-current 40 --hp-temp 0"), qPrintable(call));
         QVERIFY2(call.contains("\"asi\":{\"dex\":2}"), qPrintable(call));
         QVERIFY2(call.contains("\"name\":\"Gunslinger\""), qPrintable(call));
+        QVERIFY2(call.contains("\"masteries\":[{\"mastery\":\"Sap\",\"weapon\":\"Longsword\"}]"), qPrintable(call));
+        const QJsonArray kept = table.character("hollis").value("build").toObject().value("masteries").toArray();
+        QCOMPARE(kept.size(), 1);
+        QCOMPARE(kept.at(0).toObject().value("mastery").toString(), QString("Sap"));
         QCOMPARE(backend.result().value("notes").toList(), QVariantList({"ac"}));
 
         // The stats read back from the sheet set the maximum: 36 + 10, then 48.
@@ -577,11 +597,12 @@ private slots:
         backend.startLevelUp();
         QTRY_VERIFY(backend.steps().size() > 1);
         backend.chooseLevelClass("Ranger");
-        QTRY_COMPARE(backend.steps(), QStringList({"class", "skill", "hp", "review"}));
+        QTRY_COMPARE(backend.steps(), QStringList({"class", "skill", "hp", "mastery", "review"}));
         backend.next();
         backend.chooseLevelSkill("survival");
         backend.next();
         backend.chooseHp("average");
+        backend.next();
         backend.next();
         backend.next();
         QTRY_VERIFY(backend.result().value("ok").toBool());
@@ -919,9 +940,10 @@ private slots:
         QVERIFY(backend.leveling());
         QCOMPARE(backend.buildingTo(), 3);
         QCOMPARE(backend.targetLevel(), 2);
-        QTRY_COMPARE(backend.steps(), QStringList({"class", "hp", "review"}));
+        QTRY_COMPARE(backend.steps(), QStringList({"class", "hp", "mastery", "review"}));
         backend.next();
         backend.chooseHp("average");
+        backend.next();
         backend.next();
         backend.next();
         // Level 3 follows by itself, and goes to a new class.
@@ -3430,6 +3452,18 @@ private slots:
         QTest::keyClick(window, Qt::Key_Escape);
         QVERIFY(backend.leveling());
         QTRY_VERIFY(backend.canGoOn());
+        QTest::keyClick(window, Qt::Key_Space);
+
+        // Enter masters the highlighted weapon, and again lets it go.
+        QTRY_COMPARE(backend.stepName(), QString("mastery"));
+        QVERIFY(item(window->contentItem(), "masteryList"));
+        QTest::keyClick(window, Qt::Key_Return);
+        QCOMPARE(backend.choices().value("masteries").toStringList().size(), 1);
+        QTest::keyClick(window, Qt::Key_Return);
+        QCOMPARE(backend.choices().value("masteries").toStringList().size(), 0);
+        QTest::keyClick(window, Qt::Key_Down);
+        QTest::keyClick(window, Qt::Key_Return);
+        QCOMPARE(backend.choices().value("masteries").toStringList().size(), 1);
         QTest::keyClick(window, Qt::Key_Space);
         QTRY_COMPARE(backend.stepName(), QString("review"));
         QVERIFY(item(window->contentItem(), "reviewRows"));

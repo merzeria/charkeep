@@ -324,6 +324,17 @@ class Mastery(unittest.TestCase):
         self.assertEqual(stats["weapons"][0]["notes"], "Finesse")
         self.assertEqual(stats["masteries"], [{"weapon": "Rapier", "mastery": "Vex"}])
 
+    def test_a_level_up_writes_new_masteries_that_read_back(self):
+        plan = {"from": 3, "to": 4, "levels": [], "className": "Fighter", "rules": "2024", "slots": None, "url": ""}
+        block = sheet.feature_block(plan, {"masteries": [{"weapon": "Shotgun", "mastery": "push"},
+                                                         {"weapon": "Bad\nName", "mastery": "Nonsense"}]})
+        self.assertIn("| Shotgun (Push) \u2022", block)
+        self.assertNotIn("Nonsense", block)
+        choices = sheet.parse_choices('{"masteries": [{"weapon": "Shotgun", "mastery": "push"}, {"weapon": "X", "mastery": "?"}]}')
+        self.assertEqual(choices["masteries"], [{"weapon": "Shotgun", "mastery": "Push"}])
+        found = sheet.masteries_of(fields(FeaturesTraits4=block))
+        self.assertEqual(found, [{"weapon": "Shotgun", "mastery": "Push"}])
+
 
 def ddb_fields(**extra):
     """A few D&D Beyond fields: Dexterity 16, Stealth and its marker, a

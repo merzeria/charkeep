@@ -80,7 +80,7 @@ ApplicationWindow {
                   int: qsTr("INT"), wis: qsTr("WIS"), cha: qsTr("CHA") })[key] || key
     }
     function stepTitle(step) {
-        return ({ "class": qsTr("Class"), skill: qsTr("Skill"), hp: qsTr("Hit points"), asi: qsTr("Ability or feat"), subclass: qsTr("Subclass"),
+        return ({ "class": qsTr("Class"), skill: qsTr("Skill"), mastery: qsTr("Mastery"), hp: qsTr("Hit points"), asi: qsTr("Ability or feat"), subclass: qsTr("Subclass"),
                   spells: qsTr("Spells"), review: qsTr("Review"), basics: qsTr("Name and class"),
                   species: qsTr("Species"), background: qsTr("Background"), abilities: qsTr("Abilities"),
                   bonuses: qsTr("Increases"), skills: qsTr("Skills"), style: qsTr("Fighting style"), equipment: qsTr("Equipment") })[step] || step

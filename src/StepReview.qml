@@ -42,6 +42,8 @@ Item {
             out.push({ label: qsTr("Features"), value: features.join(", ") })
         if (levelEntry.changes.length)
             out.push({ label: qsTr("Class table"), value: levelEntry.changes.map(function (c) { return c.name + " " + c.from + " → " + c.to }).join(", ") })
+        if ((choices.masteries || []).length)
+            out.push({ label: qsTr("Weapon mastery"), value: choices.masteries.join(", ") })
         if ((choices.spells || []).length)
             out.push({ label: qsTr("Spells"), value: choices.spells.map(function (s) { return s.name }).join(", ") })
         if (plan.slots && plan.slots.some(function (n) { return n > 0 }))

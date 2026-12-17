@@ -50,6 +50,9 @@ bool proficientWith(const QJsonObject &c, const QJsonObject &weapon);
 // The weapons the character has mastered (2024 rules), as weapon and mastery:
 // chosen in the app first, then as the sheet names them.
 QList<QPair<QString, QString>> masteriesOf(const QJsonObject &c);
+// How many weapons a class at a level masters under the 2024 rules (a
+// Fighter 3, then 4 at level 4); 0 for a class without Weapon Mastery.
+int masteryCount(const QString &className, int level);
 QJsonObject derive(const QJsonObject &c);
 // What derive() works out, in the shape the bar plugin reads off a sheet
 // (its "stats"), so the panel rolls with the app's numbers: the attacks

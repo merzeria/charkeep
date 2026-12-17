@@ -390,6 +390,19 @@ QList<QPair<QString, QString>> masteriesOf(const QJsonObject &c) {
     return out;
 }
 
+int masteryCount(const QString &className, int level) {
+    const QString s = slug(className);
+    if (level < 1)
+        return 0;
+    if (s == "fighter")
+        return level >= 16 ? 6 : level >= 10 ? 5 : level >= 4 ? 4 : 3;
+    if (s == "barbarian")
+        return level >= 10 ? 4 : level >= 4 ? 3 : 2;
+    if (s == "paladin" || s == "ranger" || s == "rogue")
+        return 2;
+    return 0;
+}
+
 QJsonObject derive(const QJsonObject &c) {
     const QJsonObject build = objectOf(c, "build");
     const QJsonObject equipment = objectOf(c, "equipment");

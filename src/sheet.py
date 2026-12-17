@@ -1479,6 +1479,14 @@ def feature_block(plan, choices=None):
         lines.append("Feat: %s%s" % (choices["feat"]["name"], " (%s)" % bonus if bonus else ""))
     if choices.get("spells"):
         lines.append("Spells learned: " + ", ".join(sp["name"] for sp in choices["spells"]))
+    # In D&D Beyond's own form, so the sheet reads back with them.
+    masteries = [m for m in choices.get("masteries") or []
+                 if isinstance(m, dict) and clean(m.get("weapon"), 40) and str(m.get("mastery", "")).lower() in
+                 (x.lower() for x in MASTERIES)]
+    if masteries:
+        lines.append("Weapon Mastery:")
+        lines += ["| %s (%s) •" % (clean(m["weapon"], 40), next(x for x in MASTERIES if x.lower() == m["mastery"].lower()))
+                  for m in masteries]
     if plan["slots"] is not None and any(plan["slots"]):
         lines.append("Spell slots: " + " / ".join(str(n) for n in plan["slots"] if n))
     links = [plan["url"], subclass.get("url", ""), (choices.get("feat") or {}).get("url", "")]
@@ -1727,6 +1735,14 @@ def parse_choices(text):
     skills = [k for k in (raw.get("skills") or [])[:4] if k in SKILL_KEYS.values()]
     if skills:
         choices["skills"] = skills
+    masteries = []
+    for m in (raw.get("masteries") or [])[:6]:
+        if isinstance(m, dict) and clean(m.get("weapon"), 40):
+            mastery = next((x for x in MASTERIES if x.lower() == str(m.get("mastery", "")).lower()), None)
+            if mastery:
+                masteries.append({"weapon": clean(m.get("weapon"), 40), "mastery": mastery})
+    if masteries:
+        choices["masteries"] = masteries
     return choices
 
 

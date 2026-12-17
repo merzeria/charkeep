@@ -580,6 +580,57 @@ void Backend::chooseLevelSkill(const QString &key) {
     emit wizardChanged();
 }
 
+int Backend::levelMasteryCount() const {
+    if (!m_leveling || rules() != "2024" || m_levelClass.isEmpty())
+        return 0;
+    // As many as the new level has, less those already mastered: one for a
+    // Fighter going to level 4, more for one who never chose any.
+    const int has = int(Character::masteriesOf(QJsonObject::fromVariantMap(character())).size());
+    return std::max(0, Character::masteryCount(m_levelClass, m_classTo) - has);
+}
+
+// Weapons with a mastery the character is trained with; those already
+// mastered are shown but can't be chosen again.
+QVariantList Backend::levelMasteryOptions() const {
+    if (levelMasteryCount() == 0)
+        return {};
+    const QJsonObject c = QJsonObject::fromVariantMap(character());
+    QStringList mastered;
+    for (const auto &[weapon, mastery] : Character::masteriesOf(c))
+        mastered << weapon.toLower();
+    const QStringList chosen = m_choices.value("masteries").toStringList();
+    QVariantList out;
+    for (const QJsonValue &v : Character::rules().value("weapons").toArray()) {
+        const QJsonObject w = v.toObject();
+        const QString name = w.value("name").toString();
+        const QString r = w.value("rules").toString();
+        if (w.value("mastery").toString().isEmpty() || (r != "both" && r != "2024") || !Character::proficientWith(c, w))
+            continue;
+        out << QVariantMap{{"weapon", name}, {"mastery", w.value("mastery")},
+                           {"text", Character::rules().value("masteries").toObject().value(w.value("mastery").toString())},
+                           {"has", mastered.contains(name.toLower())}, {"chosen", chosen.contains(name)},
+                           {"category", w.value("category")}, {"ranged", w.value("ranged")}};
+    }
+    return out;
+}
+
+void Backend::toggleLevelMastery(const QString &weapon) {
+    QStringList chosen = m_choices.value("masteries").toStringList();
+    if (chosen.removeAll(weapon) == 0) {
+        bool allowed = false;
+        for (const QVariant &v : levelMasteryOptions())
+            allowed = allowed || (v.toMap().value("weapon") == weapon && !v.toMap().value("has").toBool());
+        if (!allowed)
+            return;
+        // At the limit, the newest choice takes the place of the oldest.
+        chosen << weapon;
+        while (chosen.size() > levelMasteryCount())
+            chosen.removeFirst();
+    }
+    m_choices["masteries"] = chosen;
+    emit wizardChanged();
+}
+
 void Backend::cancelLevelUp() {
     // The rest of a new character's levels wait on its page.
     m_buildingId.clear();
@@ -659,6 +710,8 @@ void Backend::updateSteps() {
             known = !v.toObject().value("subclass").toObject().value("name").toString().isEmpty();
     if (!known && subclassLevel > 0 && m_classTo >= subclassLevel)
         steps << "subclass";
+    if (levelMasteryCount() > 0)
+        steps << "mastery";
     if (!spellList().isEmpty() && spellMax() > 0)
         steps << "spells";
     steps << "review";
@@ -729,6 +782,8 @@ bool Backend::canGoOn() const {
     }
     if (step == "subclass")
         return m_choices.contains("subclass") && !m_loading.contains("features");
+    // Masteries never hold a level-up back: a sheet can name them where the
+    // app doesn't read them, and asking for all of them again would be wrong.
     if (step == "skill") {
         // Nothing left to pick when the character has every one already.
         if (m_choices.contains("skill"))
@@ -891,6 +946,12 @@ void Backend::write() {
         choices["spells"] = QJsonArray::fromVariantList(m_choices.value("spells").toList());
     if (m_choices.contains("skill"))
         choices["skills"] = QJsonArray{m_choices.value("skill").toString()};
+    QJsonArray masteries;
+    for (const QString &weapon : m_choices.value("masteries").toStringList())
+        masteries.append(QJsonObject{{"weapon", weapon},
+                                     {"mastery", Character::weapon(weapon, "2024").value("mastery").toString()}});
+    if (!masteries.isEmpty())
+        choices["masteries"] = masteries;
 
     if (pdf.isEmpty()) {
         finish(c, {}, {QStringLiteral("no-sheet")});
@@ -927,8 +988,21 @@ void Backend::finish(const QVariantMap &c, const QVariantMap &written, const QVa
                                                               : QString();
     const QVariantList spells = m_choices.value("spells").toList();
     const QString skill = m_choices.value("skill").toString();
+    const QStringList masteries = m_choices.value("masteries").toStringList();
 
     const bool saved = saveCharacter(id, [&](QJsonObject &o) {
+        // The weapons mastered at this level, kept with the character (the
+        // sheet gets them too, so they read back from either).
+        if (!masteries.isEmpty()) {
+            QJsonObject build = o.value("build").toObject();
+            QJsonArray list = build.value("masteries").toArray();
+            for (const QString &weapon : masteries)
+                if (list.size() < 12)
+                    list.append(QJsonObject{{"weapon", weapon},
+                                            {"mastery", Character::weapon(weapon, "2024").value("mastery").toString()}});
+            build["masteries"] = list;
+            o["build"] = build;
+        }
         const QJsonObject sub{{"name", subclass.value("name").toString()}, {"url", subclass.value("url").toString()}};
         o = withLevelClass(o, subclass.isEmpty() ? QJsonObject() : sub);
         o["sheetLevel"] = to;
