@@ -804,6 +804,8 @@ def species_facts(species, terms, plain):
             species["skills"].append(key)
     if re.search(r"one size larger when determining your carrying capacity", plain, re.I):
         species["carryLarger"] = True
+    if IGNORES_LOADING.search(plain):
+        species["ignoresLoading"] = True
     if re.search(r"hit point maximum increases by 1, and it increases by 1 (?:again )?(?:every time|whenever) you gain a level",
                  plain, re.I):
         species["hpPerLevel"] = 1
@@ -1819,6 +1821,17 @@ def masteries_of(fields):
     return found
 
 
+IGNORES_LOADING = re.compile(r"ignore the loading property (?:of|for) (?:any |all )?firearms?", re.I)
+
+
+def ignores_loading(fields):
+    """Whether a trait on the sheet lets the character ignore the Loading
+    property of firearms: a Giff's Firearms Mastery. (It says nothing of
+    Reload, which still holds.)"""
+    return any(isinstance(f.value, str) and IGNORES_LOADING.search(f.value) for f in fields.values()
+               if re.match(r"^(featurestraits\d*|featuresandtraits|feattraits|features\w*|traits\w*|racialtraits\w*)$", norm(f.name)))
+
+
 CARRY_LARGER = re.compile(r"\b(Hippo|Powerful|Equine|Little Giant) Build\b|one size larger when determining your carrying capacity|"
                           r"count as one size larger[^.]{0,80}carry", re.I)
 
@@ -1893,6 +1906,7 @@ def stats_of(fields):
         "abilities": abilities, "saves": saves, "skills": skills, "weapons": weapons[:8],
         "masteries": masteries_of(fields),
         "carryLarger": carries_larger(fields),
+        "ignoresLoading": ignores_loading(fields),
         "initiative": num("init", "initiative"), "ac": num("ac", "armorclass"),
         "speed": clean(speed.value, 30) if speed and speed.value != "None" else "",
         "passive": passive, "spellAtk": spell_atk, "spellDc": spell_dc,

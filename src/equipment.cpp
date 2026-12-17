@@ -175,8 +175,12 @@ void Backend::refreshOldStats() {
     for (const QVariant &v : m_characters) {
         const QVariantMap c = v.toMap();
         const QString pdf = c.value("pdf").toString();
-        if (pdf.isEmpty() || c.value("rules").toString() != "2024" || !QFileInfo::exists(pdf)
-            || c.value("stats").toMap().contains("masteries"))
+        // Stats read before the app knew of masteries (2024 rules) or of a
+        // Giff's Firearms Mastery are read again, once.
+        const QVariantMap stats = c.value("stats").toMap();
+        const bool old = (c.value("rules").toString() == "2024" && !stats.contains("masteries"))
+                         || !stats.contains("ignoresLoading");
+        if (pdf.isEmpty() || !QFileInfo::exists(pdf) || !old)
             continue;
         const QString id = c.value("id").toString();
         run(
@@ -186,6 +190,8 @@ void Backend::refreshOldStats() {
                 // Read once: a sheet naming no masteries isn't read again.
                 if (!stats.isEmpty() && !stats.contains("masteries"))
                     stats["masteries"] = QJsonArray{};
+                if (!stats.isEmpty() && !stats.contains("ignoresLoading"))
+                    stats["ignoresLoading"] = false;
                 storeStats(id, stats);
                 load();
             },
@@ -453,6 +459,36 @@ void Backend::setCoin(const QString &coin, int value) {
         e["coins"] = coins;
         return true;
     });
+}
+
+void Backend::setCountAmmo(bool on) {
+    editEquipment([&](QJsonObject &e, QJsonObject &) {
+        if (e.value("countAmmo").toBool() == on)
+            return false;
+        if (on)
+            e["countAmmo"] = true;
+        else
+            e.remove("countAmmo");
+        return true;
+    });
+}
+
+// Kept where the bar plugin counts it, beside the shots in each gun.
+void Backend::setAmmo(const QString &kind, int value) {
+    static const QStringList kinds{"bullets", "arrows", "bolts", "slingBullets", "needles", "cells"};
+    const QString id = character().value("id").toString();
+    if (!kinds.contains(kind) || id.isEmpty() || m_leveling)
+        return;
+    saveCharacter(id, [&](QJsonObject &o) {
+        QJsonObject extras = o.value("extras").toObject();
+        QJsonObject table = extras.value("table").toObject();
+        QJsonObject ammo = table.value("ammo").toObject();
+        ammo[kind] = qBound(0, value, 9999);
+        table["ammo"] = ammo;
+        extras["table"] = table;
+        o["extras"] = extras;
+    });
+    load();
 }
 
 void Backend::changeAcBonus(int amount) {

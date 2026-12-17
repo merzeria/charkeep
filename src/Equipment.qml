@@ -62,9 +62,13 @@ Item {
         const weapons = equipment.weapons || []
         for (let i = 0; i < weapons.length; i++) {
             const a = attacks.find(function (x) { return x.index === i }) || ({})
+            // A gun with Reload: what's left in it, as the bar plugin counts.
+            const left = a.shots ? page.shotsLeft(a) : -1
             out.push({ kind: "weapon", index: i, value: a.bonus || "",
                        name: (a.name || weapons[i].name) + ((weapons[i].qty || 1) > 1 ? " ×" + weapons[i].qty : ""),
-                       detail: [a.damage || qsTr("Not a weapon in these rules"), a.notes || ""].filter(function (s) { return s !== "" }).join(" · "),
+                       detail: [a.damage || qsTr("Not a weapon in these rules"),
+                                left >= 0 ? qsTr("%1 of %2 shots loaded").arg(left).arg(a.shots) : "",
+                                a.notes || ""].filter(function (s) { return s !== "" }).join(" · "),
                        proficient: a.proficient !== false, mastery: a.mastery || "", masteryText: a.masteryText || "" })
         }
         // Weapons the character has mastered (2024 rules) without carrying
@@ -75,6 +79,24 @@ Item {
             out.push({ kind: "mastered", index: m, value: "", name: a.name, known: a.known,
                        detail: a.known ? qsTr("No attack until it's carried") : qsTr("Not a weapon Omasheet knows; add it by hand"),
                        proficient: true, mastery: a.mastery || "", masteryText: a.masteryText || "" })
+        }
+        // Counting ammunition is a table's choice; reloading is counted
+        // either way. When it's on, the bar plugin spends what's here. Only
+        // shown when something carried fires ammunition.
+        const kinds = []
+        for (const a of attacks)
+            if (a.ammo && kinds.indexOf(a.ammo) < 0)
+                kinds.push(a.ammo)
+        const counting = equipment.countAmmo === true
+        if (kinds.length > 0)
+            out.push({ kind: "ammoSwitch", index: 0, name: qsTr("Count ammunition"), value: counting ? qsTr("On") : qsTr("Off"),
+                       detail: counting ? qsTr("Shots and reloads in the bar plugin use up what's carried.")
+                                        : qsTr("Off, as many tables play. Reloading is counted either way.") })
+        if (counting) {
+            const stock = ((extras.table || {}).ammo) || ({})
+            for (const k of kinds)
+                out.push({ kind: "ammo", coin: k, index: 0, name: page.ammoName(k), value: Math.max(0, stock[k] || 0),
+                           detail: qsTr("Ammunition") })
         }
         if (equipment.armor)
             out.push({ kind: "armor", index: 0, name: equipment.armor.name + (equipment.armor.magic ? " +" + equipment.armor.magic : ""),
@@ -109,13 +131,21 @@ Item {
     readonly property bool picking: picker.opened
     readonly property var row: rows[Math.min(selected, rows.length - 1)] || ({})
 
+    function shotsLeft(a) {
+        const n = (((extras.table || {}).shots) || {})[a.name]
+        return typeof n === "number" && n >= 0 ? Math.min(a.shots, Math.floor(n)) : a.shots
+    }
+    function ammoName(kind) {
+        return ({ bullets: qsTr("Bullets"), arrows: qsTr("Arrows"), bolts: qsTr("Bolts"), slingBullets: qsTr("Sling bullets"),
+                  needles: qsTr("Needles"), cells: qsTr("Energy cells") })[kind] || kind
+    }
     function armorBase(worn) {
         const known = (backend.catalog.armor || []).find(function (a) { return a.name === worn.name })
         return known ? qsTr("AC %1").arg(known.base + (worn.magic || 0)) : ""
     }
     function sectionTitle(kind) {
         return ({ weapon: qsTr("Weapons"), armor: qsTr("Armor"), shield: qsTr("Armor"), item: qsTr("Gear"),
-                  magic: qsTr("Magic items"), coin: qsTr("Coins"), bonus: qsTr("Bonuses"), feat: qsTr("Feats"),
+                  magic: qsTr("Magic items"), coin: qsTr("Coins"), ammoSwitch: qsTr("Ammunition"), ammo: qsTr("Ammunition"), bonus: qsTr("Bonuses"), feat: qsTr("Feats"),
                   prof: qsTr("Proficiencies"), trait: qsTr("Traits"), mastered: qsTr("Mastered, not carried") })[kind] || ""
     }
     function effectText(e) {
@@ -174,13 +204,16 @@ Item {
         if (r.kind === "weapon" || r.kind === "armor" || r.kind === "shield") backend.changeEquipment(r.kind, r.index, "magic", delta)
         else if (r.kind === "item") backend.changeEquipment("item", r.index, "qty", delta)
         else if (r.kind === "coin") backend.setCoin(r.coin, r.value + delta)
+        else if (r.kind === "ammo") backend.setAmmo(r.coin, r.value + delta)
+        else if (r.kind === "ammoSwitch") backend.setCountAmmo(delta > 0)
         else if (r.kind === "bonus") backend.changeBonus(r.key, delta > 0 ? Math.min(delta, 5) : Math.max(delta, -5))
     }
     function choose() {
-        if (row.kind === "coin") {
+        if (row.kind === "coin" || row.kind === "ammo") {
             editing = ""
             editing = row.coin
-        } else if (row.kind === "magic") backend.changeEquipment("magic", row.index, "attune")
+        } else if (row.kind === "ammoSwitch") backend.setCountAmmo(equipment.countAmmo !== true)
+        else if (row.kind === "magic") backend.changeEquipment("magic", row.index, "attune")
         else if (row.kind === "weapon") backend.changeEquipment("weapon", row.index, "proficient")
     }
     function remove() {
@@ -191,7 +224,7 @@ Item {
         } else if (row.kind === "feat" || row.kind === "prof" || row.kind === "trait") {
             backend.removeExtra(row.kind, row.index)
             selected = Math.min(selected, rows.length - 1)
-        } else if (row.kind && row.kind !== "coin" && row.kind !== "mastered") {
+        } else if (row.kind && ["coin", "mastered", "ammo", "ammoSwitch"].indexOf(row.kind) < 0) {
             backend.changeEquipment(row.kind, row.index, "remove")
             selected = Math.min(selected, rows.length - 1)
         }
@@ -214,9 +247,11 @@ Item {
             out.push(step(qsTr("One more"), 1), step(qsTr("One fewer"), -1), del)
         } else if (r.kind === "magic") {
             out.push({ text: qsTr("Attune, or end it") + win.hint("attune"), run: attune }, del)
-        } else if (r.kind === "coin") {
+        } else if (r.kind === "coin" || r.kind === "ammo") {
             out.push({ text: qsTr("Type the amount") + win.fixedHint("Enter"), run: choose },
                      step(qsTr("+1"), 1), step(qsTr("−1"), -1), step(qsTr("+10"), 10), step(qsTr("−10"), -10))
+        } else if (r.kind === "ammoSwitch") {
+            out.push({ text: equipment.countAmmo === true ? qsTr("Stop counting ammunition") : qsTr("Count ammunition"), run: choose })
         } else if (r.kind === "bonus") {
             out.push(step(qsTr("Raise it"), 1), step(qsTr("Lower it"), -1))
             if (r.key !== "hp") out.push({ text: qsTr("Clear it") + win.fixedHint("Del"), run: remove })
@@ -364,7 +399,7 @@ Item {
                                 onClicked: backend.changeEquipment("magic", entry.modelData.index, "attune")
                             }
                             Label {
-                                visible: entry.modelData.kind !== "coin"
+                                visible: entry.modelData.kind !== "coin" && entry.modelData.kind !== "ammo"
                                 text: entry.modelData.value
                                 textFormat: Text.PlainText
                                 font.pixelSize: 16
@@ -373,15 +408,18 @@ Item {
                             TextField {
                                 id: coinField
                                 objectName: "coin-" + (entry.modelData.coin || "")
-                                visible: entry.modelData.kind === "coin"
+                                visible: entry.modelData.kind === "coin" || entry.modelData.kind === "ammo"
                                 Layout.preferredWidth: 110
                                 horizontalAlignment: Text.AlignRight
                                 text: String(entry.modelData.value)
-                                validator: IntValidator { bottom: 0; top: 10000000 }
+                                validator: IntValidator { bottom: 0; top: entry.modelData.kind === "ammo" ? 9999 : 10000000 }
                                 Material.roundedScale: theme.radius
                                 onEditingFinished: {
                                     page.editing = ""
-                                    backend.setCoin(entry.modelData.coin, parseInt(text) || 0)
+                                    if (entry.modelData.kind === "ammo")
+                                        backend.setAmmo(entry.modelData.coin, parseInt(text) || 0)
+                                    else
+                                        backend.setCoin(entry.modelData.coin, parseInt(text) || 0)
                                 }
                                 onAccepted: listPane.forceActiveFocus()
                             }

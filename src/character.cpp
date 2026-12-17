@@ -30,6 +30,24 @@ QStringList propertiesOf(const QJsonObject &weapon) {
     return out;
 }
 
+// What a weapon with Ammunition fires, by the kinds the bar plugin counts.
+QString ammoKind(const QString &weaponName, bool firearm) {
+    const QString n = weaponName.toLower();
+    if (n.contains("laser") || n.contains("antimatter"))
+        return QStringLiteral("cells");
+    if (firearm)
+        return QStringLiteral("bullets");
+    if (n.contains("crossbow"))
+        return QStringLiteral("bolts");
+    if (n.contains("bow"))
+        return QStringLiteral("arrows");
+    if (n.contains("sling"))
+        return QStringLiteral("slingBullets");
+    if (n.contains("blowgun"))
+        return QStringLiteral("needles");
+    return {};
+}
+
 bool hasProperty(const QStringList &props, const QString &start) {
     return std::any_of(props.begin(), props.end(), [&](const QString &p) { return p.startsWith(start); });
 }
@@ -581,6 +599,9 @@ QJsonObject derive(const QJsonObject &c) {
         return mastered.isEmpty() ? data.value("mastery").toString() : QString();
     };
     QStringList named;
+    // A Giff's Firearms Mastery: firearms lose Loading (never Reload).
+    const bool ignoresLoading = c.value("build").toObject().value("ignoresLoading").toBool()
+                                || c.value("stats").toObject().value("ignoresLoading").toBool();
     auto attackFor = [&](const QJsonObject &held, QJsonObject data, int index) -> QJsonObject {
         if (!data.contains("name"))
             data["name"] = held.value("name");
@@ -600,8 +621,20 @@ QJsonObject derive(const QJsonObject &c) {
         if (!ranged && !hasProperty(props, "two-handed") && hasFeat(feats, "dueling"))
             dmg += 2;
         QStringList notes;
+        const bool firearm = hasProperty(props, "firearm");
         for (const QString &p : props)
-            notes << capitalized(p);
+            notes << (p == "loading" && firearm && ignoresLoading ? QStringLiteral("Loading ignored") : capitalized(p));
+        // A gun's load: "reload (15 shots)" in the Dungeon Master's Guide,
+        // "reload 4" and "misfire 1" for the Gunslinger's.
+        static const QRegularExpression reloadRe(QStringLiteral("^reload\\s*\\(?\\s*(\\d{1,3})"));
+        static const QRegularExpression misfireRe(QStringLiteral("^misfire\\s*(\\d)"));
+        int shots = 0, misfire = 0;
+        for (const QString &p : props) {
+            if (const auto m = reloadRe.match(p); m.hasMatch())
+                shots = std::min(100, m.captured(1).toInt());
+            if (const auto m = misfireRe.match(p); m.hasMatch())
+                misfire = m.captured(1).toInt();
+        }
         if (thrown && hasFeat(feats, "thrown weapon"))
             notes << QStringLiteral("+2 damage thrown");
         if (!ranged && (hasProperty(props, "two-handed") || hasProperty(props, "versatile"))
@@ -621,6 +654,14 @@ QJsonObject derive(const QJsonObject &c) {
             {"damage", (damageText(data.value("damage").toString(), dmg) + " " + type).trimmed()},
             {"notes", notes.join(", ")}, {"ability", ability}, {"proficient", proficient}, {"ranged", ranged},
             {"qty", std::max(1, held.value("qty").toInt(1))}};
+        if (shots > 0)
+            attack["shots"] = shots;
+        if (misfire > 0)
+            attack["misfire"] = misfire;
+        if (hasProperty(props, "burst fire"))
+            attack["burst"] = true;
+        if (hasProperty(props, "ammunition"))
+            attack["ammo"] = ammoKind(data.value("name").toString(), firearm);
         if (!mastery.isEmpty()) {
             attack["mastery"] = mastery;
             attack["masteryText"] = rules().value("masteries").toObject().value(mastery);
@@ -995,6 +1036,10 @@ QJsonObject forPlugin(const QJsonObject &d) {
                       {"damage", a.value("damage").toString().left(40)}};
         if (!a.value("notes").toString().isEmpty())
             w["notes"] = a.value("notes").toString().left(80);
+        // A gun's load and what it fires, for the plugin to count.
+        for (const char *key : {"shots", "misfire", "burst", "ammo"})
+            if (a.contains(key))
+                w[key] = a.value(key);
         if (!a.value("mastery").toString().isEmpty()) {
             w["mastery"] = a.value("mastery");
             if (a.contains("mod"))

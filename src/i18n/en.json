@@ -930,5 +930,19 @@
   "%Ln new weapon masteries": {
     "one": "%Ln new weapon mastery",
     "other": "%Ln new weapon masteries"
-  }
+  },
+  "%1 of %2 shots loaded": "%1 of %2 shots loaded",
+  "Ammunition": "Ammunition",
+  "Arrows": "Arrows",
+  "Bolts": "Bolts",
+  "Bullets": "Bullets",
+  "Count ammunition": "Count ammunition",
+  "Energy cells": "Energy cells",
+  "Needles": "Needles",
+  "Off": "Off",
+  "Off, as many tables play. Reloading is counted either way.": "Off, as many tables play. Reloading is counted either way.",
+  "On": "On",
+  "Shots and reloads in the bar plugin use up what's carried.": "Shots and reloads in the bar plugin use up what's carried.",
+  "Sling bullets": "Sling bullets",
+  "Stop counting ammunition": "Stop counting ammunition"
 }

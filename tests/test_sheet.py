@@ -426,6 +426,16 @@ class Added(unittest.TestCase):
         self.assertEqual(values["StealthProf"], "P")
 
 
+class Loading(unittest.TestCase):
+    def test_giff_ignore_loading_but_not_reload(self):
+        text = ("* Firearms Mastery \u2022 SAiS 12\nYou have proficiency with all firearms and ignore the loading "
+                "property for firearms. In addition, attacking at long range...")
+        self.assertTrue(sheet.ignores_loading(fields(FeaturesTraits3=text)))
+        self.assertTrue(sheet.ignores_loading(fields(FeaturesTraits3="You ignore the loading property of any firearm.")))
+        self.assertFalse(sheet.ignores_loading(fields(FeaturesTraits3="Reload (15 shots). Loading.")))
+        self.assertFalse(sheet.ignores_loading(fields(**{"Wpn Notes 1": "ignore the loading property for firearms"})))
+
+
 class Carrying(unittest.TestCase):
     def test_hippo_build_counts_as_larger(self):
         text = "* Hippo Build \u2022 SAiS\nYou have Advantage on Strength checks and count as one size larger when determining your carrying capacity."

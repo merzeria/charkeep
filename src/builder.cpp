@@ -670,6 +670,7 @@ QJsonObject Builder::character() const {
         {"speed", sp.value("speed").toInt(30)},
         {"size", sp.value("size").toString("Medium")},
         {"carryLarger", sp.value("name").toString() == "Goliath" || sp.value("carryLarger").toBool()},
+        {"ignoresLoading", sp.value("ignoresLoading").toBool()},
         {"abilities", abilities},
         {"saves", cls.value("saves")},
         {"skills", skills},

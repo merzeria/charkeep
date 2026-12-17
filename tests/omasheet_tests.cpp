@@ -1101,6 +1101,65 @@ private slots:
         QCOMPARE(attacks[2].toObject().value("damage").toString(), QString("1d10+3 piercing"));
     }
 
+    void gunsCarryTheirLoad() {
+        // A Giff with a Pistol (Loading), a Shotgun (Reload 2 shots), an
+        // Automatic Rifle (burst fire), a Gunslinger's Pepperbox (Misfire)
+        // and a longbow. Firearms Mastery takes away Loading, not Reload.
+        QJsonObject c{{"className", "Fighter"}, {"rules", "2024"}, {"level", 3},
+                      {"stats", QJsonObject{{"ignoresLoading", true}}},
+                      {"equipment", QJsonObject{{"weapons", QJsonArray{
+                          QJsonObject{{"name", "Pistol"}}, QJsonObject{{"name", "Shotgun"}},
+                          QJsonObject{{"name", "Automatic Rifle"}}, QJsonObject{{"name", "Pepperbox"}},
+                          QJsonObject{{"name", "Longbow"}}, QJsonObject{{"name", "Light Crossbow"}}}}}}};
+        QJsonArray attacks = Character::derive(c).value("attacks").toArray();
+        const QJsonObject pistol = attacks[0].toObject(), shotgun = attacks[1].toObject(), rifle = attacks[2].toObject(),
+                          pepperbox = attacks[3].toObject(), bow = attacks[4].toObject(), crossbow = attacks[5].toObject();
+        QVERIFY2(pistol.value("notes").toString().contains("Loading ignored"), qPrintable(pistol.value("notes").toString()));
+        QVERIFY(!pistol.contains("shots"));
+        QCOMPARE(pistol.value("ammo").toString(), QString("bullets"));
+        QCOMPARE(shotgun.value("shots").toInt(), 2);
+        QCOMPARE(rifle.value("shots").toInt(), 30);
+        QVERIFY(rifle.value("burst").toBool());
+        QCOMPARE(pepperbox.value("shots").toInt(), 6);
+        QCOMPARE(pepperbox.value("misfire").toInt(), 2);
+        QCOMPARE(bow.value("ammo").toString(), QString("arrows"));
+        QCOMPARE(crossbow.value("ammo").toString(), QString("bolts"));
+        // Not a Giff: the crossbow keeps Loading, and so would a pistol.
+        QVERIFY(crossbow.value("notes").toString().contains("Loading"));
+        c["stats"] = QJsonObject{};
+        attacks = Character::derive(c).value("attacks").toArray();
+        QVERIFY(!attacks[0].toObject().value("notes").toString().contains("ignored"));
+        // The plugin gets the load with each weapon.
+        const QJsonArray plugin = Character::forPlugin(Character::derive(c)).value("weapons").toArray();
+        QCOMPARE(plugin[1].toObject().value("shots").toInt(), 2);
+        QVERIFY(plugin[2].toObject().value("burst").toBool());
+        QCOMPARE(plugin[3].toObject().value("misfire").toInt(), 2);
+        QCOMPARE(plugin[4].toObject().value("ammo").toString(), QString("arrows"));
+    }
+
+    void ammunitionIsCountedOnlyWhenAsked() {
+        Table table;
+        Backend backend(table.store(), table.helper());
+        backend.selectId("hollis");
+        backend.addEquipment({{"kind", "weapon"}, {"name", "Shotgun"}});
+        QVERIFY(!table.character("hollis").value("equipment").toObject().contains("countAmmo"));
+        backend.setCountAmmo(true);
+        QVERIFY(table.character("hollis").value("equipment").toObject().value("countAmmo").toBool());
+        // Where the bar plugin counts it, and never past what it takes.
+        backend.setAmmo("bullets", 20000);
+        backend.setAmmo("<b>", 5);
+        const QJsonObject ammo = table.character("hollis").value("extras").toObject().value("table").toObject().value("ammo").toObject();
+        QCOMPARE(ammo.keys(), QStringList{"bullets"});
+        QCOMPARE(ammo.value("bullets").toInt(), 9999);
+        backend.setAmmo("bullets", -4);
+        QCOMPARE(table.character("hollis").value("extras").toObject().value("table").toObject().value("ammo").toObject()
+                     .value("bullets").toInt(), 0);
+        // Off again: the switch goes, what was counted stays for next time.
+        backend.setCountAmmo(false);
+        QVERIFY(!table.character("hollis").value("equipment").toObject().contains("countAmmo"));
+        QVERIFY(table.character("hollis").value("extras").toObject().value("table").toObject().contains("ammo"));
+    }
+
     void everyWeaponHasAnAttackWithItsMastery() {
         // A 2024 gunslinger as D&D Beyond exports one: masteries named under
         // Weapon Mastery, an unarmed strike and a magic weapon in the weapon
@@ -2755,6 +2814,7 @@ private slots:
         Backend backend(table.store(), table.helper());
         backend.refreshOldStats();
         QTRY_VERIFY(table.character("hollis").value("stats").toObject().contains("masteries"));
+        QTRY_VERIFY(table.character("hollis").value("stats").toObject().contains("ignoresLoading"));
         QVERIFY(table.calls().contains("stats " + table.dir.filePath("Hollis.pdf")));
         QTRY_VERIFY(backend.loading().isEmpty());
         // Read once: the next start leaves it alone.

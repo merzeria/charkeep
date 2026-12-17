@@ -190,6 +190,10 @@ public:
     // proficient (toggles), qty (by amount), attune (toggles), remove.
     Q_INVOKABLE void changeEquipment(const QString &kind, int index, const QString &what, int amount = 0);
     Q_INVOKABLE void setCoin(const QString &coin, int value);
+    // Whether the table counts ammunition (the bar plugin spends it), and
+    // how much of a kind is carried.
+    Q_INVOKABLE void setCountAmmo(bool on);
+    Q_INVOKABLE void setAmmo(const QString &kind, int value);
     Q_INVOKABLE void changeAcBonus(int amount);
     // Bonuses, feats, proficiencies and traits added by hand.
     Q_INVOKABLE void loadCatalog(const QString &kind, const QString &rules);
