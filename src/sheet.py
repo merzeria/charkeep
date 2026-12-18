@@ -2206,6 +2206,14 @@ def tick_boxes(writer, values):
 
 
 def fill_writer(writer, values):
+    # Older pypdf (5.x, as on the phone) fails on a form without its default
+    # resources (/DR): give it an empty one.
+    from pypdf.generic import DictionaryObject, NameObject
+    form = writer._root_object.get("/AcroForm")
+    if form is not None:
+        form = form.get_object()
+        if form.get("/DR") is None:
+            form[NameObject("/DR")] = DictionaryObject()
     prepare_fields(writer, values)
     for page in writer.pages:
         if page.get("/Annots"):
