@@ -182,6 +182,7 @@ QString fakeHelper(const QString &directory) {
                   "printf '%s\\n' \"$*\" >> '" + d + "/calls'\n"
                   "case \"$1\" in\n"
                   "  plan) cat '" + d + "/plan.json' ;;\n"
+                  "  creature) echo '{\"ok\": true, \"creature\": {\"name\": \"Goblin\", \"ac\": 15, \"hp\": 7, \"cr\": \"1/4\", \"abilities\": {\"dex\": {\"score\": 14, \"mod\": 2}, \"wis\": {\"score\": 8, \"mod\": -1}}, \"saves\": {\"dex\": 2, \"wis\": -1}, \"skills\": {\"stealth\": 6}, \"passive\": 9, \"actions\": [{\"name\": \"Scimitar\", \"kind\": \"action\", \"hit\": 4, \"damage\": \"1d6+2\", \"damageType\": \"slashing\", \"text\": \"Melee\"}]}}' ;;\n"
                   "  feats) echo '{\"ok\": true, \"feats\": [{\"name\": \"Tough\", \"category\": \"General Feats\", \"url\": \"https://dnd2024.wikidot.com/feat:tough\"}, {\"name\": \"Alert\", \"category\": \"Origin Feats\"}]}' ;;\n"
                   "  subclasses) echo '{\"ok\": true, \"subclasses\": [{\"name\": \"Champion\", \"url\": \"https://dnd2024.wikidot.com/fighter:champion\", \"rules\": \"2024\"}, {\"name\": \"Gunslinger\", \"url\": \"https://dnd5e.wikidot.com/fighter:gunslinger\", \"rules\": \"2014\"}]}' ;;\n"
                   "  features) echo '{\"ok\": true, \"subclass\": {\"name\": \"Gunslinger\", \"url\": \"https://dnd5e.wikidot.com/fighter:gunslinger\", \"homebrew\": true, \"features\": [{\"level\": 3, \"name\": \"Gunsmith\"}, {\"level\": 7, \"name\": \"Quickdraw\"}]}}' ;;\n"
@@ -2175,7 +2176,7 @@ private slots:
         // Two keys swapped, one at a time, come back swapped.
         {
             Settings settings(ini);
-            QCOMPARE(settings.setKey("equipment", "Z"), QString());
+            QCOMPARE(settings.setKey("equipment", "Y"), QString());
             QCOMPARE(settings.setKey("log", "E"), QString());
             QCOMPARE(settings.setKey("equipment", "J"), QString());
         }
@@ -2310,6 +2311,83 @@ private slots:
         QVERIFY2(w.warnings.isEmpty(), qPrintable(w.warnings.join("\n")));
     }
 
+    void theDmSeesWhatTheyNeed() {
+        Table table;
+        Backend backend(table.store(), table.helper());
+        Encounter &fight = *backend.encounter();
+        fight.setRoller([](int sides) { return sides == 20 ? 10 : 3; });
+        fight.addParty();
+        QCOMPARE(fight.addMonster({{"name", "Goblin"}, {"count", 2}, {"hp", "7"}, {"ac", 15}, {"init", 2},
+                                   {"ref", "srd_goblin"}}), QString());
+        QCOMPARE(fight.addMonster({{"name", "Shadow"}, {"hp", "16"}, {"ref", "../bad"}}), QString());
+        auto rowOf = [&](const QString &name) {
+            for (const QVariant &v : fight.rows())
+                if (v.toMap().value("name").toString() == name)
+                    return v.toMap();
+            return QVariantMap();
+        };
+        // A character's saves, passives and skills come with their row.
+        const QVariantMap hollis = rowOf("Hollis");
+        QVERIFY(hollis.value("known").toBool());
+        QCOMPARE(hollis.value("saves").toMap().size(), 6);
+        QCOMPARE(hollis.value("passiveInsight").toInt(), 10 + hollis.value("skills").toMap().value("insight").toInt());
+        // The goblins' stat block is fetched once, the shadow's never.
+        QVERIFY(rowOf("Shadow").value("ref").toString().isEmpty());
+        fight.loadBlocks();
+        QTRY_VERIFY(fight.blocks().contains("srd_goblin"));
+        QCOMPARE(table.calls().count("creature srd_goblin"), 1);
+        fight.loadBlocks();
+        QTest::qWait(100);
+        QCOMPARE(table.calls().count("creature "), 1);
+        QCOMPARE(rowOf("Goblin 1").value("skills").toMap().value("stealth").toInt(), 6);
+        QCOMPARE(rowOf("Goblin 2").value("passive").toInt(), 9);
+
+        // Everyone makes a DC 12 Dexterity save; the d20 shows 10.
+        fight.groupRoll("save:dex", "everyone", 12, "normal");
+        QVariantList results = fight.group().value("results").toList();
+        QCOMPARE(results.size(), 6);
+        for (const QVariant &v : results) {
+            const QVariantMap r = v.toMap();
+            QCOMPARE(r.value("total").toInt(), 10 + r.value("bonus").toInt());
+            QCOMPARE(r.value("pass").toBool(), r.value("total").toInt() >= 12);
+            QCOMPARE(r.value("known").toBool(), r.value("name") != "Shadow");
+        }
+        // The monsters hide: Stealth +6 for the goblins, Dexterity for none.
+        fight.groupRoll("check:stealth", "monsters", 0, "adv");
+        results = fight.group().value("results").toList();
+        QCOMPARE(results.size(), 3);
+        QCOMPARE(results.at(0).toMap().value("bonus").toInt(), 6);
+        QCOMPARE(results.at(0).toMap().value("rolls").toList().size(), 2);
+        QVERIFY(!results.at(0).toMap().contains("pass"));
+        fight.groupRoll("save:luck", "everyone", 10, "normal");      // no such roll
+        QCOMPARE(fight.group().value("what").toString(), QString("check:stealth"));
+
+        // Concentration: a character's is their own; damage asks for a save,
+        // and going down ends it.
+        const QString key = hollis.value("key").toString();
+        fight.setConcentration(key, "Bless");
+        QCOMPARE(table.character("hollis").value("extras").toObject().value("table").toObject().value("concentration").toString(),
+                 QString("Bless"));
+        QVERIFY(fight.changeHp(key, "24"));
+        QVERIFY2(fight.notice().contains("DC 12 Constitution"), qPrintable(fight.notice()));
+        fight.clearNotice();
+        QVERIFY(fight.changeHp(key, "+5"));
+        QVERIFY(fight.notice().isEmpty());
+        QVERIFY(fight.changeHp(key, "999"));
+        QVERIFY2(fight.notice().contains("concentration on Bless ends"), qPrintable(fight.notice()));
+        QVERIFY(!table.character("hollis").value("extras").toObject().value("table").toObject().contains("concentration"));
+        // A monster's stays in the fight.
+        const QString goblin = rowOf("Goblin 1").value("key").toString();
+        fight.setConcentration(goblin, "Hex");
+        QCOMPARE(rowOf("Goblin 1").value("concentration").toString(), QString("Hex"));
+
+        // Dice for a monster's attack.
+        const QVariantMap hit = fight.rollDice("1d20+4");
+        QCOMPARE(hit.value("total").toInt(), 14);
+        QCOMPARE(fight.rollDice("2d6-1").value("total").toInt(), 5);
+        QVERIFY(!fight.rollDice("d6; rm -rf").value("ok").toBool());
+    }
+
     void encounterRunsTheFight() {
         Table table;
         Backend backend(table.store(), table.helper());
@@ -2410,6 +2488,65 @@ private slots:
         QCOMPARE(Encounter::rollHp("1d4-9", [](int) { return 1; }), 1);
         QCOMPARE(Encounter::rollHp("0", [](int) { return 1; }), -1);
         QCOMPARE(Encounter::rollHp("d6", [](int) { return 1; }), -1);
+    }
+
+    void partyPageServesTheDm() {
+        Window w;
+        QVERIFY(QTest::qWaitForWindowExposed(w.window));
+        w.window->resize(1200, 860);
+        Encounter &fight = *w.backend.encounter();
+        fight.setRoller([](int sides) { return sides == 20 ? 11 : 2; });
+        QTest::keyClick(w.window, Qt::Key_P);
+        QTRY_COMPARE(fight.rows().size(), 3);
+        QCOMPARE(fight.addMonster({{"name", "Goblin"}, {"count", 2}, {"hp", "7"}, {"ac", 15}, {"init", 2},
+                                   {"ref", "srd_goblin"}}), QString());
+        // The page fetches the goblins' stat block by itself.
+        QTRY_VERIFY(fight.blocks().contains("srd_goblin"));
+
+        // Down to a goblin: the panel shows its stat block, and its attack rolls.
+        auto *details = w.window->findChild<QQuickItem *>("partyDetails");
+        QVERIFY(details);
+        int goblinAt = 0;
+        for (int i = 0; i < fight.rows().size(); ++i)
+            if (fight.rows().at(i).toMap().value("name") == "Goblin 1")
+                goblinAt = i;
+        for (int i = 0; i < goblinAt; ++i)
+            QTest::keyClick(w.window, Qt::Key_Down);
+        QTRY_COMPARE(details->property("r").toMap().value("name").toString(), QString("Goblin 1"));
+        QVERIFY(details->property("block").toMap().contains("actions"));
+        QVERIFY(QMetaObject::invokeMethod(details, "rollAttack", Q_ARG(QVariant, details->property("block").toMap().value("actions").toList().first())));
+        QCOMPARE(details->property("lastRoll").toMap().value("text").toString(), QString("Scimitar: 15 to hit (d20 11 +4)"));
+
+        // Z: what the goblin concentrates on, typed into the panel.
+        QTest::keyClick(w.window, Qt::Key_Z);
+        w.type("Hex");
+        QTest::keyClick(w.window, Qt::Key_Return);
+        QTRY_COMPARE(fight.rows().at(goblinAt).toMap().value("concentration").toString(), QString("Hex"));
+
+        // D: everyone makes a Dexterity save against DC 13.
+        QTest::keyClick(w.window, Qt::Key_D);
+        auto *dialog = w.window->findChild<QObject *>("groupRollDialog");
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        w.window->findChild<QObject *>("groupWhat")->setProperty("currentIndex", 1);
+        w.window->findChild<QObject *>("groupDc")->setProperty("text", "13");
+        dialog->setProperty("who", "everyone");
+        QVERIFY(QMetaObject::invokeMethod(dialog, "roll"));
+        QCOMPARE(fight.group().value("what").toString(), QString("save:dex"));
+        QCOMPARE(fight.group().value("results").toList().size(), 5);
+        QCOMPARE(fight.group().value("dc").toInt(), 13);
+        QTest::keyClick(w.window, Qt::Key_Escape);
+        QTRY_VERIFY(!dialog->property("visible").toBool());
+
+        // U: the rules, filtered as one types.
+        QTest::keyClick(w.window, Qt::Key_U);
+        auto *rules = w.window->findChild<QObject *>("rulesReference");
+        QTRY_VERIFY(rules->property("opened").toBool());
+        w.type("cover");
+        QTRY_COMPARE(rules->property("sections").toList().size(), 1);
+        QCOMPARE(rules->property("sections").toList().first().toMap().value("rows").toList().size(), 3);
+        QTest::keyClick(w.window, Qt::Key_Escape);
+        QTRY_VERIFY(!rules->property("visible").toBool());
+        QVERIFY2(w.warnings.isEmpty(), qPrintable(w.warnings.join('\n')));
     }
 
     void partyPageRunsTheFightFromTheKeyboard() {

@@ -4046,5 +4046,147 @@
   "Slow": "If you hit a creature with this weapon and deal damage to it, you can reduce its Speed by 10 feet until the start of your next turn. Hit more than once by weapons with this property, its Speed drops by no more than 10 feet.",
   "Topple": "If you hit a creature with this weapon, you can force it to make a Constitution saving throw (DC 8 plus the ability modifier used for the attack roll and your Proficiency Bonus). On a failed save, it has the Prone condition.",
   "Vex": "If you hit a creature with this weapon and deal damage to it, you have Advantage on your next attack roll against that creature before the end of your next turn."
- }
+ },
+ "reference": [
+  {
+   "title": "Cover",
+   "rows": [
+    {
+     "name": "Half cover",
+     "text": "+2 to AC and Dexterity saving throws. Something blocks at least half of the target."
+    },
+    {
+     "name": "Three-quarters cover",
+     "text": "+5 to AC and Dexterity saving throws. About three-quarters of the target is blocked."
+    },
+    {
+     "name": "Total cover",
+     "text": "Can't be targeted directly by an attack or a spell."
+    }
+   ]
+  },
+  {
+   "title": "Typical DCs",
+   "rows": [
+    {
+     "name": "Very easy",
+     "text": "5"
+    },
+    {
+     "name": "Easy",
+     "text": "10"
+    },
+    {
+     "name": "Medium",
+     "text": "15"
+    },
+    {
+     "name": "Hard",
+     "text": "20"
+    },
+    {
+     "name": "Very hard",
+     "text": "25"
+    },
+    {
+     "name": "Nearly impossible",
+     "text": "30"
+    }
+   ]
+  },
+  {
+   "title": "Concentration",
+   "rows": [
+    {
+     "name": "Taking damage",
+     "text": "A Constitution save, DC 10 or half the damage taken, whichever is higher; a save for each source of damage.",
+     "text2024": "A Constitution save, DC 10 or half the damage taken, whichever is higher, up to DC 30; a save for each source of damage."
+    },
+    {
+     "name": "It ends",
+     "text": "On casting another concentration spell, on being incapacitated or killed, or whenever the caster chooses."
+    }
+   ]
+  },
+  {
+   "title": "Travel pace",
+   "rows": [
+    {
+     "name": "Fast",
+     "text": "400 feet a minute, 4 miles an hour, 30 miles a day. −5 to passive Wisdom (Perception).",
+     "text2024": "4 miles an hour, 30 miles a day. Disadvantage on Wisdom (Perception) checks."
+    },
+    {
+     "name": "Normal",
+     "text": "300 feet a minute, 3 miles an hour, 24 miles a day.",
+     "text2024": "3 miles an hour, 24 miles a day."
+    },
+    {
+     "name": "Slow",
+     "text": "200 feet a minute, 2 miles an hour, 18 miles a day. Able to move stealthily.",
+     "text2024": "2 miles an hour, 18 miles a day. Advantage on Wisdom (Perception or Survival) checks."
+    }
+   ]
+  },
+  {
+   "title": "Light and vision",
+   "rows": [
+    {
+     "name": "Dim light",
+     "text": "Lightly obscured: disadvantage on Wisdom (Perception) checks that rely on sight."
+    },
+    {
+     "name": "Darkness",
+     "text": "Heavily obscured: a creature trying to see there is effectively blinded."
+    },
+    {
+     "name": "Darkvision",
+     "text": "Sees dim light as bright and darkness as dim, within its range; not colours in darkness."
+    }
+   ]
+  },
+  {
+   "title": "Grappling",
+   "rows": [
+    {
+     "name": "Grapple",
+     "text": "Instead of one attack: Strength (Athletics) against the target's Strength (Athletics) or Dexterity (Acrobatics). The target is grappled.",
+     "text2024": "An Unarmed Strike: the target makes a Strength or Dexterity save (its choice) against DC 8 + your Strength modifier + proficiency bonus, or is grappled."
+    },
+    {
+     "name": "Escape",
+     "text": "An action: Strength (Athletics) or Dexterity (Acrobatics) against the grappler's Strength (Athletics).",
+     "text2024": "An action: a Strength (Athletics) or Dexterity (Acrobatics) check against the grapple's DC."
+    }
+   ]
+  },
+  {
+   "title": "Falling and breath",
+   "rows": [
+    {
+     "name": "Falling",
+     "text": "1d6 bludgeoning damage for every 10 feet fallen, up to 20d6; the creature lands prone unless it takes no damage."
+    },
+    {
+     "name": "Holding breath",
+     "text": "1 + Constitution modifier minutes (at least 30 seconds). After that, Constitution modifier rounds (at least 1), then 0 hit points.",
+     "text2024": "1 + Constitution modifier minutes (at least 30 seconds). Once out of breath, a level of Exhaustion at the end of each turn."
+    }
+   ]
+  },
+  {
+   "title": "Resting",
+   "rows": [
+    {
+     "name": "Short rest",
+     "text": "At least 1 hour. Spend Hit Dice to heal: each is rolled with the Constitution modifier added."
+    },
+    {
+     "name": "Long rest",
+     "text": "At least 8 hours, at most 2 of them light activity. All hit points back, and half the Hit Dice; one long rest a day.",
+     "text2024": "At least 8 hours, at most 2 of them light activity. All hit points and all Hit Dice back, and one level of Exhaustion less."
+    }
+   ]
+  }
+ ]
 }

@@ -256,6 +256,9 @@ public:
     Q_INVOKABLE void markDeathSave(bool success, int count = 1);
     // Conditions (Poisoned, Prone) on or off, and the level of exhaustion.
     Q_INVOKABLE void toggleCondition(const QString &name, const QString &who = QString());
+    // What the character is concentrating on (a spell's name), or "" when
+    // they aren't. Kept with their conditions, so it outlasts the fight.
+    Q_INVOKABLE void setConcentration(const QString &spell, const QString &who = QString());
     Q_INVOKABLE void setExhaustion(int level);
     // What the rules say about a resource by name, for this character:
     // {max, recharge}, or empty.

@@ -68,7 +68,7 @@ ApplicationWindow {
     // Letter keys are off while a text field has the keyboard, or typing a
     // spell's name would roll hit points.
     readonly property bool typing: activeFocusItem instanceof TextInput || activeFocusItem instanceof TextEdit
-    readonly property bool asking: settingsView.capturing || settingsView.asking || pageMenu.opened || help.opened || quitDialog.opened || pictureView.opened || (equipmentView.picking === true) || overviewPage.asking || featuresView.asking || spellsView.asking || partyView.asking
+    readonly property bool asking: settingsView.capturing || settingsView.asking || pageMenu.opened || help.opened || quitDialog.opened || pictureView.opened || (equipmentView.picking === true) || overviewPage.asking || featuresView.asking || spellsView.asking || partyView.asking || rulesReference.opened
     readonly property bool hasSheet: (character.pdf || "") !== ""
 
     function abilityName(key) {
@@ -258,6 +258,9 @@ ApplicationWindow {
     Shortcut { sequence: win.keys.rollInitiative; enabled: win.free && win.view === "party"; onActivated: backend.encounter.rollInitiative() }
     Shortcut { sequence: win.keys.hp; enabled: win.free && win.view === "party"; onActivated: partyView.focusHp() }
     Shortcut { sequence: win.keys.conditions; enabled: win.free && win.view === "party"; onActivated: partyView.openConditions() }
+    Shortcut { sequence: win.keys.groupRoll; enabled: win.free && win.view === "party"; onActivated: partyView.openGroupRoll() }
+    Shortcut { sequence: win.keys.concentration; enabled: win.free && win.view === "party"; onActivated: partyView.focusConcentration() }
+    Shortcut { sequence: win.keys.reference; enabled: win.free; onActivated: rulesReference.open() }
     Shortcut { sequence: "Delete"; enabled: win.free && win.view === "party"; onActivated: partyView.removeChosen() }
     Shortcut { sequence: "Backspace"; enabled: win.free && win.view === "party"; onActivated: partyView.removeChosen() }
     // Ctrl+P prints what's in view: the spells as cards, or the character.
@@ -779,10 +782,13 @@ ApplicationWindow {
         MenuItem { text: qsTr("Add from PDF") + win.hint("addFromPdf"); enabled: !pageMenu.busy; onTriggered: backend.addFromPdf() }
         MenuItem { objectName: "shareMenuItem"; text: qsTr("Share this character") + win.hint("share"); enabled: pageMenu.someone && !pageMenu.busy; onTriggered: backend.shareCharacter() }
         MenuSeparator { }
+        MenuItem { text: qsTr("Rules") + win.hint("reference"); onTriggered: rulesReference.open() }
         MenuItem { text: qsTr("Settings") + win.hint("settings"); enabled: !pageMenu.busy; font.bold: win.view === "settings"; onTriggered: win.mode = "settings" }
         MenuItem { text: qsTr("Keyboard shortcuts") + win.hint("help"); onTriggered: help.open() }
         MenuItem { text: qsTr("Quit") + win.hint("quit"); onTriggered: win.tryQuit() }
     }
+
+    RulesReference { id: rulesReference }
 
     Popup {
         id: help
@@ -836,6 +842,8 @@ ApplicationWindow {
                     { keys: "Space  " + win.k("previousTurn"), action: qsTr("In a fight: the next turn, or back one") },
                     { keys: win.k("add", "rollInitiative"), action: qsTr("In the party: add monsters, or roll the initiative still missing") },
                     { keys: "Enter  " + win.k("hp", "conditions"), action: qsTr("In the party: type the initiative, hit points or conditions of the highlighted one") },
+                    { keys: win.k("groupRoll", "concentration"), action: qsTr("In the party: a save or check for everyone, or what the highlighted one concentrates on") },
+                    { keys: win.k("reference"), action: qsTr("The rules: conditions, cover, DCs, travel and more") },
                     { keys: "Enter  " + win.k("prepare"), action: qsTr("On the spells: cast the highlighted one, or prepare it") },
                     { keys: win.k("quit"), action: qsTr("Quit") },
                     { keys: win.k("settings"), action: qsTr("Settings: keyboard or mouse, and the keys") },

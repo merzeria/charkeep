@@ -131,12 +131,65 @@ QVariantMap Encounter::row(const QJsonObject &o) const {
         r["exhaustion"] = table.value("exhaustion").toInt();
         r["deathSaves"] = table.value("deathSaves").toObject().toVariantMap();
         r["token"] = c.value("pictures").toMap().value("token");
+        r["concentration"] = table.value("concentration").toString();
+        // What a DM looks at without asking: saves, skills and the passives,
+        // the spell save DC and the languages.
+        const QJsonObject d = Character::derive(QJsonObject::fromVariantMap(c));
+        QVariantMap saves, skills, mods;
+        const QJsonObject savesIn = d.value("saves").toObject(), skillsIn = d.value("skills").toObject(),
+                          abilitiesIn = d.value("abilities").toObject();
+        for (auto it = savesIn.begin(); it != savesIn.end(); ++it)
+            saves[it.key()] = it.value().toObject().value("value").toInt();
+        for (auto it = skillsIn.begin(); it != skillsIn.end(); ++it)
+            skills[it.key()] = it.value().toObject().value("value").toInt();
+        for (auto it = abilitiesIn.begin(); it != abilitiesIn.end(); ++it)
+            mods[it.key()] = it.value().toObject().value("mod").toInt();
+        r["saves"] = saves;
+        r["skills"] = skills;
+        r["mods"] = mods;
+        r["known"] = true;
+        if (r.value("passive").isNull())
+            r["passive"] = d.value("passive").toInt();
+        r["passiveInsight"] = 10 + skills.value("insight").toInt();
+        r["passiveInvestigation"] = 10 + skills.value("investigation").toInt();
+        QStringList dcs;
+        for (const QJsonValue &v : d.value("castings").toArray())
+            if (v.toObject().value("dc").toInt() > 0)
+                dcs << QString::number(v.toObject().value("dc").toInt());
+        if (dcs.isEmpty() && d.value("spellcasting").toObject().value("dc").toInt() > 0)
+            dcs << QString::number(d.value("spellcasting").toObject().value("dc").toInt());
+        dcs.removeDuplicates();
+        r["spellDc"] = dcs.join(" / ");
+        QStringList languages;
+        const QString built = c.value("build").toMap().value("languages").toString();
+        if (!built.isEmpty())
+            languages << built;
+        for (const QVariant &v : c.value("extras").toMap().value("profs").toList())
+            if (v.toMap().value("type") == "language")
+                languages << v.toMap().value("name").toString();
+        r["languages"] = languages.join(", ");
     } else {
         r["name"] = o.value("name").toString();
         r["line"] = o.value("type").toString();
         r["hp"] = o.value("hp").toObject().toVariantMap();
         r["ac"] = o.contains("ac") ? QVariant(o.value("ac").toInt()) : QVariant();
         r["conditions"] = o.value("conditions").toArray().toVariantList();
+        r["concentration"] = o.value("concentration").toString();
+        const QString ref = o.value("ref").toString();
+        r["ref"] = ref;
+        const QVariantMap block = m_blocks.value(ref).toMap();
+        r["known"] = !block.isEmpty();
+        if (!block.isEmpty()) {
+            QVariantMap mods;
+            const QVariantMap abilities = block.value("abilities").toMap();
+            for (auto it = abilities.begin(); it != abilities.end(); ++it)
+                mods[it.key()] = it.value().toMap().value("mod").toInt();
+            r["mods"] = mods;
+            r["saves"] = block.value("saves");
+            r["skills"] = block.value("skills");
+            if (!block.value("passive").isNull())
+                r["passive"] = block.value("passive");
+        }
     }
     const QVariantMap hp = r.value("hp").toMap();
     r["down"] = hp.value("max").toInt() > 0 && hp.value("current").toInt() <= 0;
@@ -270,6 +323,11 @@ QString Encounter::addMonster(const QVariantMap &monster) {
         const QString type = cleanText(monster.value("type").toString(), 30);
         if (!type.isEmpty())
             o["type"] = type;
+        // Open5e's key, for the stat block.
+        static const QRegularExpression refPattern("^[a-z0-9_-]{1,100}$");
+        const QString ref = monster.value("ref").toString();
+        if (refPattern.match(ref).hasMatch())
+            o["ref"] = ref;
         // Joining a fight under way: their initiative is rolled at once.
         if (m_round > 0)
             o["init"] = m_roll(20) + bonus;
@@ -372,18 +430,39 @@ void Encounter::next() { step(1); }
 void Encounter::previous() { step(-1); }
 
 bool Encounter::changeHp(const QString &key, const QString &text) {
+    // Damage to someone concentrating calls for a Constitution save: DC 10
+    // or half the damage, whichever is higher (at most 30 in the 2024 rules).
+    static const QRegularExpression damageText("^\\s*(\\d{1,4})\\s*$");
+    const auto damage = damageText.match(text);
     for (int i = 0; i < m_list.size(); ++i) {
         QJsonObject o = m_list.at(i).toObject();
         if (o.value("key").toString() != key)
             continue;
-        if (o.value("kind").toString() == "pc")
-            return m_backend->changeHp(text, o.value("id").toString());
-        const QVariantMap parsed = Backend::applyHpInput(text, o.value("hp").toObject().toVariantMap());
-        if (!parsed.value("ok").toBool())
-            return false;
-        o["hp"] = QJsonObject::fromVariantMap(parsed.value("hp").toMap());
-        m_list[i] = o;
-        commit();
+        const QVariantMap before = row(o);
+        const QString spell = before.value("concentration").toString();
+        if (o.value("kind").toString() == "pc") {
+            if (!m_backend->changeHp(text, o.value("id").toString()))
+                return false;
+        } else {
+            const QVariantMap parsed = Backend::applyHpInput(text, o.value("hp").toObject().toVariantMap());
+            if (!parsed.value("ok").toBool())
+                return false;
+            o["hp"] = QJsonObject::fromVariantMap(parsed.value("hp").toMap());
+            m_list[i] = o;
+            commit();
+        }
+        if (!spell.isEmpty() && damage.hasMatch() && damage.captured(1).toInt() > 0) {
+            const QVariantMap after = row(m_list.at(i).toObject());
+            const QString name = before.value("name").toString();
+            if (after.value("down").toBool()) {
+                setConcentration(key, QString());
+                m_notice = tr("%1 is down, and their concentration on %2 ends.").arg(name, spell);
+            } else {
+                const int dc = std::min(30, std::max(10, damage.captured(1).toInt() / 2));
+                m_notice = tr("%1 is concentrating on %2: a DC %3 Constitution save to keep it.").arg(name, spell).arg(dc);
+            }
+            emit noticeChanged();
+        }
         return true;
     }
     return false;
@@ -518,4 +597,122 @@ void Encounter::loadMonsters(const QString &rules) {
         m_monstersRules = r;
         emit monstersChanged();
     });
+}
+
+// ---------------------------------------------------------------- the DM's side
+
+void Encounter::clearNotice() {
+    if (m_notice.isEmpty())
+        return;
+    m_notice.clear();
+    emit noticeChanged();
+}
+
+void Encounter::setConcentration(const QString &key, const QString &spell) {
+    for (int i = 0; i < m_list.size(); ++i) {
+        QJsonObject o = m_list.at(i).toObject();
+        if (o.value("key").toString() != key)
+            continue;
+        if (o.value("kind").toString() == "pc") {
+            m_backend->setConcentration(spell, o.value("id").toString());
+            emit changed();
+            return;
+        }
+        const QString text = cleanText(spell, 60);
+        if (text.isEmpty())
+            o.remove("concentration");
+        else
+            o["concentration"] = text;
+        m_list[i] = o;
+        commit();
+        return;
+    }
+}
+
+void Encounter::loadBlocks() {
+    if (m_backend->loading().contains("creature"))
+        return;
+    for (const QJsonValue &v : m_list) {
+        const QString ref = v.toObject().value("ref").toString();
+        if (ref.isEmpty() || m_blocks.contains(ref) || m_blocksAsked.contains(ref))
+            continue;
+        m_blocksAsked << ref;
+        m_backend->runHelper(
+            "creature", {"creature", ref},
+            [this, ref](const QJsonObject &reply) {
+                const QJsonObject block = reply.value("creature").toObject();
+                if (!cleanText(block.value("name").toString(), 80).isEmpty()) {
+                    m_blocks[ref] = block.toVariantMap();
+                    emit blocksChanged();
+                    emit changed();
+                }
+                // One at a time, then the next.
+                QMetaObject::invokeMethod(this, &Encounter::loadBlocks, Qt::QueuedConnection);
+            },
+            true);
+        return;
+    }
+}
+
+QPair<int, bool> Encounter::bonusFor(const QVariantMap &r, const QString &what) const {
+    const QString kind = what.section(':', 0, 0), name = what.section(':', 1);
+    const bool known = r.value("known").toBool();
+    if (kind == "save")
+        return {r.value("saves").toMap().value(name).toInt(), known};
+    const QVariantMap skills = r.value("skills").toMap();
+    if (skills.contains(name))
+        return {skills.value(name).toInt(), known};
+    // A skill a monster isn't proficient in: its ability's modifier.
+    const QString ability = Character::rules().value("skills").toObject().value(name).toString(name);
+    return {r.value("mods").toMap().value(ability).toInt(), known};
+}
+
+void Encounter::groupRoll(const QString &what, const QString &who, int dc, const QString &mode) {
+    static const QStringList abilities{"str", "dex", "con", "int", "wis", "cha"};
+    const QString kind = what.section(':', 0, 0), name = what.section(':', 1);
+    const QJsonObject skills = Character::rules().value("skills").toObject();
+    if (!(kind == "save" && abilities.contains(name)) && !(kind == "check" && (abilities.contains(name) || skills.contains(name))))
+        return;
+    QVariantList results;
+    for (const QVariantMap &r : ordered()) {
+        const bool monster = r.value("kind") == "monster";
+        if ((who == "party" && monster) || (who == "monsters" && !monster))
+            continue;
+        const auto [bonus, known] = bonusFor(r, what);
+        QVariantList rolls{m_roll(20)};
+        if (mode == "adv" || mode == "dis")
+            rolls << m_roll(20);
+        int natural = rolls.first().toInt();
+        if (rolls.size() > 1)
+            natural = mode == "adv" ? std::max(natural, rolls.at(1).toInt()) : std::min(natural, rolls.at(1).toInt());
+        QVariantMap out{{"key", r.value("key")}, {"name", r.value("name")}, {"kind", r.value("kind")},
+                        {"rolls", rolls}, {"natural", natural}, {"bonus", bonus}, {"total", natural + bonus},
+                        {"known", known}};
+        if (dc > 0)
+            out["pass"] = natural + bonus >= dc;
+        results << out;
+    }
+    m_group = {{"what", what}, {"who", who}, {"dc", std::clamp(dc, 0, 40)}, {"mode", mode}, {"results", results}};
+    emit groupChanged();
+}
+
+void Encounter::clearGroup() {
+    m_group.clear();
+    emit groupChanged();
+}
+
+QVariantMap Encounter::rollDice(const QString &notation) {
+    static const QRegularExpression dice("^\\s*(\\d{1,2})d(\\d{1,3})\\s*(?:([+-])\\s*(\\d{1,3}))?\\s*$");
+    const auto m = dice.match(notation);
+    if (!m.hasMatch() || m.captured(1).toInt() < 1 || m.captured(2).toInt() < 2)
+        return {{"ok", false}};
+    QVariantList rolls;
+    int total = 0;
+    for (int i = 0; i < m.captured(1).toInt(); ++i) {
+        const int n = m_roll(m.captured(2).toInt());
+        rolls << n;
+        total += n;
+    }
+    const int add = m.captured(4).toInt() * (m.captured(3) == "-" ? -1 : 1);
+    return {{"ok", true}, {"rolls", rolls}, {"bonus", add}, {"total", total + add}};
 }

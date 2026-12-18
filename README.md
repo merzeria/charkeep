@@ -88,7 +88,12 @@ For a character with a sheet, the sheet's own hit points, saves, skills and spee
 - **Enter** types the highlighted one's initiative, then moves on to the next without one, so the players can call out their rolls in turn. **R** rolls the rest: d20 plus each one's bonus.
 - **Space** starts the fight and moves to the next turn, **Shift+Space** goes back one. The round goes up at the top of the order, and monsters at 0 hit points are passed over.
 - **H** takes damage or healing for whoever is highlighted (`7`, `+5`, `t5`, as on the overview), **K** their conditions, and **Delete** takes them out of the fight.
+- **Beside the list** (below it in a narrow window) is whoever is highlighted, as a DM wants them. A character shows their saving throws, passive Perception, Insight and Investigation, spell save DC, languages and best skills. A monster from Open5e shows its whole stat block: speed, senses, saves, skills, resistances and immunities, traits, and its actions, bonus actions, reactions and legendary actions, with a button to roll each attack and its damage. The stat block is fetched once and kept for offline use.
+- **D** is a group roll: a save, a skill check or an ability check for the party, the monsters or everyone, with advantage or disadvantage, against a DC if you give one. Each one's roll is listed, with who passed. A monster typed in by hand has no stat block, so it rolls at +0 and is marked so.
+- **Z** types what the highlighted one is concentrating on. When they take damage, the page reminds you of the Constitution save and its DC (10, or half the damage); when they drop to 0, their concentration ends.
 - A character's hit points and conditions are their own, so the overview, their sheet and the bar plugin follow what happens in the fight. Monsters keep theirs in the fight, which is saved in `~/Documents/Omasheet/encounter.json` and is still there when the app opens again. **End the fight** sends the monsters away and clears initiative.
+
+**U**, on any page (or *Rules* in the ☰ menu), opens a short rules reference: the conditions, exhaustion, cover, typical DCs, concentration, travel pace, light, grappling, falling and resting, and the weapon masteries, in the 2014 or 2024 wording. Typing filters it, so `grap` finds grappling and the Grappled condition.
 
 ## Pictures
 
@@ -192,6 +197,8 @@ These are the keys as they come; Settings changes them, and the buttons and **?*
 | Space, Shift+Space | In a fight: the next turn, or back one |
 | A, R | In the party: add monsters, or roll the initiative still missing |
 | Enter, H, K | In the party: type the highlighted one's initiative, hit points or conditions |
+| D, Z | In the party: a save or check for everyone, or what the highlighted one is concentrating on |
+| U | The rules: conditions, exhaustion, cover, DCs, concentration, travel and more |
 | Enter, P | On the spells: cast the highlighted one, or prepare it |
 | Q | Quit (asks first in the middle of a level-up or a new character) |
 | Ctrl+, | Settings: keyboard or mouse, and the keys |

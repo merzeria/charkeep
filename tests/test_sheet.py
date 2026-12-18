@@ -426,6 +426,48 @@ class Added(unittest.TestCase):
         self.assertEqual(values["StealthProf"], "P")
 
 
+class StatBlock(unittest.TestCase):
+    RAW = {"key": "srd_test-drake", "name": "Test Drake", "armor_class": 17, "hit_points": 52, "hit_dice": "8d10+8",
+           "initiative_bonus": 1, "type": {"name": "Dragon"}, "size": {"name": "Large"}, "challenge_rating": 0.5,
+           "speed": {"walk": 30, "fly": 60, "unit": "feet"}, "speed_all": {"walk": 30, "climb": 15, "fly": 60},
+           "ability_scores": {"strength": 18, "dexterity": 12, "constitution": 13, "intelligence": 6,
+                              "wisdom": 10, "charisma": 8},
+           "saving_throws": {"dexterity": 3}, "skill_bonuses": {"perception": 4, "<b>": 9},
+           "darkvision_range": 60, "passive_perception": 14,
+           "resistances_and_immunities": {"damage_immunities_display": "fire"},
+           "traits": [{"name": "Hot Blood", "desc": "<script>x</script> Burns."}],
+           "actions": [
+               {"name": "Bite", "action_type": "ACTION", "order_in_statblock": 1,
+                "desc": "Melee Attack Roll: +6, reach 5 ft. 9 (1d10 + 4) Piercing damage.", "attacks": []},
+               {"name": "Multiattack", "action_type": "ACTION", "order_in_statblock": 0, "desc": "Two bites."},
+               {"name": "Tail Swipe", "action_type": "LEGENDARY_ACTION", "order_in_statblock": 0, "legendary_action_cost": 2,
+                "desc": "Each creature within 10 ft. must succeed on a DC 14 Dexterity saving throw or take 7 (2d6) bludgeoning damage."},
+               {"name": "Fire Breath", "action_type": "ACTION", "order_in_statblock": 2,
+                "usage_limits": {"type": "RECHARGE_ON_ROLL", "param": 5},
+                "desc": "DC 12 Dexterity saving throw: 21 (6d6) Fire damage, or half as much on a success."}]}
+
+    def test_reads_what_the_table_needs(self):
+        b = sheet.parse_statblock(self.RAW)
+        self.assertEqual((b["ac"], b["hp"], b["cr"], b["size"]), (17, 52, "1/2", "Large"))
+        self.assertEqual(b["speed"], "30 ft., fly 60 ft.")      # not the derived climb
+        self.assertEqual(b["saves"]["dex"], 3)                  # proficient
+        self.assertEqual(b["saves"]["str"], 4)                  # the modifier otherwise
+        self.assertEqual(b["skills"], {"perception": 4})
+        self.assertEqual(b["senses"], "Darkvision 60 ft.")
+        self.assertEqual(b["immune"], "fire")
+        self.assertEqual([a["name"] for a in b["actions"]], ["Multiattack", "Bite", "Fire Breath", "Tail Swipe"])
+        bite, breath, tail = b["actions"][1], b["actions"][2], b["actions"][3]
+        self.assertEqual((bite["hit"], bite["damage"], bite["damageType"]), (6, "1d10+4", "piercing"))
+        self.assertEqual((breath["save"], breath["usage"], breath["damage"]), ({"dc": 12, "ability": "dex"}, "Recharge 5\u20136", "6d6"))
+        self.assertNotIn("hit", breath)
+        self.assertEqual((tail["kind"], tail["usage"]), ("legendary", "Costs 2 Actions"))
+        self.assertEqual(b["traits"][0]["text"], "<script>x</script> Burns.")   # shown as plain text
+
+    def test_refuses_what_is_no_creature(self):
+        self.assertIsNone(sheet.parse_statblock({"key": "../x", "name": "X", "armor_class": 10, "hit_points": 5}))
+        self.assertEqual(sheet.creature("../../etc"), (None, "not-found"))
+
+
 class Loading(unittest.TestCase):
     def test_giff_ignore_loading_but_not_reload(self):
         text = ("* Firearms Mastery \u2022 SAiS 12\nYou have proficiency with all firearms and ignore the loading "

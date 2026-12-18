@@ -8,6 +8,7 @@
 #include "character.h"
 
 #include <QJsonArray>
+#include <QRegularExpression>
 #include <QRandomGenerator>
 #include <algorithm>
 
@@ -139,6 +140,25 @@ void Backend::setExhaustion(int level) {
                 table["exhaustion"] = n;
             else
                 table.remove("exhaustion");
+            putTable(o, table);
+        }))
+        load();
+}
+
+void Backend::setConcentration(const QString &spell, const QString &who) {
+    const QVariantMap c = characterWithId(who.isEmpty() ? character().value("id").toString() : who);
+    if (c.isEmpty() || (m_leveling && c.value("id") == character().value("id")))
+        return;
+    static const QRegularExpression control("[\\x00-\\x1f\\x7f]+");
+    const QString text = QString(spell).replace(control, " ").simplified().left(60);
+    if (c.value("extras").toMap().value("table").toMap().value("concentration").toString() == text)
+        return;
+    if (saveCharacter(c.value("id").toString(), [&](QJsonObject &o) {
+            QJsonObject table = tableIn(o);
+            if (text.isEmpty())
+                table.remove("concentration");
+            else
+                table["concentration"] = text;
             putTable(o, table);
         }))
         load();

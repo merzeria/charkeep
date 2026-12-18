@@ -35,6 +35,12 @@ class Encounter : public QObject {
     Q_PROPERTY(bool hasMonsters READ hasMonsters NOTIFY changed)
     // Open5e's creatures for the rules last asked for.
     Q_PROPERTY(QVariantList monsters READ monsters NOTIFY monstersChanged)
+    // Monsters' stat blocks, by their Open5e key, as they arrive.
+    Q_PROPERTY(QVariantMap blocks READ blocks NOTIFY blocksChanged)
+    // The last group roll: what, the DC, and each one's roll.
+    Q_PROPERTY(QVariantMap group READ group NOTIFY groupChanged)
+    // A reminder after damage, such as a concentration save; "" otherwise.
+    Q_PROPERTY(QString notice READ notice NOTIFY noticeChanged)
 
 public:
     // `roll(sides)` gives 1..sides; tests pass their own.
@@ -45,6 +51,9 @@ public:
     QString turn() const { return m_turn; }
     bool hasMonsters() const;
     QVariantList monsters() const { return m_monsters; }
+    QVariantMap blocks() const { return m_blocks; }
+    QVariantMap group() const { return m_group; }
+    QString notice() const { return m_notice; }
 
     // Every character in the list who isn't in the fight yet.
     Q_INVOKABLE void addParty();
@@ -69,6 +78,19 @@ public:
     // The monsters leave, initiative is cleared and the round goes back to 0.
     Q_INVOKABLE void end();
     Q_INVOKABLE void loadMonsters(const QString &rules);
+    // Fetches the stat block of every monster in the fight that has one
+    // and isn't here yet.
+    Q_INVOKABLE void loadBlocks();
+    // What someone is concentrating on: a character's is their own.
+    Q_INVOKABLE void setConcentration(const QString &key, const QString &spell);
+    // Everyone of `who` ("party", "monsters" or "everyone") rolls `what`:
+    // "save:dex", "check:stealth" (a skill) or "check:str" (an ability).
+    // `dc` 0 rolls without one; `mode` is "normal", "adv" or "dis".
+    Q_INVOKABLE void groupRoll(const QString &what, const QString &who, int dc, const QString &mode);
+    Q_INVOKABLE void clearGroup();
+    Q_INVOKABLE void clearNotice();
+    // d20 plus the bonus, with a monster's action's damage: "1d10+4".
+    Q_INVOKABLE QVariantMap rollDice(const QString &notation);
 
     void setRoller(std::function<int(int)> roll) { m_roll = std::move(roll); }
     // "2d6+2" rolled, or a plain number; -1 for anything else.
@@ -83,6 +105,9 @@ public:
 signals:
     void changed();
     void monstersChanged();
+    void blocksChanged();
+    void groupChanged();
+    void noticeChanged();
 
 private:
     void load();
@@ -100,6 +125,12 @@ private:
     QString m_turn;
     int m_next = 1;
     QVariantList m_monsters;
+    QVariantMap m_blocks;
+    QStringList m_blocksAsked;
+    QVariantMap m_group;
+    QString m_notice;
+    // A combatant's bonus to a save or check, and whether it's known.
+    QPair<int, bool> bonusFor(const QVariantMap &row, const QString &what) const;
     QString m_monstersRules;
     std::function<int(int)> m_roll;
 };

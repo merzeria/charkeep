@@ -67,6 +67,7 @@ const QList<Settings::Action> &Settings::table() {
         {"guide", "G", kPages},
         {"print", "Ctrl+P", kPages},
         {"share", "Ctrl+E", kPages},
+        {"reference", "U", kPages},
         {"shortRest", "R", {"overview"}},
         {"hp", "H", {"overview", "party"}},
         {"xp", "X", {"overview"}},
@@ -81,6 +82,8 @@ const QList<Settings::Action> &Settings::table() {
         {"prepare", "P", {"spells"}},
         {"rollInitiative", "R", {"party"}},
         {"previousTurn", "Shift+Space", {"party"}},
+        {"groupRoll", "D", {"party"}},
+        {"concentration", "Z", {"party"}},
         {"restore", "Ctrl+Z", {"log"}},
         // Making a character and levelling up.
         {"rollAbilities", "R", {"builder"}},

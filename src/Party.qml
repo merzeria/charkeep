@@ -18,7 +18,7 @@ Item {
     readonly property var chosen: selected >= 0 && selected < rows.length ? rows[selected] : null
     // The row whose initiative is being typed, by key.
     property string editing: ""
-    readonly property bool asking: monsterPicker.opened || conditionDialog.opened || endDialog.opened
+    readonly property bool asking: monsterPicker.opened || conditionDialog.opened || endDialog.opened || groupDialog.opened
     readonly property var missing: {
         const inFight = rows.filter(function (r) { return r.kind === "pc" }).map(function (r) { return r.id })
         return backend.characters.filter(function (c) { return inFight.indexOf(c.id) < 0 })
@@ -28,8 +28,18 @@ Item {
         return null
     }
 
-    // The whole party joins when the page is first opened.
-    onVisibleChanged: if (visible && rows.length === 0 && backend.characters.length > 0) encounter.addParty()
+    // The whole party joins when the page is first opened; monsters' stat
+    // blocks are fetched while it's shown.
+    onVisibleChanged: {
+        if (visible && rows.length === 0 && backend.characters.length > 0) encounter.addParty()
+        if (visible) encounter.loadBlocks()
+    }
+    Connections {
+        target: party.encounter
+        function onChanged() { if (party.visible) party.encounter.loadBlocks() }
+    }
+    function openGroupRoll() { groupDialog.open() }
+    function focusConcentration() { if (chosen) detailsPanel.focusConcentration() }
     Component.onCompleted: if (visible && rows.length === 0 && backend.characters.length > 0) encounter.addParty()
 
     function move(by) {
@@ -99,6 +109,7 @@ Item {
         const out = [{ text: qsTr("Type the initiative") + win.fixedHint("Enter"), run: editInitiative },
                      { text: qsTr("Damage or healing") + win.hint("hp"), run: focusHp },
                      { text: qsTr("Conditions") + win.hint("conditions"), run: openConditions }]
+        out.push({ text: qsTr("Concentrating on") + win.hint("concentration"), run: focusConcentration })
         if (chosen.kind === "pc") out.push({ text: qsTr("Open their page"), run: openChosen })
         out.push({ text: qsTr("Take them out of the fight") + win.fixedHint("Del"), run: removeChosen })
         return out
@@ -183,6 +194,15 @@ Item {
                     onClicked: encounter.rollInitiative()
                 }
                 Button {
+                    objectName: "groupRollButton"
+                    visible: party.rows.length > 0
+                    text: (qsTr("Group roll") + win.hint("groupRoll"))
+                    flat: true
+                    Material.roundedScale: theme.radius
+                    focusPolicy: Qt.NoFocus
+                    onClicked: groupDialog.open()
+                }
+                Button {
                     visible: party.fighting
                     text: qsTr("End the fight")
                     flat: true
@@ -210,11 +230,22 @@ Item {
             }
         }
 
+        // The list, and beside it (below it, in a narrow window) the
+        // highlighted one's details.
+        GridLayout {
+            id: middle
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            columns: width >= 820 ? 2 : 1
+            columnSpacing: 14
+            rowSpacing: 10
+
         ListView {
             id: list
             objectName: "partyList"
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.minimumHeight: 160
             clip: true
             spacing: 6
             model: party.rows
@@ -432,6 +463,40 @@ Item {
             }
         }
 
+        PartyDetails {
+            id: detailsPanel
+            r: party.chosen
+            visible: party.rows.length > 0
+            Layout.fillHeight: middle.columns === 2
+            Layout.fillWidth: middle.columns === 1
+            Layout.preferredWidth: middle.columns === 2 ? Math.min(380, middle.width * 0.42) : -1
+            Layout.preferredHeight: middle.columns === 2 ? -1 : Math.max(180, party.height * 0.36)
+        }
+        }
+
+        // After damage: a concentration save to make, or concentration lost.
+        RowLayout {
+            Layout.fillWidth: true
+            visible: encounter.notice !== ""
+            spacing: 8
+            Label {
+                objectName: "partyNotice"
+                Layout.fillWidth: true
+                text: encounter.notice
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                font.bold: true
+                color: theme.accent
+            }
+            Button {
+                text: qsTr("OK")
+                flat: true
+                focusPolicy: Qt.NoFocus
+                Material.roundedScale: theme.radius
+                onClicked: encounter.clearNotice()
+            }
+        }
+
         // Hit points for whoever is highlighted, as the overview takes them.
         GridLayout {
             Layout.fillWidth: true
@@ -462,6 +527,168 @@ Item {
                 font.pixelSize: 12
                 wrapMode: Text.Wrap
             }
+        }
+    }
+
+    // A save or a check for the party, the monsters or everyone, against a
+    // DC if there is one: each one's roll, and who passed.
+    Dialog {
+        id: groupDialog
+        objectName: "groupRollDialog"
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(560, win.width - 40)
+        height: Math.min(640, win.height - 40)
+        modal: true
+        focus: true
+        title: qsTr("Group roll")
+        Material.roundedScale: theme.radius
+        background: Rectangle {
+            color: theme.background
+            border.color: theme.colors.selection
+            radius: theme.radius
+        }
+        property string who: "party"
+        property string mode: "normal"
+        // Saves first, then the skills, then plain ability checks.
+        readonly property var choices: {
+            const out = []
+            for (const a of ["str", "dex", "con", "int", "wis", "cha"])
+                out.push({ what: "save:" + a, text: qsTr("%1 save").arg(win.abilityName(a)) })
+            for (const s of Object.keys(backend.catalog.skills || {}).sort(function (a, b) { return win.skillName(a).localeCompare(win.skillName(b)) }))
+                out.push({ what: "check:" + s, text: qsTr("%1 check").arg(win.skillName(s)) })
+            for (const a of ["str", "dex", "con", "int", "wis", "cha"])
+                out.push({ what: "check:" + a, text: qsTr("%1 check").arg(win.abilityName(a)) })
+            return out
+        }
+        readonly property var outcome: encounter.group
+        readonly property var results: outcome.results || []
+        function roll() {
+            encounter.groupRoll(choices[whatBox.currentIndex].what, who, parseInt(dcField.text) || 0, mode)
+        }
+        onAboutToShow: whatBox.forceActiveFocus()
+        onClosed: party.refocus()
+
+        contentItem: ColumnLayout {
+            spacing: 10
+            LayoutMirroring.enabled: win.rightToLeft
+            LayoutMirroring.childrenInherit: true
+            Keys.onReturnPressed: groupDialog.roll()
+            Keys.onEnterPressed: groupDialog.roll()
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
+                ComboBox {
+                    id: whatBox
+                    objectName: "groupWhat"
+                    Layout.fillWidth: true
+                    model: groupDialog.choices
+                    textRole: "text"
+                    Material.roundedScale: theme.radius
+                    Keys.onReturnPressed: function (event) { if (!popup.visible) { groupDialog.roll(); event.accepted = true } else event.accepted = false }
+                }
+                TextField {
+                    id: dcField
+                    objectName: "groupDc"
+                    Layout.preferredWidth: 90
+                    placeholderText: qsTr("DC")
+                    validator: IntValidator { bottom: 1; top: 40 }
+                    Material.roundedScale: theme.radius
+                    onAccepted: groupDialog.roll()
+                }
+            }
+            Flow {
+                Layout.fillWidth: true
+                spacing: 6
+                Repeater {
+                    model: [["party", qsTr("The party")], ["monsters", qsTr("The monsters")], ["everyone", qsTr("Everyone")]]
+                    Pill {
+                        required property var modelData
+                        text: modelData[1]
+                        on: groupDialog.who === modelData[0]
+                        onClicked: groupDialog.who = modelData[0]
+                    }
+                }
+                Item { width: 12; height: 1 }
+                Repeater {
+                    model: [["normal", qsTr("Normal")], ["adv", qsTr("Advantage")], ["dis", qsTr("Disadvantage")]]
+                    Pill {
+                        required property var modelData
+                        text: modelData[1]
+                        on: groupDialog.mode === modelData[0]
+                        onClicked: groupDialog.mode = modelData[0]
+                    }
+                }
+            }
+            Button {
+                objectName: "groupRollGo"
+                text: qsTr("Roll") + win.fixedHint("Enter")
+                highlighted: true
+                focusPolicy: Qt.NoFocus
+                Material.roundedScale: theme.radius
+                onClicked: groupDialog.roll()
+            }
+            Label {
+                visible: groupDialog.results.length > 0
+                Layout.fillWidth: true
+                font.bold: true
+                text: {
+                    const r = groupDialog.outcome
+                    const choice = groupDialog.choices.find(function (c) { return c.what === r.what })
+                    const passed = groupDialog.results.filter(function (x) { return x.pass === true }).length
+                    return (choice ? choice.text : "") + (r.dc > 0 ? " · " + qsTr("DC %1").arg(r.dc) + " · "
+                            + qsTr("%1 of %2 pass").arg(passed).arg(groupDialog.results.length) : "")
+                }
+            }
+            ListView {
+                objectName: "groupResults"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                model: groupDialog.results
+                spacing: 2
+                delegate: RowLayout {
+                    required property var modelData
+                    width: ListView.view.width
+                    spacing: 10
+                    Label {
+                        Layout.fillWidth: true
+                        text: modelData.name
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        color: modelData.kind === "monster" ? (theme.colors.red || theme.foreground) : theme.foreground
+                    }
+                    Label {
+                        text: (modelData.rolls.length > 1 ? modelData.rolls.join(" / ") + " → " : "") + modelData.natural
+                              + " " + win.signed(modelData.bonus) + (modelData.known ? "" : "?")
+                        color: win.subtle
+                    }
+                    Label {
+                        Layout.preferredWidth: 36
+                        horizontalAlignment: Text.AlignRight
+                        text: modelData.total
+                        font.bold: true
+                        font.pixelSize: 16
+                    }
+                    Label {
+                        Layout.preferredWidth: 18
+                        text: modelData.pass === undefined ? "" : modelData.pass ? "✓" : "✗"
+                        color: modelData.pass ? theme.accent : (theme.colors.red || theme.foreground)
+                        font.bold: true
+                    }
+                }
+            }
+            Label {
+                visible: groupDialog.results.some(function (x) { return !x.known })
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                font.pixelSize: 12
+                color: win.subtle
+                text: qsTr("? A monster without a stat block rolls at +0.")
+            }
+        }
+        footer: DialogButtonBox {
+            standardButtons: Dialog.Close
         }
     }
 

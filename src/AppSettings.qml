@@ -97,6 +97,8 @@ Item {
             add: qsTr("Add to the page"), search: qsTr("Search"), filter: qsTr("Leave out hidden features, or unprepared spells"),
             proficient: qsTr("Proficient with a weapon"), attune: qsTr("Attune to a magic item"),
             prepare: qsTr("Prepare a spell"), rollInitiative: qsTr("Roll initiative"), previousTurn: qsTr("Back a turn"),
+            groupRoll: qsTr("A roll for the whole party or the monsters"), concentration: qsTr("What they're concentrating on"),
+            reference: qsTr("The rules: conditions, cover, DCs and more"),
             restore: qsTr("Put back a removed log line"), rollAbilities: qsTr("Roll ability scores"),
             hpAverage: qsTr("Level up: average hit points"), hpRoll: qsTr("Level up: roll hit points"),
             featToggle: qsTr("Level up: a feat or ability scores")

@@ -49,7 +49,8 @@ Popup {
         const result = encounter.addMonster({
             name: name, count: parseInt(countField.text) || 1, hp: hpField.text.trim(),
             ac: acField.text.trim(), init: parseInt(initField.text) || 0,
-            type: chosen && !chosen.typed ? chosen.type : "" })
+            type: chosen && !chosen.typed ? chosen.type : "",
+            ref: chosen && !chosen.typed ? chosen.ref || "" : "" })
         if (result === "") {
             close()
             return

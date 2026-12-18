@@ -19,6 +19,7 @@
   sheet.py spellbook <pdf>
   sheet.py appearance <pdf>
   sheet.py monsters 2014|2024
+  sheet.py creature <open5e key>
   sheet.py spell-texts '["Bless", "Shield"]' --rules 2014|2024
   sheet.py apply   <pdf> --values JSON
   sheet.py fill    <new pdf> --values JSON [--from <pdf>]
@@ -1099,6 +1100,121 @@ def monsters(rules):
             page += 1
         return sorted(found, key=lambda e: (e["name"].lower(), e["group"])) or None
     return cached("open5e-creatures-%s.json" % rules, "", None, produce)
+
+
+STAT_ABILITIES = [("str", "strength"), ("dex", "dexterity"), ("con", "constitution"),
+                  ("int", "intelligence"), ("wis", "wisdom"), ("cha", "charisma")]
+ACTION_KINDS = {"ACTION": "action", "BONUS_ACTION": "bonus", "REACTION": "reaction", "LEGENDARY_ACTION": "legendary",
+                "LAIR_ACTION": "lair", "MYTHIC_ACTION": "mythic"}
+DAMAGE_RE = re.compile(r"\(\s*(\d{1,2}d\d{1,3}(?:\s*[+\u2212-]\s*\d{1,3})?)\s*\)\s*([A-Za-z]{3,12})")
+SAVE_RE = re.compile(r"\bDC\s*(\d{1,2})\s+(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)\b", re.I)
+HIT_RE = re.compile(r"(?:Attack Roll:\s*|\b)([+\u2212-]\s*\d{1,2})(?:\s*to hit\b|\s*,)", re.I)
+
+
+def parse_statblock(r):
+    """A creature's whole stat block from Open5e, cut to what a DM reads at
+    the table: its numbers, saves and skills, defences, traits, and each
+    action with the attack roll, damage and save it names."""
+    base = parse_creature(r)
+    if not base:
+        return None
+    def num(v, low, high):
+        return v if isinstance(v, (int, float)) and not isinstance(v, bool) and low <= v <= high else None
+    def obj(key):
+        v = r.get(key)
+        return v if isinstance(v, dict) else {}
+    scores, mods = obj("ability_scores"), obj("modifiers")
+    abilities, saves = {}, {}
+    saved = obj("saving_throws_all") or obj("saving_throws")
+    for short, long in STAT_ABILITIES:
+        score = num(scores.get(long), 1, 30)
+        mod = num(mods.get(long), -5, 10)
+        if mod is None and score is not None:
+            mod = (score - 10) // 2
+        if score is not None:
+            abilities[short] = {"score": int(score), "mod": int(mod)}
+        save = num(saved.get(long), -10, 30)
+        saves[short] = int(save) if save is not None else (int(mod) if mod is not None else 0)
+    skills = {}
+    for name, bonus in list(obj("skill_bonuses").items())[:20]:
+        key = SKILL_NAMES.get(str(name).replace("_", " ").lower())
+        if key and num(bonus, -10, 30) is not None:
+            skills[key] = int(bonus)
+    # "speed" is the stat block's own; "speed_all" adds the climbing and
+    # swimming anyone can do at half speed.
+    speed = obj("speed") or obj("speed_all")
+    moves = []
+    for kind in ("walk", "burrow", "climb", "fly", "swim"):
+        feet = num(speed.get(kind), 1, 1000)
+        if feet:
+            moves.append(("%d ft." if kind == "walk" else kind + " %d ft.") % feet)
+    senses = []
+    for kind in ("blindsight", "darkvision", "tremorsense", "truesight"):
+        feet = num(r.get(kind + "_range"), 1, 1000)
+        if feet:
+            senses.append("%s %d ft." % (kind.capitalize(), feet))
+    passive = num(r.get("passive_perception"), 0, 50)
+    defences = obj("resistances_and_immunities")
+    def shown(key):
+        return clean(defences.get(key + "_display"), 200)
+    languages = obj("languages")
+    cr = num(r.get("challenge_rating"), 0, 30)
+    size = obj("size")
+    block = dict(base)
+    block.update({
+        "size": clean(size.get("name"), 20), "alignment": clean(r.get("alignment"), 40),
+        "acDetail": clean(r.get("armor_detail"), 60), "speed": ", ".join(moves),
+        "abilities": abilities, "saves": saves, "skills": skills,
+        "senses": ", ".join(senses), "passive": int(passive) if passive is not None else None,
+        "languages": clean(languages.get("as_string"), 160),
+        "cr": ("1/8" if cr == 0.125 else "1/4" if cr == 0.25 else "1/2" if cr == 0.5 else str(int(cr))) if cr is not None else "",
+        "immune": shown("damage_immunities"), "resist": shown("damage_resistances"),
+        "vulnerable": shown("damage_vulnerabilities"), "conditionImmune": shown("condition_immunities"),
+        "traits": [], "actions": []})
+    for t in (r.get("traits") or [])[:20]:
+        if isinstance(t, dict) and clean(t.get("name"), 60):
+            block["traits"].append({"name": clean(t.get("name"), 60), "text": clean(t.get("desc"), 1200)})
+    actions = [a for a in (r.get("actions") or [])[:40] if isinstance(a, dict) and clean(a.get("name"), 60)]
+    order = list(ACTION_KINDS.values())
+    for a in actions:
+        text = clean(a.get("desc"), 1500)
+        entry = {"name": clean(a.get("name"), 60), "kind": ACTION_KINDS.get(a.get("action_type"), "action"), "text": text}
+        limits = a.get("usage_limits") if isinstance(a.get("usage_limits"), dict) else {}
+        param = num(limits.get("param"), 1, 20)
+        if limits.get("type") == "RECHARGE_ON_ROLL" and param:
+            entry["usage"] = "Recharge %d\u20136" % param if param < 6 else "Recharge 6"
+        elif limits.get("type") == "PER_DAY" and param:
+            entry["usage"] = "%d/Day" % param
+        cost = num(a.get("legendary_action_cost"), 1, 5)
+        if cost and cost > 1:
+            entry["usage"] = "Costs %d Actions" % cost
+        attacks = [x for x in (a.get("attacks") or []) if isinstance(x, dict)]
+        hit = num(attacks[0].get("to_hit_mod"), -10, 30) if attacks else None
+        if hit is None:
+            m = HIT_RE.search(text)
+            if m and ("attack" in text.lower()[:40]):
+                hit = int(m.group(1).replace("\u2212", "-").replace(" ", ""))
+        if hit is not None:
+            entry["hit"] = int(hit)
+        m = DAMAGE_RE.search(text)
+        if m:
+            entry["damage"] = re.sub(r"\s+", "", m.group(1)).replace("\u2212", "-")
+            entry["damageType"] = m.group(2).lower()
+        m = SAVE_RE.search(text)
+        if m:
+            entry["save"] = {"dc": int(m.group(1)), "ability": m.group(2)[:3].lower()}
+        place = num(a.get("order_in_statblock"), 0, 100)
+        block["actions"].append((order.index(entry["kind"]), place if place is not None else 100, entry))
+    block["actions"] = [e for _, _, e in sorted(block["actions"], key=lambda t: (t[0], t[1]))]
+    return block
+
+
+def creature(ref):
+    """One creature's stat block from Open5e, kept in the cache."""
+    if not REF["open5e"].match(ref or ""):
+        return None, "not-found"
+    return cached("open5e-creature-%s.json" % ref, OPEN5E + "creatures/%s/" % ref,
+                  lambda text: parse_statblock(json.loads(text)))
 
 
 def parse_wikidot_index(text, kind):
@@ -3334,6 +3450,9 @@ def main(argv):
             kind = opts["--kind"] if opts["--kind"] in OPEN5E_KINDS else ""
             found, error = entry(kind, opts["--from"], clean(path, 100)) if kind else (None, "usage")
             return out({"ok": True, "entry": found}) if found else fail(error)
+        if command == "creature":
+            found, error = creature(path)
+            return out({"ok": True, "creature": found}) if found else fail(error or "not-found")
         if command == "monsters":
             rules = path if path in WIKI else "2014"
             found, error = monsters(rules)

@@ -22,6 +22,8 @@
         <file alias="StepClass.qml">StepClass.qml</file>
         <file alias="StepSkill.qml">StepSkill.qml</file>
         <file alias="StepMastery.qml">StepMastery.qml</file>
+        <file alias="RulesReference.qml">RulesReference.qml</file>
+        <file alias="PartyDetails.qml">PartyDetails.qml</file>
         <file alias="StepSpells.qml">StepSpells.qml</file>
         <file alias="StepReview.qml">StepReview.qml</file>
         <file alias="Equipment.qml">Equipment.qml</file>
