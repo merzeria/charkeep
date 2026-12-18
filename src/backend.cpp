@@ -1,3 +1,4 @@
+#include "syncserver.h"
 #include "backend.h"
 #include "datafolder.h"
 #include "encounter.h"
@@ -103,6 +104,8 @@ Backend::Backend(const QString &storePath, const QStringList &helper, QObject *p
     m_listOpen = QSettings(m_settingsPath, QSettings::IniFormat).value("window/listOpen", true).toBool();
     m_settings = new Settings(m_settingsPath, this);
     m_updates = new Updates(m_settingsPath, QCoreApplication::applicationVersion(), Updates::kSource, this);
+    m_phoneSync = new SyncServer(m_storePath, this);
+    connect(m_phoneSync, &SyncServer::storeReplaced, this, [this] { load(); });
     // The bar plugin writes the store too; follow it, once its write settles.
     m_reload.setSingleShot(true);
     m_reload.setInterval(150);
@@ -327,6 +330,7 @@ QObject *Backend::encounterObject() const {
 }
 
 QObject *Backend::updatesObject() const { return m_updates; }
+QObject *Backend::phoneSyncObject() const { return m_phoneSync; }
 
 QObject *Backend::sessionLogObject() const {
     return m_log;

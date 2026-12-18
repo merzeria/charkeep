@@ -31,7 +31,7 @@ Item {
         return ({
             start: qsTr("When Omasheet opened"), auto: qsTr("While Omasheet was open"), manual: qsTr("Made by you"),
             levelUp: qsTr("Before a level-up"), beforeRestore: qsTr("Before a backup was put back"),
-            move: qsTr("Before moving to another folder")
+            move: qsTr("Before moving to another folder"), phoneSync: qsTr("Before syncing with a phone")
         })[reason] || reason
     }
     function dataNoteText(n) {

@@ -22,6 +22,7 @@ class QRectF;
 
 class Updates;
 
+class SyncServer;
 class Backend : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantList characters READ characters NOTIFY charactersChanged)
@@ -36,6 +37,8 @@ class Backend : public QObject {
     Q_PROPERTY(QObject *settings READ settingsObject CONSTANT)
     // Whether a newer Omasheet is out (updates.cpp).
     Q_PROPERTY(QObject *updates READ updatesObject CONSTANT)
+    // Syncing with SailSheet on a phone, over the home network.
+    Q_PROPERTY(QObject *phoneSync READ phoneSyncObject CONSTANT)
     Q_PROPERTY(QString defaultPictureStyle READ defaultPictureStyle CONSTANT)
     Q_PROPERTY(int targetLevel READ targetLevel NOTIFY currentChanged)
     // A new character made above level 1: the level its level-ups run to.
@@ -286,6 +289,8 @@ public:
     // weapon mastery.
     void refreshOldStats();
     QObject *updatesObject() const;
+    QObject *phoneSyncObject() const;
+    SyncServer *phoneSync() const { return m_phoneSync; }
     QString dataFolder() const;
     bool dataFolderIsDefault() const;
     bool dataFolderFixed() const { return m_storeFixed; }
@@ -496,6 +501,7 @@ private:
     bool m_storeFixed = false;
     QString m_sampleFolder;
     Updates *m_updates = nullptr;
+    SyncServer *m_phoneSync = nullptr;
     QVariantList m_backups;
     QVariantMap m_pendingFolder;
     QVariantMap m_dataNote;

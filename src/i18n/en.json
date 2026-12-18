@@ -996,5 +996,18 @@
   "What they're concentrating on": "What they're concentrating on",
   "score %1": "score %1",
   "Roll the attack": "Roll the attack",
-  "Roll the damage": "Roll the damage"
+  "Roll the damage": "Roll the damage",
+  "Address": "Address",
+  "Before syncing with a phone": "Before syncing with a phone",
+  "Code": "Code",
+  "If the phone can't reach this computer, a firewall may be in the way: let port %1 in from your home network.": "If the phone can't reach this computer, a firewall may be in the way: let port %1 in from your home network.",
+  "In SailSheet on the phone, pull down and choose Sync, then type this computer's address and the code. The phone and this computer need to be on the same network.": "In SailSheet on the phone, pull down and choose Sync, then type this computer's address and the code. The phone and this computer need to be on the same network.",
+  "No network": "No network",
+  "Port %1 is in use by another program, so the phone can't reach Omasheet.": "Port %1 is in use by another program, so the phone can't reach Omasheet.",
+  "Stopped after %1 minutes without the phone. Open this again to sync.": "Stopped after %1 minutes without the phone. Open this again to sync.",
+  "Stopped: a wrong code was typed too often. Open this again for a new code.": "Stopped: a wrong code was typed too often. Open this again for a new code.",
+  "Sync with phone": "Sync with phone",
+  "Synced with the phone at %1. Characters changed there are here now.": "Synced with the phone at %1. Characters changed there are here now.",
+  "Syncing…": "Syncing…",
+  "Waiting for the phone…": "Waiting for the phone…"
 }

@@ -781,6 +781,7 @@ ApplicationWindow {
         MenuItem { text: qsTr("New character") + win.hint("newCharacter"); enabled: !pageMenu.busy; onTriggered: win.newCharacter() }
         MenuItem { text: qsTr("Add from PDF") + win.hint("addFromPdf"); enabled: !pageMenu.busy; onTriggered: backend.addFromPdf() }
         MenuItem { objectName: "shareMenuItem"; text: qsTr("Share this character") + win.hint("share"); enabled: pageMenu.someone && !pageMenu.busy; onTriggered: backend.shareCharacter() }
+        MenuItem { objectName: "phoneSyncMenuItem"; text: qsTr("Sync with phone"); enabled: !pageMenu.busy; onTriggered: phoneSync.open() }
         MenuSeparator { }
         MenuItem { text: qsTr("Rules") + win.hint("reference"); onTriggered: rulesReference.open() }
         MenuItem { text: qsTr("Settings") + win.hint("settings"); enabled: !pageMenu.busy; font.bold: win.view === "settings"; onTriggered: win.mode = "settings" }
@@ -789,6 +790,92 @@ ApplicationWindow {
     }
 
     RulesReference { id: rulesReference }
+
+    // Syncing with SailSheet on a phone: listens while this is open, and
+    // shows the address and code to type on the phone.
+    Popup {
+        id: phoneSync
+        objectName: "phoneSync"
+        anchors.centerIn: Overlay.overlay
+        modal: true
+        focus: true
+        padding: 24
+        width: Math.min(win.width - 48, 520)
+        readonly property var sync: backend.phoneSync
+        onOpened: sync.start()
+        onClosed: sync.stop()
+        background: Rectangle {
+            color: theme.background
+            border.color: theme.colors.selection
+            radius: theme.radius
+        }
+
+        ColumnLayout {
+            width: parent.width
+            spacing: 12
+            LayoutMirroring.enabled: win.rightToLeft
+            LayoutMirroring.childrenInherit: true
+
+            Label {
+                text: qsTr("Sync with phone")
+                font.bold: true
+                font.pixelSize: 20
+            }
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                visible: phoneSync.sync.running
+                text: qsTr("In SailSheet on the phone, pull down and choose Sync, then type this computer's address and the code. The phone and this computer need to be on the same network.")
+            }
+            GridLayout {
+                columns: 2
+                columnSpacing: 24
+                rowSpacing: 8
+                visible: phoneSync.sync.running
+                Label { text: qsTr("Address") }
+                Label {
+                    text: phoneSync.sync.addresses.join("  ·  ") || qsTr("No network")
+                    font.bold: true
+                    font.pixelSize: 20
+                    color: theme.accent
+                }
+                Label { text: qsTr("Code") }
+                Label {
+                    objectName: "phoneSyncCode"
+                    text: phoneSync.sync.code
+                    font.bold: true
+                    font.pixelSize: 28
+                    font.letterSpacing: 4
+                    color: theme.accent
+                }
+            }
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: phoneSync.sync.status === "synced" ? theme.accent : theme.foreground
+                text: ({
+                    waiting: qsTr("Waiting for the phone…"),
+                    syncing: qsTr("Syncing…"),
+                    synced: qsTr("Synced with the phone at %1. Characters changed there are here now.")
+                            .arg(Qt.formatTime(new Date(phoneSync.sync.lastSync), Locale.ShortFormat)),
+                    portBusy: qsTr("Port %1 is in use by another program, so the phone can't reach Omasheet.").arg(phoneSync.sync.port),
+                    timedOut: qsTr("Stopped after %1 minutes without the phone. Open this again to sync.").arg(10),
+                    tooManyTries: qsTr("Stopped: a wrong code was typed too often. Open this again for a new code.")
+                })[phoneSync.sync.status] || ""
+            }
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                opacity: 0.7
+                text: qsTr("If the phone can't reach this computer, a firewall may be in the way: let port %1 in from your home network.").arg(phoneSync.sync.port)
+            }
+            Button {
+                Layout.alignment: Qt.AlignRight
+                text: qsTr("Close")
+                onClicked: phoneSync.close()
+            }
+        }
+    }
 
     Popup {
         id: help

@@ -28,6 +28,10 @@
 #include "theme.h"
 #include "singleinstance.h"
 #include "translator.h"
+#include "syncserver.h"
+
+#include <QEventLoop>
+#include <QTcpSocket>
 
 namespace {
 
@@ -302,11 +306,118 @@ struct Window {
 
 } // namespace
 
+// One request to the phone sync, as SailSheet makes it: {status, body}.
+struct SyncReply {
+    int status = 0;
+    QByteArray body;
+};
+
+static SyncReply syncRequest(int port, const QByteArray &method, const QByteArray &target, const QByteArray &code,
+                             const QByteArray &body = {}) {
+    QTcpSocket socket;
+    QByteArray received;
+    QEventLoop loop;
+    QObject::connect(&socket, &QTcpSocket::readyRead, &loop, [&] { received += socket.readAll(); });
+    QObject::connect(&socket, &QTcpSocket::disconnected, &loop, &QEventLoop::quit);
+    QObject::connect(&socket, &QTcpSocket::connected, &loop, [&] {
+        socket.write(method + " " + target + " HTTP/1.1\r\nHost: x\r\nX-Omasheet-Code: " + code +
+                     "\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\n\r\n" + body);
+    });
+    QObject::connect(&socket, &QTcpSocket::errorOccurred, &loop, [&](QAbstractSocket::SocketError e) {
+        if (e != QAbstractSocket::RemoteHostClosedError)
+            loop.quit();
+    });
+    QTimer::singleShot(5000, &loop, &QEventLoop::quit);
+    socket.connectToHost(QHostAddress::LocalHost, port);
+    loop.exec();
+    received += socket.readAll();
+    SyncReply reply;
+    const int end = received.indexOf("\r\n\r\n");
+    reply.status = received.mid(9, 3).toInt();
+    reply.body = end >= 0 ? received.mid(end + 4) : QByteArray();
+    return reply;
+}
+
 class OmasheetTests : public QObject {
     Q_OBJECT
 
 private slots:
     void initTestCase() { QQuickStyle::setStyle("Material"); }
+
+    void syncsWithAPhoneThatKnowsTheCode() {
+        Table table;
+        Backend backend(table.store(), table.helper());
+        const int port = 52790 + QRandomGenerator::global()->bounded(1000, 5000);
+        SyncServer server(table.store(), nullptr, port);
+        server.setCode("123456");
+        QVERIFY(server.start());
+        QVERIFY(server.running());
+
+        // Without the code: nothing.
+        QCOMPARE(syncRequest(port, "GET", "/omasheet/store", "000000").status, 403);
+
+        SyncReply got = syncRequest(port, "GET", "/omasheet/store", "123456");
+        QCOMPARE(got.status, 200);
+        const QJsonObject list = QJsonDocument::fromJson(got.body).object();
+        QVERIFY(list.value("store").toString().contains("Hollis"));
+        const QByteArray hash = list.value("hash").toString().toLatin1();
+
+        // The merged list goes back only onto the list it was made from.
+        QJsonObject store = QJsonDocument::fromJson(list.value("store").toString().toUtf8()).object();
+        QJsonArray characters = store.value("characters").toArray();
+        QJsonObject hollis = characters[0].toObject();
+        hollis["hp"] = QJsonObject{{"max", 30}, {"current", 7}, {"temp", 0}};
+        characters[0] = hollis;
+        store["characters"] = characters;
+        const QByteArray merged = QJsonDocument(store).toJson();
+        QCOMPARE(syncRequest(port, "PUT", "/omasheet/store?base=stale", "123456", merged).status, 409);
+        QCOMPARE(syncRequest(port, "PUT", "/omasheet/store?base=" + hash, "123456", "[]").status, 400);
+        QSignalSpy replaced(&server, &SyncServer::storeReplaced);
+        QCOMPARE(syncRequest(port, "PUT", "/omasheet/store?base=" + hash, "123456", merged).status, 200);
+        QCOMPARE(replaced.count(), 1);
+        QFile written(table.store());
+        QVERIFY(written.open(QIODevice::ReadOnly));
+        QCOMPARE(written.readAll(), merged);
+        // And it was backed up first.
+        QVERIFY(!DataFolder::list(QFileInfo(table.store()).absolutePath()).isEmpty());
+
+        // Files: a new sheet is taken, never one over another, and only
+        // sheets and pictures in the folder.
+        QCOMPARE(syncRequest(port, "PUT", "/omasheet/file?path=W%C3%A6sk.pdf", "123456", "%PDF-1.4 x").status, 200);
+        QCOMPARE(syncRequest(port, "PUT", "/omasheet/file?path=W%C3%A6sk.pdf", "123456", "%PDF-1.4 y").status, 409);
+        got = syncRequest(port, "GET", "/omasheet/file?path=W%C3%A6sk.pdf", "123456");
+        QCOMPARE(got.status, 200);
+        QCOMPARE(got.body, QByteArray("%PDF-1.4 x"));
+        QVERIFY(QJsonDocument::fromJson(syncRequest(port, "GET", "/omasheet/store", "123456").body)
+                    .object().value("have").toArray().contains(QString::fromUtf8("Wæsk.pdf")));
+        QCOMPARE(syncRequest(port, "GET", "/omasheet/file?path=../secret.pdf", "123456").status, 400);
+        QCOMPARE(syncRequest(port, "GET", "/omasheet/file?path=characters.json", "123456").status, 400);
+        QCOMPARE(syncRequest(port, "PUT", "/omasheet/file?path=pictures/hollis-token-1.png", "123456", "png").status, 200);
+        QCOMPARE(syncRequest(port, "GET", "/omasheet/file?path=pictures/../characters.json", "123456").status, 400);
+
+        QCOMPARE(syncRequest(port, "POST", "/omasheet/done", "123456").status, 200);
+        QCOMPARE(server.status(), QString("synced"));
+        server.stop();
+        QVERIFY(!server.running());
+        QVERIFY(server.code().isEmpty());
+    }
+
+    void stopsSyncingAfterTooManyWrongCodes() {
+        Table table;
+        const int port = 52790 + QRandomGenerator::global()->bounded(5000, 9000);
+        SyncServer server(table.store(), nullptr, port);
+        server.setCode("123456");
+        QVERIFY(server.start());
+        for (int i = 0; i < SyncServer::kMaxTries; ++i)
+            QCOMPARE(syncRequest(port, "GET", "/omasheet/store", QByteArray::number(100000 + i)).status, 403);
+        QVERIFY(!server.running());
+        QCOMPARE(server.status(), QString("tooManyTries"));
+        QVERIFY(!SyncServer::allowedPath("/etc/passwd.pdf"));
+        QVERIFY(!SyncServer::allowedPath(".hidden.pdf"));
+        QVERIFY(!SyncServer::allowedPath("sub/dir.pdf"));
+        QVERIFY(SyncServer::allowedPath("Gunnår 2.pdf"));
+        QVERIFY(!SyncServer::allowedPath("pictures/x-photo-1.png"));
+    }
 
     void readsTheCharactersAndWhatIsDue() {
         Table table;
