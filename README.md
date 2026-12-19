@@ -4,7 +4,7 @@
 
 Make D&D 5e characters, keep what they carry, and level them up one step at a time, with everything written to a PDF sheet. At the table it keeps hit points, conditions, rests, spells and resources, runs the party's fights in initiative order, and writes down what happened, session by session. It prints a fresh sheet, a card to show the table who the character is, and spell cards to cut out.
 
-It runs on Omarchy and on Windows, and works from the keyboard or the mouse, as you like. On Omarchy it shares its characters with the [Omasheet panel](https://github.com/merzeria/omasheet-plugin) in the bar, which adds a dice tray; either can keep hit points and XP at the table.
+It runs on Omarchy and on Windows, and works from the keyboard or the mouse, as you like. On Omarchy it shares its characters with the [Omasheet panel](https://github.com/merzeria/omasheet-plugin) in the bar, which adds a dice tray; either can keep hit points and XP at the table. On a Sailfish OS phone, [SailSheet](https://github.com/merzeria/sailsheet) takes the characters to the table and syncs them back.
 
 ## Getting started
 
@@ -142,6 +142,12 @@ It works with the official fillable 5e sheet and with D&D Beyond's PDF exports. 
 ## Sharing a character
 
 **Ctrl+E**, or *Share this character* in the ☰ menu, saves the character as one file, `<Name>.omasheet`, beside the others: everything about them, with their pictures and sheet. Send it to whoever should have them, such as the DM or a friend's computer. A double-click on the file adds it to their Omasheet (on Windows once Omasheet has been opened there once), as does *Add from PDF*, and the character is added beside any of the same name, with nothing written over. A shared file is taken with care: only what a character has is read from it, and pictures and sheets must be what they say they are.
+
+## On your phone
+
+[SailSheet](https://github.com/merzeria/sailsheet) is Omasheet for Sailfish OS phones: hit points, rolls, spells, rests, the party's fights, level-ups and the rest, at the table. **Sync with phone** in the ☰ menu brings the two together over your home network: Omasheet shows this computer's address and a 6-digit code to type on the phone, and both end up with the same characters, sheets and pictures. Where both changed the same thing, what changes at the table (hit points, slots, resources, conditions, coins and gear) comes from the phone, and the rest from the computer. Omasheet listens only while that window is open, for ten minutes at most, and backs up the list first. If the phone can't reach the computer, let port 52790 in through the firewall from your home network.
+
+A single character can also go to the phone as a shared `.omasheet` file.
 
 ## Backups and where characters are kept
 
