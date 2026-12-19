@@ -86,7 +86,8 @@ QVariantList Backend::spellCardsFrom(const QVariantList &spells, double mm) {
             int low = from + 1, high = int(words.size());
             while (low < high) {
                 const int mid = (low + high + 1) / 2;
-                if (fits(words.mid(from, mid - from).join(' '), box, font))
+                // A part that goes on ends in " …", which must fit too.
+                if (fits(words.mid(from, mid - from).join(' ') + (mid < words.size() ? QStringLiteral(" …") : QString()), box, font))
                     low = mid;
                 else
                     high = mid - 1;
@@ -159,7 +160,7 @@ void Backend::paintSpellCard(QPainter &p, const QRectF &card, double mm, const Q
                                                    {tr("Components"), c.value("components").toString()},
                                                    {tr("Duration"), c.value("duration").toString()}};
         const double gridTop = card.top() + pad + 13 * mm;
-        const double cellW = (card.width() - 2 * pad - 1.5 * mm) / 2, cellH = 7.6 * mm;
+        const double cellW = (card.width() - 2 * pad - 1.5 * mm) / 2, cellH = 7.0 * mm;
         for (int i = 0; i < cells.size(); ++i) {
             const QRectF cell(card.left() + pad + (i % 2) * (cellW + 1.5 * mm), gridTop + (i / 2) * (cellH + 1.2 * mm), cellW, cellH);
             QPainterPath box;
@@ -182,7 +183,7 @@ void Backend::paintSpellCard(QPainter &p, const QRectF &card, double mm, const Q
     // What it does.
     const QRectF textBox = textBoxOf(card, mm, first);
     p.setPen(QPen(line, 0.2 * mm));
-    p.drawLine(QPointF(textBox.left(), textBox.top() - 1.8 * mm), QPointF(textBox.right(), textBox.top() - 1.8 * mm));
+    p.drawLine(QPointF(textBox.left(), textBox.top() - 0.6 * mm), QPointF(textBox.right(), textBox.top() - 0.6 * mm));
     QString text = c.value("part").toString();
     if (c.value("more").toBool())
         text += QStringLiteral(" …");
