@@ -2847,14 +2847,51 @@ private slots:
         builder.changeScore("int", 1);
         QCOMPARE(builder.scores().value("int").toMap().value("base").toInt(), 8);
 
-        // A roll stands.
-        builder.roll();
-        const QVariantList rolled = builder.draft().value("rolled").toList();
-        QCOMPARE(rolled.size(), 6);
-        for (const QVariant &r : rolled)
-            QVERIFY(r.toInt() >= 3 && r.toInt() <= 18);
+        // Scores rolled with the table's own dice, typed in: from 10, kept
+        // within 3 to 18, nudged by one; typing is only for these.
+        builder.set("method", "manual");
+        QCOMPARE(builder.scores().value("str").toMap().value("base").toInt(), 10);
+        builder.setScore("str", "17");
+        builder.setScore("dex", "25");
+        builder.setScore("con", "1");
+        builder.setScore("int", "ten");
+        builder.changeScore("wis", 1);
+        builder.changeScore("cha", -1);
+        QVariantList typed;
+        for (const char *a : {"str", "dex", "con", "int", "wis", "cha"})
+            typed << builder.scores().value(a).toMap().value("base").toInt();
+        QCOMPARE(typed, (QVariantList{17, 18, 3, 10, 11, 9}));
+        QVERIFY(builder.canGoOn());
+        builder.set("method", "array");
+        builder.setScore("str", "4");
+        QCOMPARE(builder.scores().value("str").toMap().value("base").toInt(), 15);
+
+        // Up to three rolls, each replacing the last; a fourth isn't had.
+        QCOMPARE(builder.rollsLeft(), 3);
+        QVariantList rolled;
+        for (int n = 1; n <= 3; ++n) {
+            builder.roll();
+            rolled = builder.draft().value("rolled").toList();
+            QCOMPARE(rolled.size(), 6);
+            for (const QVariant &r : rolled)
+                QVERIFY(r.toInt() >= 3 && r.toInt() <= 18);
+            QCOMPARE(builder.rollsLeft(), 3 - n);
+        }
         builder.roll();
         QCOMPARE(builder.draft().value("rolled").toList(), rolled);
+
+        // Raising a score gives it the next higher number, past any equal
+        // to it: a tie never swallows the press.
+        auto baseOf = [&](const QString &a) { return builder.scores().value(a).toMap().value("base").toInt(); };
+        for (const QString &a : {QString("str"), QString("dex"), QString("con"), QString("int"), QString("wis"), QString("cha")}) {
+            const int mine = baseOf(a);
+            int next = 0;
+            for (const QVariant &r : rolled)
+                if (r.toInt() > mine && (next == 0 || r.toInt() < next))
+                    next = r.toInt();
+            builder.changeScore(a, 1);
+            QCOMPARE(baseOf(a), next ? next : mine);
+        }
         QTRY_VERIFY(backend.loading().isEmpty());
     }
 

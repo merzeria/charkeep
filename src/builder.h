@@ -29,6 +29,7 @@ class Builder : public QObject {
     // What follows from the choices so far.
     Q_PROPERTY(QVariantMap scores READ scores NOTIFY changed)
     Q_PROPERTY(int pointsLeft READ pointsLeft NOTIFY changed)
+    Q_PROPERTY(int rollsLeft READ rollsLeft NOTIFY changed)
     Q_PROPERTY(QVariantMap bonusRule READ bonusRule NOTIFY changed)
     Q_PROPERTY(QVariantMap skillRule READ skillRule NOTIFY changed)
     Q_PROPERTY(int hp READ hp NOTIFY changed)
@@ -56,6 +57,11 @@ public:
     QVariantMap lookups() const { return m_lookups; }
     QVariantMap scores() const;
     int pointsLeft() const;
+    // Ability scores may be rolled this many times, each roll replacing the
+    // last, as many tables allow (SailSheet's rules.py the same).
+    static constexpr int kMaxRolls = 3;
+    int rollsUsed() const;
+    int rollsLeft() const { return kMaxRolls - rollsUsed(); }
     QVariantMap bonusRule() const;
     QVariantMap skillRule() const;
     int hp() const;
@@ -71,6 +77,11 @@ public:
     Q_INVOKABLE void set(const QString &key, const QVariant &value);
     // ← and → on an ability: swaps values in an array or roll, buys points.
     Q_INVOKABLE void changeScore(const QString &ability, int delta);
+    // A score typed in, for scores rolled with the table's own dice
+    // (method "manual"), kept within kManualLow to kManualHigh.
+    Q_INVOKABLE void setScore(const QString &ability, const QString &value);
+    static constexpr int kManualLow = 3;
+    static constexpr int kManualHigh = 18;
     Q_INVOKABLE void changeBonus(const QString &ability, int delta);
     Q_INVOKABLE void roll();
     Q_INVOKABLE void toggleSkill(const QString &skill);

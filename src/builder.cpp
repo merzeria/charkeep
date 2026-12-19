@@ -288,7 +288,7 @@ void Builder::set(const QString &key, const QVariant &value) {
         m_draft["skills"] = QJsonArray();
     } else if (key == "method") {
         const QString method = value.toString();
-        if (method != "array" && method != "pointbuy" && method != "roll")
+        if (method != "array" && method != "pointbuy" && method != "roll" && method != "manual")
             return;
         m_draft["method"] = method;
         resetScores();
@@ -307,7 +307,11 @@ void Builder::set(const QString &key, const QVariant &value) {
 void Builder::resetScores() {
     const QString method = m_draft.value("method").toString();
     QJsonObject base;
-    if (method == "pointbuy") {
+    if (method == "manual") {
+        // Scores rolled at the table, typed in: each starts at 10.
+        for (const QString &a : kAbilities)
+            base[a] = 10;
+    } else if (method == "pointbuy") {
         for (const QString &a : kAbilities)
             base[a] = 8;
     } else {
@@ -319,10 +323,17 @@ void Builder::resetScores() {
     m_draft["base"] = base;
 }
 
+int Builder::rollsUsed() const {
+    // A draft from before rerolls counts its roll as one.
+    const int used = m_draft.value("rolls").toInt();
+    return used ? used : (m_draft.value("rolled").toArray().size() == 6 ? 1 : 0);
+}
+
 void Builder::roll() {
-    // Rolled scores stand, like any roll at the table.
-    if (!m_active || m_draft.value("rolled").toArray().size() == 6)
+    // Up to kMaxRolls rolls; each replaces the last, which is gone.
+    if (!m_active || rollsUsed() >= kMaxRolls)
         return;
+    const int used = rollsUsed();
     QJsonArray rolled;
     auto *random = QRandomGenerator::system();
     for (int i = 0; i < 6; ++i) {
@@ -333,6 +344,7 @@ void Builder::roll() {
         rolled.append(dice[1] + dice[2] + dice[3]);
     }
     m_draft["rolled"] = rolled;
+    m_draft["rolls"] = used + 1;
     m_draft["method"] = "roll";
     resetScores();
     emit changed();
@@ -348,10 +360,29 @@ int Builder::pointsLeft() const {
     return Character::rules().value("pointBuy").toObject().value("budget").toInt() - spent;
 }
 
+void Builder::setScore(const QString &ability, const QString &value) {
+    if (!m_active || !kAbilities.contains(ability) || m_draft.value("method").toString() != "manual")
+        return;
+    bool ok = false;
+    const int n = value.trimmed().toInt(&ok);
+    if (!ok)
+        return;
+    QJsonObject base = m_draft.value("base").toObject();
+    base[ability] = std::clamp(n, kManualLow, kManualHigh);
+    m_draft["base"] = base;
+    emit changed();
+}
+
 void Builder::changeScore(const QString &ability, int delta) {
     if (!m_active || !kAbilities.contains(ability) || delta == 0)
         return;
     QJsonObject base = m_draft.value("base").toObject();
+    if (m_draft.value("method").toString() == "manual") {
+        base[ability] = std::clamp(base.value(ability).toInt() + (delta > 0 ? 1 : -1), kManualLow, kManualHigh);
+        m_draft["base"] = base;
+        emit changed();
+        return;
+    }
     if (m_draft.value("method").toString() == "pointbuy") {
         const int now = base.value(ability).toInt();
         const int to = std::clamp(now + (delta > 0 ? 1 : -1), 8, 15);
@@ -366,18 +397,27 @@ void Builder::changeScore(const QString &ability, int delta) {
         }
     } else {
         // An array or a roll keeps its six numbers: raising one swaps it
-        // with the next higher.
-        QStringList order = kAbilities;
-        std::stable_sort(order.begin(), order.end(), [&](const QString &a, const QString &b) {
-            return base.value(a).toInt() > base.value(b).toInt();
-        });
-        const int at = order.indexOf(ability);
-        const int with = at - (delta > 0 ? 1 : -1);
-        if (with < 0 || with >= order.size())
+        // with the next higher number (lowering, the next lower), past any
+        // equal to it, so a tie never swallows a press. Of two that hold
+        // that number, the first in the abilities' order.
+        const int mine = base.value(ability).toInt();
+        QString with;
+        for (const QString &a : kAbilities) {
+            if (a == ability)
+                continue;
+            const int n = base.value(a).toInt();
+            if (delta > 0 ? n <= mine : n >= mine)
+                continue;
+            if (with.isEmpty())
+                with = a;
+            else if (delta > 0 ? n < base.value(with).toInt() : n > base.value(with).toInt())
+                with = a;
+        }
+        if (with.isEmpty())
             return;
-        const QJsonValue mine = base.value(ability);
-        base[ability] = base.value(order[with]);
-        base[order[with]] = mine;
+        const QJsonValue mineValue = base.value(ability);
+        base[ability] = base.value(with);
+        base[with] = mineValue;
         m_draft["base"] = base;
     }
     emit changed();

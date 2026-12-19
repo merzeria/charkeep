@@ -517,6 +517,7 @@ Item {
                     on: maker.draft.method === "roll"
                     onClicked: (maker.draft.rolled || []).length === 6 ? builder.set("method", "roll") : builder.roll()
                 }
+                Pill { objectName: "methodManual"; text: qsTr("Your own rolls"); on: maker.draft.method === "manual"; onClicked: builder.set("method", "manual") }
             }
             Label {
                 Layout.fillWidth: true
@@ -524,11 +525,28 @@ Item {
                 color: win.subtle
                 text: maker.draft.method === "pointbuy"
                       ? qsTr("27 points to spend on scores from 8 to 15. %Ln points left.", "", builder.pointsLeft)
+                      : maker.draft.method === "manual"
+                        ? (win.mouseMode ? qsTr("Rolled with your own dice? Type each score in (3 to 18), or set it with ‹ ›.")
+                                         : qsTr("Rolled with your own dice? Type each score in (3 to 18), or set the highlighted one with ← →."))
                       : maker.draft.method === "roll" && (maker.draft.rolled || []).length === 6
-                        ? qsTr("Rolled %1. The roll stands; ← → move each number to where you want it.").arg(maker.draft.rolled.join(", "))
+                        ? (win.mouseMode ? qsTr("Rolled %1. ‹ › move each number to where you want it.") : qsTr("Rolled %1. ← → move each number to where you want it.")).arg(maker.draft.rolled.join(", "))
+                          + " " + (builder.rollsLeft > 1 ? qsTr("Rolling again replaces these for good: %1 rolls left.").arg(builder.rollsLeft)
+                                   : builder.rollsLeft === 1 ? qsTr("Rolling again replaces these for good: one roll left.")
+                                   : qsTr("That was the last roll: these stand."))
                         : maker.draft.method === "roll"
                           ? (win.mouseMode ? qsTr("Roll 4d6 rolls six times, keeping the highest three each time.") : qsTr("Press %1 to roll 4d6 six times, keeping the highest three each time.").arg(win.k("rollAbilities")))
+                            + " " + qsTr("You can roll up to three times; each roll replaces the one before.")
+                          : win.mouseMode ? qsTr("15, 14, 13, 12, 10 and 8, one to each. ‹ › trade the highlighted score with its neighbour.")
                           : qsTr("15, 14, 13, 12, 10 and 8, one to each. ← → trade the highlighted score with its neighbour.")
+            }
+            Button {
+                objectName: "rollAgain"
+                visible: maker.draft.method === "roll" && (maker.draft.rolled || []).length === 6 && builder.rollsLeft > 0
+                text: qsTr("Roll again") + win.hint("rollAbilities")
+                flat: true
+                Material.roundedScale: theme.radius
+                focusPolicy: Qt.NoFocus
+                onClicked: builder.roll()
             }
             Repeater {
                 model: maker.abilities
@@ -547,9 +565,38 @@ Item {
                         anchors.rightMargin: 14
                         spacing: 16
                         Label { Layout.fillWidth: true; text: win.abilityName(abilityRow.modelData); font.bold: true }
-                        Label { text: "‹"; visible: abilityRow.index === scores.highlighted; color: theme.accent; font.pixelSize: 18 }
-                        Label { Layout.preferredWidth: 30; horizontalAlignment: Text.AlignHCenter; text: String(abilityRow.s.base); font.pixelSize: 18 }
-                        Label { text: "›"; visible: abilityRow.index === scores.highlighted; color: theme.accent; font.pixelSize: 18 }
+                        Label {
+                            text: "‹"; visible: abilityRow.index === scores.highlighted; color: theme.accent; font.pixelSize: 18
+                            leftPadding: 8; rightPadding: 8
+                            TapHandler { onTapped: builder.changeScore(abilityRow.modelData, -1) }
+                        }
+                        Label {
+                            visible: maker.draft.method !== "manual"
+                            Layout.preferredWidth: 30; horizontalAlignment: Text.AlignHCenter; text: String(abilityRow.s.base); font.pixelSize: 18
+                        }
+                        // Scores from the table's own dice are typed in.
+                        TextField {
+                            objectName: "typedScore_" + abilityRow.modelData
+                            visible: maker.draft.method === "manual"
+                            Layout.preferredWidth: 56
+                            horizontalAlignment: Text.AlignHCenter
+                            font.pixelSize: 18
+                            validator: IntValidator { bottom: 0; top: 99 }
+                            Material.roundedScale: theme.radius
+                            text: String(abilityRow.s.base)
+                            onActiveFocusChanged: if (activeFocus) scores.highlighted = abilityRow.index
+                            onAccepted: listPane.forceActiveFocus()
+                            onEditingFinished: {
+                                if (text !== "") builder.setScore(abilityRow.modelData, text)
+                                // Show what was kept (3 to 18).
+                                text = Qt.binding(function () { return String(abilityRow.s.base) })
+                            }
+                        }
+                        Label {
+                            text: "›"; visible: abilityRow.index === scores.highlighted; color: theme.accent; font.pixelSize: 18
+                            leftPadding: 8; rightPadding: 8
+                            TapHandler { onTapped: builder.changeScore(abilityRow.modelData, 1) }
+                        }
                         Label { Layout.preferredWidth: 40; text: abilityRow.s.bonus ? win.signed(abilityRow.s.bonus) : ""; color: theme.accent }
                         Label { Layout.preferredWidth: 34; text: String(abilityRow.s.score); font.pixelSize: 20; font.bold: true }
                         Label { Layout.preferredWidth: 34; text: win.signed(abilityRow.s.mod || 0); color: win.subtle }

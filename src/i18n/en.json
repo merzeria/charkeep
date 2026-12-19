@@ -410,7 +410,6 @@
   "Rogue": "Rogue",
   "Rolled": "Rolled",
   "Rolled %1, with %2 Constitution on each.": "Rolled %1, with %2 Constitution on each.",
-  "Rolled %1. The roll stands; ← → move each number to where you want it.": "Rolled %1. The roll stands; ← → move each number to where you want it.",
   "Rolled %1: a failure.": "Rolled %1: a failure.",
   "Rolled %1: a success.": "Rolled %1: a success.",
   "Rolled a 1: two failures.": "Rolled a 1: two failures.",
@@ -1009,5 +1008,16 @@
   "Sync with phone": "Sync with phone",
   "Synced with the phone at %1. Characters changed there are here now.": "Synced with the phone at %1. Characters changed there are here now.",
   "Syncing…": "Syncing…",
-  "Waiting for the phone…": "Waiting for the phone…"
+  "Waiting for the phone…": "Waiting for the phone…",
+  "15, 14, 13, 12, 10 and 8, one to each. ‹ › trade the highlighted score with its neighbour.": "15, 14, 13, 12, 10 and 8, one to each. ‹ › trade the highlighted score with its neighbour.",
+  "Roll again": "Roll again",
+  "Rolled %1. ‹ › move each number to where you want it.": "Rolled %1. ‹ › move each number to where you want it.",
+  "Rolled %1. ← → move each number to where you want it.": "Rolled %1. ← → move each number to where you want it.",
+  "Rolled with your own dice? Type each score in (3 to 18), or set it with ‹ ›.": "Rolled with your own dice? Type each score in (3 to 18), or set it with ‹ ›.",
+  "Rolled with your own dice? Type each score in (3 to 18), or set the highlighted one with ← →.": "Rolled with your own dice? Type each score in (3 to 18), or set the highlighted one with ← →.",
+  "Rolling again replaces these for good: %1 rolls left.": "Rolling again replaces these for good: %1 rolls left.",
+  "Rolling again replaces these for good: one roll left.": "Rolling again replaces these for good: one roll left.",
+  "That was the last roll: these stand.": "That was the last roll: these stand.",
+  "You can roll up to three times; each roll replaces the one before.": "You can roll up to three times; each roll replaces the one before.",
+  "Your own rolls": "Your own rolls"
 }
