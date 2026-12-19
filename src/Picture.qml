@@ -93,6 +93,7 @@ Popup {
                 anchors.fill: parent
                 anchors.margins: 8
                 source: view.full
+                autoTransform: true   // upright, as a phone photo's EXIF says
                 sourceSize.width: Math.ceil(width * Screen.devicePixelRatio)
                 sourceSize.height: Math.ceil(height * Screen.devicePixelRatio)
                 fillMode: Image.PreserveAspectFit
@@ -208,6 +209,7 @@ Popup {
                         anchors.fill: parent
                         anchors.margins: 8
                         source: cropBox.source
+                        autoTransform: true   // as makeToken reads it
                         sourceSize.width: Math.ceil(width * Screen.devicePixelRatio)
                         sourceSize.height: Math.ceil(height * Screen.devicePixelRatio)
                         fillMode: Image.PreserveAspectFit

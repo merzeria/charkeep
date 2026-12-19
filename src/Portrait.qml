@@ -46,6 +46,7 @@ Item {
         id: picture
         anchors.fill: parent
         source: portrait.source
+        autoTransform: true   // upright, as a phone photo's EXIF says
         sourceSize.width: Math.ceil(portrait.size * Screen.devicePixelRatio)
         sourceSize.height: Math.ceil(portrait.size * Screen.devicePixelRatio)
         fillMode: Image.PreserveAspectFit
