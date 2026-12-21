@@ -216,7 +216,7 @@ Item {
             Layout.fillWidth: true
             visible: !backend.pendingFolder.path
             text: Qt.platform.os === "linux" && !backend.dataFolderIsDefault
-                  ? qsTr("The Omarchy bar keeps reading Documents/CharKeep, so it doesn't see the characters here.")
+                  ? qsTr("Programs that read Documents/CharKeep, such as the Omarchy bar panel, don't see the characters here.")
                   : qsTr("Choose a folder OneDrive, Dropbox or another cloud service keeps, and your characters are kept safe there and are on your other computers too.")
             color: win.subtle
             wrapMode: Text.Wrap

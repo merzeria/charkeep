@@ -10,10 +10,12 @@
 #include <QLocale>
 #include <QRegularExpression>
 
-Translator::Translator(const QString &languageFile, const QString &catalogDirectory, QObject *parent)
+Translator::Translator(const QString &languageFile, const QString &catalogDirectory, QObject *parent,
+                       const QStringList &systemLanguages)
     : QTranslator(parent),
       m_languageFile(languageFile.isEmpty() ? QDir::homePath() + "/.config/omarchy/language" : languageFile),
-      m_catalogDirectory(catalogDirectory) {
+      m_catalogDirectory(catalogDirectory),
+      m_systemLanguages(languageFile.isEmpty() ? QLocale::system().uiLanguages() : systemLanguages) {
     m_debounce.setSingleShot(true);
     m_debounce.setInterval(80);
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this] { m_debounce.start(); });
@@ -130,12 +132,10 @@ void Translator::reload() {
 
     // Catalogs are compiled in, so only a different language needs a reload.
     QString language = readLanguage(m_languageFile);
-#ifdef Q_OS_WIN
-    // Windows has no Omarchy language file: follow the Windows display
-    // language, regional catalog first (pt-BR), then the base one (pt).
-    if (!QFileInfo::exists(m_languageFile)) {
-        const QStringList ui = QLocale::system().uiLanguages();
-        const QString code = ui.isEmpty() ? QString() : ui.constFirst();
+    // Without Omarchy's language file: follow the system's display language,
+    // regional catalog first (pt-BR), then the base one (pt).
+    if (!QFileInfo::exists(m_languageFile) && !m_systemLanguages.isEmpty()) {
+        const QString code = m_systemLanguages.constFirst();
         const QString base = code.section('-', 0, 0).toLower();
         const QString regional = base + "-" + code.section('-', -1).toUpper();
         if (QFileInfo::exists(m_catalogDirectory + "/" + regional + ".json"))
@@ -143,7 +143,6 @@ void Translator::reload() {
         else if (QFileInfo::exists(m_catalogDirectory + "/" + base + ".json"))
             language = base;
     }
-#endif
     if (language == this->language())
         return;
 

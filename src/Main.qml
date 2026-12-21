@@ -109,7 +109,7 @@ ApplicationWindow {
     function errorText(code) {
         switch (code) {
         case "python": return qsTr("Character Keeper needs Python 3 to read and write sheets, and it isn't installed.")
-        case "missing-pypdf": return qsTr("Reading PDF sheets needs pypdf. Install it with: omarchy pkg add python-pypdf")
+        case "missing-pypdf": return qsTr("Reading PDF sheets needs pypdf. Install it with your package manager (python-pypdf on Arch, python3-pypdf on Debian and Fedora) or with: pip install pypdf")
         case "wiki-unavailable": return qsTr("The wiki couldn't be reached. Check the connection and try again.")
         case "no-such-page": return qsTr("Nothing by that name on the wikis. Try a link to its page instead.")
         case "bad-link": return qsTr("Links can go to dnd5e.wikidot.com, dnd2024.wikidot.com, dandwiki.com or dnd-5e.fandom.com.")

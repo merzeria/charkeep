@@ -47,9 +47,23 @@ double luminance(const QColor &c) {
 
 } // namespace
 
-Theme::Theme(const QString &directory, QObject *parent, const QString &hyprctl, const QString &hyprlandEvents)
+Theme::Theme(const QString &directory, QObject *parent, const QString &hyprctl, const QString &hyprlandEvents,
+             const QString &ryokuColors, bool followSystem)
     : QObject(parent),
       m_directory(directory.isEmpty() ? QDir::homePath() + "/.local/state/omarchy/current" : directory) {
+    // Where a palette may come from, first one found wins: Omarchy's current
+    // theme, then Ryoku's (which writes the same colors.toml format), and
+    // failing both the system's own colors. Tests give their own folders and
+    // only ask for the system when they want it.
+    m_sources << m_directory + "/theme/colors.toml";
+    const QString cache = qEnvironmentVariableIsEmpty("XDG_CACHE_HOME") ? QDir::homePath() + "/.cache"
+                                                                         : qEnvironmentVariable("XDG_CACHE_HOME");
+    if (!ryokuColors.isEmpty())
+        m_sources << ryokuColors;
+    else if (directory.isEmpty())
+        m_sources << cache + "/ryoku/nomarchy-colors.toml";
+    m_followSystem = (directory.isEmpty() || followSystem) && qGuiApp;
+
     m_debounce.setSingleShot(true);
     m_debounce.setInterval(80);
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this] { m_debounce.start(); });
@@ -109,36 +123,30 @@ Theme::Theme(const QString &directory, QObject *parent, const QString &hyprctl, 
     if (!events.isEmpty())
         m_events.connectToServer(events, QIODevice::ReadOnly);
     refreshRounding();
-#ifdef Q_OS_WIN
-    // Windows has no Omarchy theme: follow Windows' own colors instead, and
-    // its controls' small rounded corners.
-    if (directory.isEmpty() && !QFileInfo::exists(m_directory + "/theme/colors.toml") && qGuiApp) {
-        m_system = true;
-        m_radius = 4;
-        connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, this, &Theme::followSystem);
+    if (m_followSystem) {
+        connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, this, [this] {
+            if (m_system)
+                reload();
+        });
         // A new accent color arrives as a palette change.
         qGuiApp->installEventFilter(this);
-        followSystem();
-        return;
     }
-#endif
     reload();
 }
 
 bool Theme::eventFilter(QObject *watched, QEvent *event) {
     if (m_system && watched == qGuiApp && event->type() == QEvent::ApplicationPaletteChange)
-        followSystem();
+        reload();
     return QObject::eventFilter(watched, event);
 }
 
-void Theme::followSystem() {
-    const bool light = QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Light;
-    const Palette palette = systemPalette(light, QGuiApplication::palette().color(QPalette::Accent));
-    if (palette.colors != m_colors || light != m_light) {
-        m_colors = palette.colors;
-        m_light = light;
-        emit changed();
-    }
+// The desktop's own light or dark mode and accent. A desktop that doesn't say
+// (Qt reports Unknown) is judged by how light its window color is.
+Theme::Palette Theme::currentSystemPalette() {
+    const auto scheme = QGuiApplication::styleHints()->colorScheme();
+    const bool light = scheme == Qt::ColorScheme::Unknown ? QGuiApplication::palette().color(QPalette::Window).lightness() > 128
+                                                          : scheme == Qt::ColorScheme::Light;
+    return systemPalette(light, QGuiApplication::palette().color(QPalette::Accent));
 }
 
 Theme::Palette Theme::systemPalette(bool light, const QColor &accent) {
@@ -259,12 +267,33 @@ void Theme::reload() {
         ancestor = QFileInfo(ancestor).absolutePath();
     QStringList candidates{ancestor, QFileInfo(ancestor).absolutePath(), m_directory,
                            m_directory + "/theme", m_directory + "/theme/colors.toml"};
+    // The other sources: their folder and file, or the nearest folder that
+    // exists, so a theme that appears later is noticed.
+    for (const QString &source : m_sources.mid(1)) {
+        const QString folder = QFileInfo(source).absolutePath();
+        QString nearest = folder;
+        while (!QFileInfo::exists(nearest) && nearest != "/")
+            nearest = QFileInfo(nearest).absolutePath();
+        candidates << nearest << folder << source;
+    }
     candidates.removeDuplicates();
     for (const auto &path : candidates)
         if (QFileInfo::exists(path))
             m_watcher.addPath(path);
 
-    const Palette palette = readThemeColors(m_directory + "/theme/colors.toml");
+    Palette palette;
+    for (const QString &source : m_sources) {
+        palette = readThemeColors(source);
+        if (!palette.colors.isEmpty())
+            break;
+    }
+    m_system = palette.colors.isEmpty() && m_followSystem;
+    if (m_system)
+        palette = currentSystemPalette();
+    // Corners: Hyprland's when it is there, else a desktop's small ones when
+    // following the system, else sharp.
+    if (m_hyprctl.isEmpty())
+        m_radius = m_system ? 4 : 0;
     const bool light = palette.colors.isEmpty() ? false : palette.light;
     if (palette.colors != m_colors || light != m_light) {
         m_colors = palette.colors;

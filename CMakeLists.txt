@@ -26,7 +26,7 @@ endif()
 if(CHARKEEP_TESTS)
   list(APPEND charkeep_qt Test)
 endif()
-find_package(Qt6 REQUIRED COMPONENTS ${charkeep_qt})
+find_package(Qt6 6.6 REQUIRED COMPONENTS ${charkeep_qt})
 
 # Everything but main.cpp, shared by the app and the tests, so each source
 # compiles once and a new file in src/ needs no line here.

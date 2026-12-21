@@ -140,19 +140,8 @@ QString Backend::defaultStorePath() {
         return chosen + "/characters.json";
     // In the Documents folder, beside the sheets the app makes, where it is
     // easy to find, back up, or copy to another computer as one folder.
-    const QString path = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + "/Character Keeper/characters.json";
-    moveOldStore(QDir::homePath() + "/.local/share/charkeep/characters.json", path);
+    const QString path = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + "/CharKeep/characters.json";
     return path;
-}
-
-void Backend::moveOldStore(const QString &from, const QString &to) {
-    // The list used to be hidden in ~/.local/share. It is copied over once,
-    // and the old file renamed so nothing goes on reading a stale copy.
-    if (QFileInfo::exists(to) || !QFileInfo::exists(from))
-        return;
-    QDir().mkpath(QFileInfo(to).absolutePath());
-    if (QFile::copy(from, to))
-        QFile::rename(from, from + ".old");
 }
 
 QString Backend::absolutePdf(const QString &pdf) const {

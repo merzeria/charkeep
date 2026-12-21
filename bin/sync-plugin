@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copies what the Character Keeper bar plugin shares with the app into it: sheet.py,
+# Copies what the Omasheet bar plugin shares with the app into it: sheet.py,
 # and the resource rules and conditions in Resources.js, generated from rules.json.
 set -euo pipefail
 plugin="${1:-$HOME/.config/omarchy/plugins/io.github.merzeria.omasheet}"

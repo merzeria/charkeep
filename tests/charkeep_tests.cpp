@@ -3124,23 +3124,6 @@ private slots:
         again.selectId("hollis");
         QCOMPARE(again.character().value("pdf").toString(), QString());
     }
-    void theOldHiddenListMovesOnce() {
-        QTemporaryDir dir;
-        const QString from = dir.filePath("share/charkeep/characters.json");
-        const QString to = dir.filePath("Documents/CharKeep/characters.json");
-        QDir().mkpath(dir.filePath("share/charkeep"));
-        QVERIFY(write(from, kStore));
-        Backend::moveOldStore(from, to);
-        QVERIFY(QFileInfo::exists(to));
-        QVERIFY(!QFileInfo::exists(from));
-        QVERIFY(QFileInfo::exists(from + ".old"));
-        // Never over a list that is already there.
-        QVERIFY(write(from, "{}"));
-        Backend::moveOldStore(from, to);
-        QFile file(to);
-        QVERIFY(file.open(QIODevice::ReadOnly));
-        QVERIFY(file.readAll().contains("Hollis"));
-    }
     void tableRulesMatchThePlugin() {
         QCOMPARE(Backend::applyXpInput("300", 1000).value("xp").toInt(), 1300);
         QCOMPARE(Backend::applyXpInput("-50", 1000).value("xp").toInt(), 950);
@@ -3526,7 +3509,55 @@ private slots:
         QCOMPARE(theme.radius(), 0);
     }
 
-    void windowsPaletteFollowsItsModeAndAccent() {
+    void themeFollowsRyokuWhenOmarchyIsAbsent() {
+        QTemporaryDir omarchy, ryoku;
+        const QString colors = ryoku.filePath("nomarchy-colors.toml");
+        QVERIFY(write(colors, "accent = \"#fcaed1\"\nbackground = \"#100b0d\"\nforeground = \"#eddee2\"\n"));
+        Theme theme(omarchy.path(), nullptr, {}, {}, colors);
+        QCOMPARE(theme.accent(), QColor("#fcaed1"));
+        QCOMPARE(theme.background(), QColor("#100b0d"));
+        QVERIFY(!theme.light());
+
+        // Omarchy's own theme wins when it has one.
+        QVERIFY(QDir(omarchy.path()).mkpath("theme"));
+        QVERIFY(write(omarchy.path() + "/theme/colors.toml", "accent = \"#112233\"\nbackground = \"#fafafa\"\n"));
+        Theme both(omarchy.path(), nullptr, {}, {}, colors);
+        QCOMPARE(both.accent(), QColor("#112233"));
+        QVERIFY(both.light());
+    }
+
+    void themeNoticesARyokuPaletteThatAppearsOrGoes() {
+        QTemporaryDir omarchy, home;
+        const QString folder = home.filePath("cache/ryoku");
+        const QString colors = folder + "/nomarchy-colors.toml";
+        // Neither the file nor its folder exist yet.
+        Theme theme(omarchy.path(), nullptr, {}, {}, colors);
+        QCOMPARE(theme.accent(), QColor("#FFD60A"));
+        QSignalSpy changed(&theme, &Theme::changed);
+        QVERIFY(QDir().mkpath(folder));
+        QVERIFY(write(colors, "accent = \"#fcaed1\"\nbackground = \"#100b0d\"\n"));
+        QTRY_COMPARE(theme.accent(), QColor("#fcaed1"));
+        QVERIFY(changed.count() >= 1);
+        QVERIFY(QFile::remove(colors));
+        QTRY_COMPARE(theme.accent(), QColor("#FFD60A"));
+    }
+
+    void themeFollowsTheSystemWhenNoThemeIsThere() {
+        QTemporaryDir omarchy;
+        Theme theme(omarchy.path(), nullptr, {}, {}, {}, true);
+        // One of the two system palettes, and its small corners, not the built-in yellow.
+        const QColor background = theme.background();
+        QVERIFY(background == QColor("#202020") || background == QColor("#f3f3f3"));
+        QCOMPARE(theme.light(), background == QColor("#f3f3f3"));
+        QCOMPARE(theme.radius(), 4);
+        // A theme file takes over from the system.
+        QVERIFY(QDir(omarchy.path()).mkpath("theme"));
+        QVERIFY(write(omarchy.path() + "/theme/colors.toml", "accent = \"#112233\"\nbackground = \"#0e0e10\"\n"));
+        QTRY_COMPARE(theme.accent(), QColor("#112233"));
+        QCOMPARE(theme.radius(), 0);
+    }
+
+    void systemPaletteFollowsItsModeAndAccent() {
         const auto dark = Theme::systemPalette(false, QColor("#0063b1"));
         QVERIFY(!dark.light);
         QCOMPARE(dark.colors.value("background"), QColor("#202020"));
@@ -3608,6 +3639,29 @@ private slots:
         Translator translator(dir.path() + "/language", dir.path());
         QCOMPARE(translator.language(), QString("en"));
         QVERIFY(translator.translate("Main", "Save").isNull());
+    }
+
+    void translatorFollowsTheSystemLanguageWithoutOmarchy() {
+        QTemporaryDir dir;
+        QVERIFY(write(dir.path() + "/pt.json", R"({"Save": "Guardar", "Open": "Abrir"})"));
+        QVERIFY(write(dir.path() + "/pt-BR.json", R"({"Save": "Salvar"})"));
+        QVERIFY(write(dir.path() + "/da.json", R"({"Save": "Gem"})"));
+
+        // The regional catalog, then the base one under it.
+        Translator regional(dir.path() + "/language", dir.path(), nullptr, {"pt-BR", "en-US"});
+        QCOMPARE(regional.language(), QString("pt-BR"));
+        QCOMPARE(regional.translate("Main", "Save"), QString("Salvar"));
+        QCOMPARE(regional.translate("Main", "Open"), QString("Abrir"));
+        Translator base(dir.path() + "/language", dir.path(), nullptr, {"da-DK"});
+        QCOMPARE(base.translate("Main", "Save"), QString("Gem"));
+        // A language with no catalog is English.
+        Translator none(dir.path() + "/language", dir.path(), nullptr, {"fi-FI"});
+        QCOMPARE(none.language(), QString("en"));
+
+        // Omarchy's own choice wins over the system's.
+        QVERIFY(write(dir.path() + "/language", "da\n"));
+        Translator omarchy(dir.path() + "/language", dir.path(), nullptr, {"pt-BR"});
+        QCOMPARE(omarchy.translate("Main", "Save"), QString("Gem"));
     }
 
     void translatorFollowsTheLanguageFile() {

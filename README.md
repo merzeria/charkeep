@@ -4,7 +4,7 @@
 
 Make D&D 5e characters, keep what they carry, and level them up one step at a time, with everything written to a PDF sheet. At the table it keeps hit points, conditions, rests, spells and resources, runs the party's fights in initiative order, and writes down what happened, session by session. It prints a fresh sheet, a card to show the table who the character is, and spell cards to cut out.
 
-It runs on Omarchy and on Windows, and works from the keyboard or the mouse, as you like. On Omarchy it shares its characters with the [Omasheet panel](https://github.com/merzeria/omasheet-plugin) in the bar, which adds a dice tray; either can keep hit points and XP at the table. On a Sailfish OS phone, [SailSheet](https://github.com/merzeria/sailsheet) takes the characters to the table and syncs them back.
+It runs on Linux (built and tested on Arch) and on Windows, and works from the keyboard or the mouse, as you like. It follows the desktop's colours, light or dark mode and language: Omarchy's theme or Ryoku's wallpaper colours when it finds them, and otherwise the system's own. On Omarchy it can share its characters with the [Omasheet panel](https://github.com/merzeria/omasheet-plugin) in the bar, which adds a dice tray; either can keep hit points and XP at the table. On a Sailfish OS phone, [SailSheet](https://github.com/merzeria/sailsheet) takes the characters to the table and syncs them back.
 
 ## Getting started
 
@@ -211,20 +211,20 @@ These are the keys as they come; Settings changes them, and the buttons and **?*
 
 ## Where things come from
 
-- Characters: `~/Documents/CharKeep/characters.json`, beside the sheets the app makes, and shared with the [Omasheet bar plugin](https://github.com/merzeria/omasheet-plugin); either can change it and the other follows. `CHARKEEP_STORE=<file> charkeep` uses another list, to try things on made-up characters. To move to another computer, copy the whole `Character Keeper` folder: sheets inside it stay linked wherever it ends up, while sheets elsewhere keep their full path. A list from before this version, in `~/.local/share/charkeep`, moves there by itself.
+- Characters: `~/Documents/CharKeep/characters.json`, beside the sheets the app makes, and shared with the [Omasheet bar plugin](https://github.com/merzeria/omasheet-plugin); either can change it and the other follows. `CHARKEEP_STORE=<file> charkeep` uses another list, to try things on made-up characters. To move to another computer, copy the whole `CharKeep` folder: sheets inside it stay linked wherever it ends up, while sheets elsewhere keep their full path.
 - Class tables, subclasses, feats and spells: [dnd5e.wikidot.com](https://dnd5e.wikidot.com) for the 2014 rules and [dnd2024.wikidot.com](https://dnd2024.wikidot.com) for 2024, and a subclass's features from a page there or on [dandwiki.com](https://www.dandwiki.com) (homebrew). Only names, levels and table values are used, with links to the pages, and they're kept for 30 days in `~/.cache/charkeep`.
 - Species, backgrounds, magic items and the 2014 books' subclasses beyond those: [the D&D 5e Wiki on Fandom](https://dnd-5e.fandom.com), read through its MediaWiki API and kept for 30 days in `~/.cache/charkeep`. Only names, numbers and short facts are used, with a link to the page.
 - More species, backgrounds and magic items: the index pages of [dnd2024.wikidot.com](https://dnd2024.wikidot.com) for the 2024 books, and [Open5e](https://open5e.com)'s API (`api.open5e.com`) for the SRDs and openly licensed books. The lists are fetched the first time they're searched, and an entry when it's picked; both are kept for 30 days like the rest.
 - Weapons, armor, gear, magic items, feats, species, backgrounds and kits: `src/rules.json`, from the System Reference Document 5.1 and 5.2 by Wizards of the Coast, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - The blank sheet: [the official fillable 5e character sheet](https://media.wizards.com/2016/dnd/downloads/5E_CharacterSheet_Fillable.pdf), cached in `~/.cache/charkeep`.
 - Class guides: [rpgbot.net](https://rpgbot.net), opened in the browser. It has none for the Blood Hunter or the Mystic, so they have no link.
-- Reading and writing sheets needs Python 3 and pypdf (`omarchy pkg add python-pypdf`); `src/sheet.py`, compiled into the app, does it.
+- Reading and writing sheets needs Python 3 and pypdf (see [Building](#building) for the package on each distribution); `src/sheet.py`, compiled into the app, does it.
 
 `charkeep <id>` opens with that character selected; the bar plugin's level-up box has a button for it.
 
 ## On Windows
 
-Character Keeper also runs on Windows, for players at the table who don't use Omarchy. Download `CharKeep-windows-x64.zip` from the [latest release](https://github.com/merzeria/charkeep/releases/latest), unpack it anywhere (a USB stick works), and run `CharKeep.exe`. It needs no installer, and has Python and pypdf inside.
+Character Keeper also runs on Windows. Download `CharKeep-windows-x64.zip` from the [latest release](https://github.com/merzeria/charkeep/releases/latest), unpack it anywhere (a USB stick works), and run `CharKeep.exe`. It needs no installer, and has Python and pypdf inside.
 
 Characters are kept in `Documents\CharKeep`, as on Linux, or in a folder of your choosing, such as OneDrive's (see [Backups](#backups-and-where-characters-are-kept)). *Add from PDF*, under the character list or in the ☰ menu, adds a character from their PDF sheet. For using it with the mouse, choose *Mouse* in Settings (see [Mouse or keyboard](#mouse-or-keyboard)). The app follows the Windows display language, light or dark mode, and accent colour, and uses the [Inter](https://rsms.me/inter/) font, which is bundled under the SIL Open Font License.
 
@@ -234,15 +234,24 @@ When a newer version is out, a line at the top of the window says so, with a lin
 
 ## Building
 
-It builds on Arch and Omarchy with Qt 6:
+It needs Qt 6.6 or newer (Qt Quick Controls, SVG and, on Wayland, the Wayland platform plugin), CMake, a C++17 compiler, and Python 3 with pypdf.
+
+| Distribution | Packages |
+| --- | --- |
+| Arch, Ryoku, Omarchy | `sudo pacman -S base-devel cmake qt6-base qt6-declarative qt6-svg qt6-wayland python-pypdf` |
+| Debian 13, Ubuntu 25.04 and newer | `sudo apt install build-essential cmake qt6-base-dev qt6-declarative-dev qt6-svg-dev qt6-wayland qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-templates qml6-module-qtquick-window python3-pypdf` |
+| Fedora | `sudo dnf install gcc-c++ cmake qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtsvg-devel qt6-qtwayland python3-pypdf` |
+
+Without a package for pypdf, `pip install pypdf` does as well.
 
 ```bash
-omarchy pkg add base-devel cmake qt6-base qt6-declarative qt6-svg qt6-wayland python-pypdf
 git clone https://github.com/merzeria/charkeep.git && cd charkeep
 bin/build
 bin/test
 cmake --install build --prefix ~/.local   # adds it to the app launcher
 ```
+
+The Debian and Fedora lines are untested; if one is short a package, the build or the first start names it.
 
 The Windows zip is built by `.github/workflows/windows.yml` on every push, and attached to the release when a `v*` tag is pushed.
 

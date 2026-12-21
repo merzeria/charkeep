@@ -9,9 +9,10 @@
 #include <QTimer>
 #include <QVariantMap>
 
-// Follows the Omarchy theme live: its whole palette, whether it is light or
-// dark, and Hyprland's window rounding as radius. On Windows, where there is
-// no Omarchy theme, it follows Windows' accent color and light or dark mode.
+// Follows the desktop's colors live: its whole palette, whether it is light
+// or dark, and Hyprland's window rounding as radius. The palette comes from
+// the Omarchy theme, else Ryoku's, else the system's own accent color and
+// light or dark mode (Windows, or any Qt 6 desktop), else a built-in one.
 class Theme : public QObject {
     Q_OBJECT
     Q_PROPERTY(QColor accent READ accent NOTIFY changed)
@@ -23,9 +24,10 @@ class Theme : public QObject {
     Q_PROPERTY(int radius READ radius NOTIFY changed)
 
 public:
-    // Tests pass a temp directory, a fake hyprctl, and their own event socket.
+    // Tests pass a temp directory, a fake hyprctl, their own event socket, a
+    // Ryoku colors file, and whether to follow the system when there is none.
     explicit Theme(const QString &currentDirectory = {}, QObject *parent = nullptr, const QString &hyprctl = {},
-                   const QString &hyprlandEvents = {});
+                   const QString &hyprlandEvents = {}, const QString &ryokuColors = {}, bool followSystem = false);
     ~Theme() override;
 
     QColor accent() const { return color("accent"); }
@@ -41,7 +43,7 @@ public:
         bool light = false;
     };
     static Palette readThemeColors(const QString &path);
-    // Windows 11's own neutrals and colors, light or dark, around its accent.
+    // Neutral surfaces and status colors, light or dark, around an accent.
     static Palette systemPalette(bool light, const QColor &accent);
 
 protected:
@@ -54,11 +56,13 @@ private:
     QColor color(const QString &key) const;
     void reload();
     void refreshRounding();
-    void followSystem();
+    static Palette currentSystemPalette();
 
     QString m_directory;
     QHash<QString, QColor> m_colors;
     bool m_light = false;
+    QStringList m_sources;
+    bool m_followSystem = false;
     bool m_system = false;
     QFileSystemWatcher m_watcher;
     QTimer m_debounce;

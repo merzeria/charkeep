@@ -362,7 +362,7 @@
   "Reaction": "Reaktion",
   "Read rpgbot.net's guide to the %1": "Læs rpgbot.net's guide til %1",
   "Read the subclass from this link": "Læs underklassen fra dette link",
-  "Reading PDF sheets needs pypdf. Install it with: omarchy pkg add python-pypdf": "PDF-ark kræver pypdf. Installer det med: omarchy pkg add python-pypdf",
+  "Reading PDF sheets needs pypdf. Install it with your package manager (python-pypdf on Arch, python3-pypdf on Debian and Fedora) or with: pip install pypdf": "PDF-ark kræver pypdf. Installer det med din pakkehåndtering (python-pypdf på Arch, python3-pypdf på Debian og Fedora) eller med: pip install pypdf",
   "Reading the class from the wiki…": "Læser klassen fra wikien…",
   "Reading the class table…": "Læser klassetabellen…",
   "Reading the features from the sheet…": "Læser egenskaberne fra arket…",

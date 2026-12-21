@@ -111,8 +111,6 @@ public:
     explicit Backend(const QString &storePath = {}, const QStringList &helper = {}, QObject *parent = nullptr);
 
     static QString defaultStorePath();
-    // Copies the list from its old hidden place, once.
-    static void moveOldStore(const QString &from, const QString &to);
     // A sheet's path as the rest of the app uses it, and as it is saved.
     QString absolutePdf(const QString &pdf) const;
     QString portablePdf(const QString &pdf) const;
