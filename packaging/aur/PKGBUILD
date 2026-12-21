@@ -10,7 +10,7 @@ depends=(gcc-libs glibc hicolor-icon-theme python python-pypdf qt6-base qt6-decl
 makedepends=(cmake)
 optdepends=('qt6-wayland: native Wayland windows')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('SKIP')
+sha256sums=('208bab6575581902fb13da5572ef4f42e6b89c8ef51c139e2cf3804c66bb90c1')
 
 build() {
   # pacman updates it, so it never asks GitHub for a newer version.
