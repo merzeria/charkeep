@@ -36,7 +36,8 @@ jobs:
 
       - name: Build
         run: |
-          flatpak run org.flatpak.Builder --user --force-clean --disable-rofiles-fuse \
+          # No desktop session here: give flatpak a D-Bus of its own.
+          dbus-run-session -- flatpak run org.flatpak.Builder --user --force-clean --disable-rofiles-fuse \
             --install-deps-from=flathub --repo=repo-flatpak \
             build-flatpak packaging/flatpak/io.github.merzeria.charkeep.yml
           flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
@@ -44,7 +45,7 @@ jobs:
 
       - name: Check it
         run: |
-          flatpak install --user -y --noninteractive --bundle CharKeep-x86_64.flatpak
+          dbus-run-session -- flatpak install --user -y --noninteractive --bundle CharKeep-x86_64.flatpak
           flatpak run --command=sh io.github.merzeria.charkeep -c 'python3 -I -c "import pypdf; print(pypdf.__version__)"'
           flatpak run --filesystem="$PWD:ro" --command=sh io.github.merzeria.charkeep -c "cd '$PWD' && python3 -I tests/test_sheet.py"
 
