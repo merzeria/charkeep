@@ -45,7 +45,7 @@ modules:
       - -DCHARKEEP_TESTS=OFF
       # Flatpak updates it, so it never asks GitHub for a newer version.
       - -DCHARKEEP_UPDATE_CHECK=OFF
-      - -DCHARKEEP_VERSION=3.0.1
+      - -DCHARKEEP_VERSION=3.0.2
     post-install:
       # Exported files are named for the app id.
       - mv /app/share/applications/charkeep.desktop /app/share/applications/io.github.merzeria.charkeep.desktop

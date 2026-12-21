@@ -232,6 +232,18 @@ Windows may warn about an app from an unknown publisher the first time, since th
 
 When a newer version is out, a line at the top of the window says so, with a link to download it. Character Keeper asks GitHub once a day which version is newest; nothing about you or your characters is sent, nothing is installed by itself, and Settings can turn it off.
 
+## On Linux, with Flatpak
+
+Download `CharKeep-x86_64.flatpak` from the [latest release](https://github.com/merzeria/charkeep/releases/latest) and open it, which offers it in GNOME Software or KDE Discover, or install it from a terminal:
+
+```bash
+flatpak install --user CharKeep-x86_64.flatpak
+```
+
+It brings its own Python and pypdf, and fetches the KDE runtime it runs on from [Flathub](https://flathub.org/setup), which needs to be set up once. It keeps the characters in `Documents/CharKeep`, follows Omarchy's or Ryoku's colours or the system's own, and looks things up on the internet as the other builds do. A new version is a new download for now.
+
+Inside the Flatpak the characters stay in `Documents`, the window's corners follow the system rather than Hyprland's rounding, and the Omasheet bar plugin can't open the app; the Arch package below has none of these limits.
+
 ## On Arch, Ryoku and Omarchy
 
 Download `charkeep-<version>-x86_64.pkg.tar.zst` from the [latest release](https://github.com/merzeria/charkeep/releases/latest) and install it with pacman, which brings Qt, Python and pypdf along:
