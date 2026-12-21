@@ -103,7 +103,13 @@ Backend::Backend(const QString &storePath, const QStringList &helper, QObject *p
                          : QFileInfo(m_storePath).absolutePath() + "/.charkeep-window.ini";
     m_listOpen = QSettings(m_settingsPath, QSettings::IniFormat).value("window/listOpen", true).toBool();
     m_settings = new Settings(m_settingsPath, this);
+#ifdef CHARKEEP_NO_UPDATE_CHECK
+    // A package's own manager updates it: no version, so nothing is asked
+    // and Settings shows no switch for it.
+    m_updates = new Updates(m_settingsPath, QString(), Updates::kSource, this);
+#else
     m_updates = new Updates(m_settingsPath, QCoreApplication::applicationVersion(), Updates::kSource, this);
+#endif
     m_phoneSync = new SyncServer(m_storePath, this);
     connect(m_phoneSync, &SyncServer::storeReplaced, this, [this] { load(); });
     // The bar plugin writes the store too; follow it, once its write settles.

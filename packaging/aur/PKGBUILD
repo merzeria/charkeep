@@ -1,0 +1,28 @@
+# Maintainer: merzeria <84082125+merzeria@users.noreply.github.com>
+pkgname=charkeep
+pkgver=3.0.1
+pkgrel=1
+pkgdesc='Make D&D 5e characters, keep them at the table, and level them up on their PDF sheets'
+arch=(x86_64 aarch64)
+url='https://github.com/merzeria/charkeep'
+license=(MIT)
+depends=(gcc-libs glibc hicolor-icon-theme python python-pypdf qt6-base qt6-declarative qt6-svg)
+makedepends=(cmake)
+optdepends=('qt6-wayland: native Wayland windows')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+  # pacman updates it, so it never asks GitHub for a newer version.
+  cmake -B build -S "$pkgname-$pkgver" \
+    -DCMAKE_BUILD_TYPE=None \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCHARKEEP_TESTS=OFF \
+    -DCHARKEEP_UPDATE_CHECK=OFF \
+    -DCHARKEEP_VERSION="$pkgver"
+  cmake --build build
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+}

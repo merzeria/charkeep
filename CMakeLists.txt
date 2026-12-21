@@ -17,6 +17,10 @@ else()
   option(CHARKEEP_TESTS "Build the tests" ON)
 endif()
 
+# Packages (AUR, Flatpak) are updated by their package manager, so they build
+# without asking GitHub for new versions; the Windows zip asks.
+option(CHARKEEP_UPDATE_CHECK "Say when a newer release is on GitHub" ON)
+
 # The file chooser is xdg-desktop-portal over D-Bus on Linux, and Windows'
 # own dialog there.
 set(charkeep_qt Core Gui Network Qml Quick QuickControls2 Svg)
@@ -42,6 +46,9 @@ target_include_directories(charkeep_core PUBLIC src)
 list(TRANSFORM charkeep_qt PREPEND Qt6:: OUTPUT_VARIABLE charkeep_qt_targets)
 list(REMOVE_ITEM charkeep_qt_targets Qt6::Test)
 target_link_libraries(charkeep_core PUBLIC ${charkeep_qt_targets})
+if(NOT CHARKEEP_UPDATE_CHECK)
+  target_compile_definitions(charkeep_core PRIVATE CHARKEEP_NO_UPDATE_CHECK)
+endif()
 if(WIN32)
   target_link_libraries(charkeep_core PUBLIC ole32 shell32 uuid)
   target_compile_definitions(charkeep_core PUBLIC WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
