@@ -70,7 +70,7 @@ void registerPortalFilterTypes() {
 PortalFileFilter pdfFilter() {
     return {QCoreApplication::translate("PortalFilePicker", "Character sheets and shared characters"),
             {{1, QStringLiteral("application/pdf")}, {0, QStringLiteral("*.pdf")}, {0, QStringLiteral("*.PDF")},
-             {0, QStringLiteral("*.omasheet")}}};
+             {0, QStringLiteral("*.charkeep")}}};
 }
 
 PortalFileFilter imageFilter() {
@@ -81,7 +81,7 @@ PortalFileFilter imageFilter() {
 }
 
 QString portalToken() {
-    return QStringLiteral("omasheet_%1").arg(QRandomGenerator::global()->generate());
+    return QStringLiteral("charkeep_%1").arg(QRandomGenerator::global()->generate());
 }
 
 QByteArray portalPathBytes(const QString &path) {

@@ -36,8 +36,8 @@ bool restore(const QString &folder, const QString &name, QString *error);
 void prune(const QString &folder, int keep);
 
 // Where the characters go when the user chooses `chosen`: the folder itself
-// if it already has a list, is empty or is called Omasheet, and otherwise an
-// Omasheet folder in it.
+// if it already has a list, is empty or is called CharKeep, and otherwise an
+// CharKeep folder in it.
 QString target(const QString &chosen);
 
 // Copies what the app keeps, and its backups, from one data folder into

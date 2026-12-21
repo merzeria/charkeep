@@ -33,7 +33,7 @@ fields sit on the pages without a form dictionary). A sheet whose XP reads
 A level-up takes each new level's features, class columns and spell slots
 from the class table on the community wiki (dnd5e.wikidot.com for the 2014
 rules, dnd2024.wikidot.com for 2024), fetched only when a level-up needs a
-class it has not seen and then kept in ~/.cache/omasheet. Only
+class it has not seen and then kept in ~/.cache/charkeep. Only
 feature names and table values are used, with a link to the page. Hit dice,
 hit points and proficiency come from the rules themselves, so a level-up
 still works offline, without the feature names.
@@ -58,9 +58,9 @@ the app ("added": skills, expertise, saves, proficiencies, feats, traits;
 see added_values()). `fill` makes a fresh
 sheet from the official blank one (downloaded once from Wizards of the Coast,
 checked against its known hash, and kept in the cache) with everything in
---values, and the text Omasheet doesn't keep (features, personality,
+--values, and the text CharKeep doesn't keep (features, personality,
 backstory, spells) carried over from the --from sheet. --values is the
-object Omasheet derives from a character; see apply_values().
+object CharKeep derives from a character; see apply_values().
 
 Before a write the previous file is kept beside it as <name>.pdf.bak, and the
 new file replaces the old one in a single rename. A write is refused with
@@ -88,9 +88,9 @@ MAX_PAGE_BYTES = 3 * 1024 * 1024
 FETCH_TIMEOUT = 10
 CACHE_DAYS = 30
 # Windows keeps caches in the local app data folder, not in the home folder.
-CACHE_DIR = (os.path.join(os.environ["LOCALAPPDATA"], "Omasheet", "cache")
+CACHE_DIR = (os.path.join(os.environ["LOCALAPPDATA"], "CharKeep", "cache")
              if os.name == "nt" and os.environ.get("LOCALAPPDATA")
-             else os.path.join(os.path.expanduser("~"), ".cache", "omasheet"))
+             else os.path.join(os.path.expanduser("~"), ".cache", "charkeep"))
 
 HIT_DIE = {
     "artificer": 8, "barbarian": 12, "bard": 8, "cleric": 8, "druid": 8,
@@ -321,7 +321,7 @@ def open_pdf(path):
         return None, fail("unreadable", error)
     if not fields:
         return None, fail("no-form", "This PDF has no fillable fields")
-    reader.omasheet_source = data
+    reader.charkeep_source = data
     return (reader, fields), None
 
 
@@ -341,7 +341,7 @@ def write_new(directory, data, mode):
     """Writes data to a new file of its own in directory, and returns its
     path. mkstemp creates it exclusively, so nothing already there, such as
     a symlink, is followed."""
-    fd, tmp = tempfile.mkstemp(prefix=".omasheet-", suffix=".pdf", dir=directory)
+    fd, tmp = tempfile.mkstemp(prefix=".charkeep-", suffix=".pdf", dir=directory)
     try:
         with os.fdopen(fd, "wb") as handle:
             handle.write(data)
@@ -388,7 +388,7 @@ def class_slug(class_name):
 
 
 def fetch_page(url):
-    request = urllib.request.Request(url, headers={"User-Agent": "omasheet/1.0"})
+    request = urllib.request.Request(url, headers={"User-Agent": "charkeep/1.0"})
     with urllib.request.urlopen(request, timeout=FETCH_TIMEOUT) as response:
         data = response.read(MAX_PAGE_BYTES + 1)
     if len(data) > MAX_PAGE_BYTES:
@@ -941,7 +941,7 @@ def fandom_subclass(class_name, name):
 
 
 def magic_effect(text):
-    """The numbers a magic item adds that Omasheet can count."""
+    """The numbers a magic item adds that CharKeep can count."""
     plain = wiki_text(text)
     effect = {}
     m = re.search(r"\+(\d) bonus to (?:AC|Armor Class) and saving throws", plain, re.I)
@@ -2133,7 +2133,7 @@ AUTO_SIZE = re.compile(r"(/[A-Za-z0-9_-]+)\s+0(?:\.0+)?\s+Tf")
 
 
 def prepare_fields(writer, values):
-    """Give multi-line boxes Omasheet fills a fixed small font: left at the
+    """Give multi-line boxes CharKeep fills a fixed small font: left at the
     form's automatic size, pypdf draws them in 12 point, and a list or a
     block of features runs out of the box."""
     from pypdf.generic import NameObject, TextStringObject
@@ -2231,7 +2231,7 @@ def save_values(path, reader, values):
     # field instead would restyle the ones this never touched.
     writer.set_need_appearances_writer(False)
 
-    original = reader.omasheet_source
+    original = reader.charkeep_source
     buffer = io.BytesIO()
     writer.write(buffer)
 
@@ -2363,7 +2363,7 @@ def keep_beside(revision, path):
             continue
         except OSError:
             break
-    sys.stderr.write("omasheet: an earlier version of %s is kept as %s\n" % (path, revision))
+    sys.stderr.write("charkeep: an earlier version of %s is kept as %s\n" % (path, revision))
     return revision
 
 
@@ -2782,7 +2782,7 @@ def weight_text(pounds):
 
 
 def parse_values(text):
-    """The derived character from Omasheet, checked and cut to size."""
+    """The derived character from CharKeep, checked and cut to size."""
     if text is None or len(text) > MAX_VALUES_BYTES:
         raise ValueError("values")
     raw = json.loads(text)
@@ -2826,7 +2826,7 @@ PROF_LABELS = {"armor": "Armor", "weapon": "Weapons", "tool": "Tools", "language
 
 
 def added_values(fields, added, values):
-    """What was added in the Omasheet app onto a sheet of its own: skills,
+    """What was added in the CharKeep app onto a sheet of its own: skills,
     expertise and saves raised to at least what proficiency makes them,
     with their box ticked; tools, languages, weapons and armor in the
     proficiencies box; feats and traits in the features box. Only ever
@@ -2944,7 +2944,7 @@ def added_values(fields, added, values):
             if target:
                 current = values.get(target, fields[target].value)
                 current = "" if current == "None" else current
-                block = "=== ADDED IN OMASHEET ===\n" + "\n".join(lines) if "=== ADDED IN OMASHEET ===" not in on_sheet \
+                block = "=== ADDED IN CHARKEEP ===\n" + "\n".join(lines) if "=== ADDED IN CHARKEEP ===" not in on_sheet \
                     else "\n".join(lines)
                 values[target] = (current.rstrip() + "\n\n" + block) if current.strip() else block
             else:
@@ -3070,7 +3070,7 @@ def equipment_values(fields, data, values):
 
 
 def character_values(fields, data, values):
-    """Everything else Omasheet knows about a character, for a fresh sheet."""
+    """Everything else CharKeep knows about a character, for a fresh sheet."""
     by = by_norm_map(fields)
 
     def put(key, value):
@@ -3189,7 +3189,7 @@ def spells_on(fields):
 
 
 def carried_values(source, blank, data, values):
-    """Text from an old sheet that Omasheet doesn't keep, onto the fresh one."""
+    """Text from an old sheet that CharKeep doesn't keep, onto the fresh one."""
     src = by_norm_map(source)
     dst = by_norm_map(blank)
     for target, names in CARRIED_TEXT.items():
@@ -3220,7 +3220,7 @@ def blank_sheet():
             if hashlib.sha256(handle.read()).hexdigest() == BLANK_SHEET_SHA256:
                 return path, None
     try:
-        request = urllib.request.Request(BLANK_SHEET_URL, headers={"User-Agent": "omasheet/1.0"})
+        request = urllib.request.Request(BLANK_SHEET_URL, headers={"User-Agent": "charkeep/1.0"})
         with urllib.request.urlopen(request, timeout=FETCH_TIMEOUT * 3) as response:
             data = response.read(MAX_PDF_BYTES + 1)
     except Exception as error:
@@ -3298,7 +3298,7 @@ def cmd_fill(path, data, source=None):
     writer = PdfWriter(clone_from=reader)
     fill_writer(writer, values)
     writer.set_need_appearances_writer(False)
-    fd, tmp = tempfile.mkstemp(prefix=".omasheet-", suffix=".pdf", dir=os.path.dirname(path))
+    fd, tmp = tempfile.mkstemp(prefix=".charkeep-", suffix=".pdf", dir=os.path.dirname(path))
     try:
         with os.fdopen(fd, "wb") as handle:
             writer.write(handle)

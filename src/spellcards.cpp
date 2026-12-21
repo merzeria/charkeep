@@ -319,7 +319,7 @@ void Backend::writeSpellCards(const QString &id, const QVariantList &spells, con
         writer.setPageSize(QPageSize(letter ? QPageSize::Letter : QPageSize::A4));
         writer.setPageMargins(QMarginsF(0, 0, 0, 0));
         writer.setTitle(tr("%1's spell cards").arg(c.value("name").toString()));
-        writer.setCreator(QStringLiteral("Omasheet"));
+        writer.setCreator(QStringLiteral("Character Keeper"));
         const double mm = writer.width() / (letter ? 215.9 : 210.0);
         const QVariantList cards = spellCardsFrom(merged, mm);
         count = int(cards.size());

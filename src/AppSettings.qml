@@ -29,7 +29,7 @@ Item {
     }
     function reasonText(reason) {
         return ({
-            start: qsTr("When Omasheet opened"), auto: qsTr("While Omasheet was open"), manual: qsTr("Made by you"),
+            start: qsTr("When Character Keeper opened"), auto: qsTr("While Character Keeper was open"), manual: qsTr("Made by you"),
             levelUp: qsTr("Before a level-up"), beforeRestore: qsTr("Before a backup was put back"),
             move: qsTr("Before moving to another folder"), phoneSync: qsTr("Before syncing with a phone")
         })[reason] || reason
@@ -50,7 +50,7 @@ Item {
             case "backup-damaged": return qsTr("That backup has been changed since it was made, so nothing was put back.")
             case "no-backup": return qsTr("That backup is gone.")
             case "restore-write": return qsTr("A file couldn't be written back. What you had is in the newest backup.")
-            case "move-copy": return qsTr("Copying to the new folder stopped partway, so Omasheet stays where it is. Nothing was changed here.")
+            case "move-copy": return qsTr("Copying to the new folder stopped partway, so Character Keeper stays where it is. Nothing was changed here.")
             }
             return qsTr("That didn't work.")
         }
@@ -132,7 +132,7 @@ Item {
 
         // Keyboard or mouse.
         Label {
-            text: qsTr("How you use Omasheet")
+            text: qsTr("How you use Character Keeper")
             font.bold: true
         }
         Flow {
@@ -165,7 +165,7 @@ Item {
             objectName: "updatesSwitch"
             visible: backend.updates.current !== ""
             Layout.leftMargin: -6
-            text: qsTr("Say when a new version of Omasheet is out")
+            text: qsTr("Say when a new version of Character Keeper is out")
             checked: backend.updates.enabled
             focusPolicy: Qt.NoFocus
             onToggled: backend.updates.enabled = checked
@@ -174,7 +174,7 @@ Item {
             visible: backend.updates.current !== ""
             Layout.fillWidth: true
             Layout.topMargin: -10
-            text: qsTr("This is version %1. Once a day Omasheet asks GitHub which version is newest; nothing about you or your characters is sent, and nothing is installed without you.").arg(backend.updates.current)
+            text: qsTr("This is version %1. Once a day Character Keeper asks GitHub which version is newest; nothing about you or your characters is sent, and nothing is installed without you.").arg(backend.updates.current)
             color: win.subtle
             wrapMode: Text.Wrap
         }
@@ -216,7 +216,7 @@ Item {
             Layout.fillWidth: true
             visible: !backend.pendingFolder.path
             text: Qt.platform.os === "linux" && !backend.dataFolderIsDefault
-                  ? qsTr("The Omarchy bar keeps reading Documents/Omasheet, so it doesn't see the characters here.")
+                  ? qsTr("The Omarchy bar keeps reading Documents/CharKeep, so it doesn't see the characters here.")
                   : qsTr("Choose a folder OneDrive, Dropbox or another cloud service keeps, and your characters are kept safe there and are on your other computers too.")
             color: win.subtle
             wrapMode: Text.Wrap
@@ -238,9 +238,9 @@ Item {
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     text: backend.pendingFolder.mode === "use"
-                          ? qsTr("%1 already has characters (%2). Use those? Nothing is copied, and the folder yours are in now is left as it is. Omasheet starts again to open them.")
+                          ? qsTr("%1 already has characters (%2). Use those? Nothing is copied, and the folder yours are in now is left as it is. Character Keeper starts again to open them.")
                                 .arg(backend.pendingFolder.path || "").arg(backend.pendingFolder.characters || 0)
-                          : qsTr("Copy your characters, their pictures, sheets and backups to %1 and keep them there from now on? The folder they're in now is left as it is. Omasheet starts again to open them.")
+                          : qsTr("Copy your characters, their pictures, sheets and backups to %1 and keep them there from now on? The folder they're in now is left as it is. Character Keeper starts again to open them.")
                                 .arg(backend.pendingFolder.path || "")
                 }
                 RowLayout {
@@ -278,7 +278,7 @@ Item {
                 objectName: "backupsLabel"
                 Layout.fillWidth: true
                 text: backend.backups.length === 0
-                      ? qsTr("No backups yet. Omasheet makes one each time it opens, and every two hours while it's open, whenever something changed.")
+                      ? qsTr("No backups yet. Character Keeper makes one each time it opens, and every two hours while it's open, whenever something changed.")
                       : qsTr("Last backup %1 · %2 kept").arg(page.when(backend.backups[0].when)).arg(backend.backups.length)
                 color: win.subtle
                 wrapMode: Text.Wrap

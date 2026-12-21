@@ -1,6 +1,6 @@
 name: windows
 
-# A portable Windows build: Omasheet.exe with Qt beside it, and an embedded
+# A portable Windows build: CharKeep.exe with Qt beside it, and an embedded
 # Python with pypdf in python\, zipped to unpack and run anywhere. Every push
 # builds it; a v* tag also attaches the zip to that tag's release.
 
@@ -40,21 +40,21 @@ jobs:
         run: |
           # A release build knows its version from the tag; it says when a newer one is out.
           $version = if ("${{ github.ref }}" -like "refs/tags/v*") { "${{ github.ref_name }}" } else { "" }
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DOMASHEET_VERSION=$version"
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCHARKEEP_VERSION=$version"
           cmake --build build
 
       - name: Gather Qt and the C++ runtime
         shell: pwsh
         run: |
-          New-Item -ItemType Directory dist/Omasheet | Out-Null
-          Copy-Item build/omasheet.exe dist/Omasheet/Omasheet.exe
-          windeployqt --release --qmldir src --no-translations --no-opengl-sw --no-system-d3d-compiler dist/Omasheet/Omasheet.exe
+          New-Item -ItemType Directory dist/CharKeep | Out-Null
+          Copy-Item build/charkeep.exe dist/CharKeep/CharKeep.exe
+          windeployqt --release --qmldir src --no-translations --no-opengl-sw --no-system-d3d-compiler dist/CharKeep/CharKeep.exe
           # The Visual C++ runtime, so no installer is needed.
           # Its folder is named after the Visual Studio version (VC143, VC145, ...).
           $crt = Get-ChildItem "$env:VCToolsRedistDir\x64" -Directory -Filter "Microsoft.VC*.CRT" | Select-Object -First 1
           if (-not $crt) { throw "No Visual C++ runtime in $env:VCToolsRedistDir" }
-          Copy-Item "$($crt.FullName)\*.dll" dist/Omasheet/
-          Copy-Item LICENSE dist/Omasheet/LICENSE.txt
+          Copy-Item "$($crt.FullName)\*.dll" dist/CharKeep/
+          Copy-Item LICENSE dist/CharKeep/LICENSE.txt
 
       - name: Add Python and pypdf
         shell: pwsh
@@ -62,21 +62,21 @@ jobs:
           $zip = "python-$env:PYTHON_VERSION-embed-amd64.zip"
           Invoke-WebRequest "https://www.python.org/ftp/python/$env:PYTHON_VERSION/$zip" -OutFile $zip
           if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $env:PYTHON_SHA256) { throw "$zip doesn't match its pinned hash" }
-          Expand-Archive $zip dist/Omasheet/python
+          Expand-Archive $zip dist/CharKeep/python
 
           Invoke-WebRequest "https://files.pythonhosted.org/packages/py3/p/pypdf/$env:PYPDF_WHEEL" -OutFile $env:PYPDF_WHEEL
           if ((Get-FileHash $env:PYPDF_WHEEL -Algorithm SHA256).Hash -ne $env:PYPDF_SHA256) { throw "$env:PYPDF_WHEEL doesn't match its pinned hash" }
           # A wheel is a zip; pypdf is pure Python, so unpacking it installs it.
           Copy-Item $env:PYPDF_WHEEL pypdf.zip
-          Expand-Archive pypdf.zip dist/Omasheet/python/Lib/site-packages
+          Expand-Archive pypdf.zip dist/CharKeep/python/Lib/site-packages
 
           # The embedded Python only looks where its ._pth file says.
-          $pth = Get-ChildItem dist/Omasheet/python/python3*._pth | Select-Object -First 1
+          $pth = Get-ChildItem dist/CharKeep/python/python3*._pth | Select-Object -First 1
           Add-Content $pth.FullName "Lib\site-packages"
 
       - name: Test sheet.py with the bundled Python
         shell: pwsh
-        run: dist/Omasheet/python/python.exe -X utf8 tests/test_sheet.py -v
+        run: dist/CharKeep/python/python.exe -X utf8 tests/test_sheet.py -v
 
       - name: Look at the window
         shell: pwsh
@@ -86,20 +86,20 @@ jobs:
         run: |
           # Works on a copy, so the sample list in the checkout stays as it is.
           Copy-Item docs/sample-characters.json "$env:RUNNER_TEMP/characters.json"
-          $env:OMASHEET_STORE = "$env:RUNNER_TEMP\characters.json"
-          $app = Start-Process dist/Omasheet/Omasheet.exe -PassThru
-          if (-not $app.WaitForExit(60000)) { $app.Kill(); throw "Omasheet didn't finish in a minute" }
-          if (-not (Test-Path windows.png)) { throw "Omasheet drew no window" }
+          $env:CHARKEEP_STORE = "$env:RUNNER_TEMP\characters.json"
+          $app = Start-Process dist/CharKeep/CharKeep.exe -PassThru
+          if (-not $app.WaitForExit(60000)) { $app.Kill(); throw "CharKeep didn't finish in a minute" }
+          if (-not (Test-Path windows.png)) { throw "CharKeep drew no window" }
 
       - name: Zip
         shell: pwsh
-        run: Compress-Archive dist/Omasheet Omasheet-windows-x64.zip
+        run: Compress-Archive dist/CharKeep CharKeep-windows-x64.zip
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Omasheet-windows-x64
+          name: CharKeep-windows-x64
           path: |
-            Omasheet-windows-x64.zip
+            CharKeep-windows-x64.zip
             windows.png
 
   release:
@@ -111,11 +111,11 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Omasheet-windows-x64
+          name: CharKeep-windows-x64
       - name: Attach the zip to the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
-            || gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "Omasheet $GITHUB_REF_NAME" --notes ""
-          gh release upload "$GITHUB_REF_NAME" Omasheet-windows-x64.zip -R "$GITHUB_REPOSITORY" --clobber
+            || gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "CharKeep $GITHUB_REF_NAME" --notes ""
+          gh release upload "$GITHUB_REF_NAME" CharKeep-windows-x64.zip -R "$GITHUB_REPOSITORY" --clobber

@@ -90,7 +90,7 @@ Item {
             for (const s of backend.spellbook.spells || [])
                 out.push({ spell: s, from: "sheet" })
         } else if (pdf === "") {
-            // Made in Omasheet: the builder's choices, then the names the
+            // Made in Character Keeper: the builder's choices, then the names the
             // level-ups added.
             const seen = []
             for (const s of (c.build || {}).spells || []) {

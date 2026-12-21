@@ -13,11 +13,11 @@
 namespace {
 constexpr qint64 kDay = 24LL * 60 * 60 * 1000;
 constexpr qint64 kMaxReply = 512 * 1024;
-const QString kReleases = QStringLiteral("https://github.com/merzeria/omasheet/releases/");
+const QString kReleases = QStringLiteral("https://github.com/merzeria/charkeep/releases/");
 const QRegularExpression kVersion(QStringLiteral("^v?(\\d{1,4})\\.(\\d{1,4})\\.(\\d{1,4})$"));
 }
 
-const QUrl Updates::kSource(QStringLiteral("https://api.github.com/repos/merzeria/omasheet/releases/latest"));
+const QUrl Updates::kSource(QStringLiteral("https://api.github.com/repos/merzeria/charkeep/releases/latest"));
 
 Updates::Updates(const QString &iniPath, const QString &current, const QUrl &source, QObject *parent)
     : QObject(parent), m_ini(iniPath), m_current(current), m_source(source) {
@@ -74,7 +74,7 @@ void Updates::check(bool force) {
     QNetworkRequest request(m_source);
     request.setRawHeader("Accept", "application/vnd.github+json");
     // GitHub's API wants a User-Agent: the app's name and version, nothing more.
-    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Omasheet/%1").arg(m_current));
+    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("CharKeep/%1").arg(m_current));
     request.setTransferTimeout(15000);
     m_busy = true;
     QNetworkReply *reply = m_net->get(request);

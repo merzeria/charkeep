@@ -338,7 +338,7 @@ static SyncReply syncRequest(int port, const QByteArray &method, const QByteArra
     return reply;
 }
 
-class OmasheetTests : public QObject {
+class CharKeepTests : public QObject {
     Q_OBJECT
 
 private slots:
@@ -1793,7 +1793,7 @@ private slots:
         write(f + "/encounter.json", "{\"list\": []}");
         write(f + "/Hollis.pdf", "%PDF sheet one");
         write(f + "/Hollis.pdf.bak", "%PDF the helper's own");
-        write(f + "/.omasheet-window.ini", "[ui]\n");
+        write(f + "/.charkeep-window.ini", "[ui]\n");
         QDir().mkpath(f + "/pictures");
         write(f + "/pictures/hollis-token-1.png", "png bytes");
         QCOMPARE(DataFolder::contents(f), QStringList({"Hollis.pdf", "characters.json", "encounter.json",
@@ -1805,7 +1805,7 @@ private slots:
         QVERIFY(!first.isEmpty());
         QVERIFY(QFileInfo::exists(f + "/backups/" + first + "/pictures/hollis-token-1.png"));
         QVERIFY(!QFileInfo::exists(f + "/backups/" + first + "/Hollis.pdf.bak"));
-        QVERIFY(!QFileInfo::exists(f + "/backups/" + first + "/.omasheet-window.ini"));
+        QVERIFY(!QFileInfo::exists(f + "/backups/" + first + "/.charkeep-window.ini"));
         // Nothing changed: no second backup.
         QCOMPARE(DataFolder::backUp(f, "start", true, &error), QString());
         QVERIFY(error.isEmpty());
@@ -1853,13 +1853,13 @@ private slots:
         // Where a chosen folder leads.
         QDir().mkpath(f + "/empty");
         QDir().mkpath(f + "/OneDrive/Work");
-        QDir().mkpath(f + "/omasheet");
-        write(f + "/omasheet/notes.txt", "x");
+        QDir().mkpath(f + "/charkeep");
+        write(f + "/charkeep/notes.txt", "x");
         QDir().mkpath(f + "/Shared");
         write(f + "/Shared/characters.json", kStore);
         QCOMPARE(DataFolder::target(f + "/empty"), f + "/empty");
-        QCOMPARE(DataFolder::target(f + "/OneDrive"), f + "/OneDrive/Omasheet");
-        QCOMPARE(DataFolder::target(f + "/omasheet"), f + "/omasheet");
+        QCOMPARE(DataFolder::target(f + "/OneDrive"), f + "/OneDrive/CharKeep");
+        QCOMPARE(DataFolder::target(f + "/charkeep"), f + "/charkeep");
         QCOMPARE(DataFolder::target(f + "/Shared"), f + "/Shared");
 
         // The app on a list of its own; the folder chosen in Settings.
@@ -1883,17 +1883,17 @@ private slots:
         backend.chooseDataFolder();
         emit picker.openSelected(QUrl::fromLocalFile(f + "/OneDrive"));
         QCOMPARE(backend.pendingFolder().value("mode").toString(), QString("copy"));
-        QCOMPARE(backend.pendingFolder().value("path").toString(), f + "/OneDrive/Omasheet");
+        QCOMPARE(backend.pendingFolder().value("path").toString(), f + "/OneDrive/CharKeep");
         QSignalSpy restart(&backend, &Backend::restartWanted);
         backend.confirmDataFolder();
         QCOMPARE(restart.count(), 1);
-        const QString moved = f + "/OneDrive/Omasheet";
+        const QString moved = f + "/OneDrive/CharKeep";
         QVERIFY(QFileInfo::exists(moved + "/characters.json"));
         QVERIFY(QFileInfo::exists(moved + "/pictures/hollis-token-1.png"));
         QCOMPARE(DataFolder::list(moved).size(), 1);               // the backups went along
         QVERIFY(QFileInfo::exists(table.store()));                // the old folder is left as it was
         QVERIFY(!QFileInfo::exists(moved + "/.characters.json.part"));
-        QCOMPARE(DataFolder::chosen(table.dir.filePath(".omasheet-window.ini")), moved);
+        QCOMPARE(DataFolder::chosen(table.dir.filePath(".charkeep-window.ini")), moved);
 
         // A folder that already has characters: used as it is, never written over.
         write(f + "/Shared/session-log.json", "theirs");
@@ -1906,7 +1906,7 @@ private slots:
         QFile theirs(f + "/Shared/session-log.json");
         QVERIFY(theirs.open(QIODevice::ReadOnly));
         QCOMPARE(theirs.readAll(), QByteArray("theirs"));
-        QCOMPARE(DataFolder::chosen(table.dir.filePath(".omasheet-window.ini")), f + "/Shared");
+        QCOMPARE(DataFolder::chosen(table.dir.filePath(".charkeep-window.ini")), f + "/Shared");
 
         // Cancelled: nothing happens.
         backend.chooseDataFolder();
@@ -1951,9 +1951,9 @@ private slots:
         QCOMPARE(Updates::compare("latest", "1.0.0"), 0);      // not a version: never newer
 
         QTemporaryDir dir;
-        const QString ini = dir.filePath("omasheet.ini"), feed = dir.filePath("latest.json");
+        const QString ini = dir.filePath("charkeep.ini"), feed = dir.filePath("latest.json");
         const auto release = [&](const QString &tag, const QString &url = {}, bool pre = false) {
-            const QString link = url.isEmpty() ? "https://github.com/merzeria/omasheet/releases/tag/" + tag : url;
+            const QString link = url.isEmpty() ? "https://github.com/merzeria/charkeep/releases/tag/" + tag : url;
             write(feed, QJsonDocument(QJsonObject{{"tag_name", tag}, {"html_url", link}, {"prerelease", pre}, {"draft", false}}).toJson());
         };
         qint64 clock = 1797400000000;
@@ -1992,8 +1992,8 @@ private slots:
         ask(u, true);
         QVERIFY(u.available());
 
-        // What isn't a release of Omasheet changes nothing.
-        release("v9.0.0", "https://example.com/omasheet.exe");
+        // What isn't a release of CharKeep changes nothing.
+        release("v9.0.0", "https://example.com/charkeep.exe");
         ask(u, true);
         release("v9.0.0", {}, true);
         ask(u, true);
@@ -2037,7 +2037,7 @@ private slots:
         QVERIFY(notice);
         QVERIFY(!notice->isVisible());
         w.backend.updates()->arrived(QJsonDocument(QJsonObject{{"tag_name", "v1.9.0"},
-            {"html_url", "https://github.com/merzeria/omasheet/releases/tag/v1.9.0"}}).toJson());
+            {"html_url", "https://github.com/merzeria/charkeep/releases/tag/v1.9.0"}}).toJson());
         QTRY_VERIFY(notice->isVisible());
         QQuickItem *later = find(w.window->contentItem(), "updateDismissButton");
         QVERIFY(later);
@@ -2048,7 +2048,7 @@ private slots:
 
     void samplePartyStaysApart() {
         Table table;
-        const QString ini = table.dir.filePath(".omasheet-window.ini");
+        const QString ini = table.dir.filePath(".charkeep-window.ini");
         const QByteArray mine = [&] { QFile f(table.store()); return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray(); }();
         QString sample;
         {
@@ -2059,7 +2059,7 @@ private slots:
             backend.startSample();
             QCOMPARE(restart.count(), 1);
             QVERIFY(QSettings(ini, QSettings::IniFormat).value("data/sample").toBool());
-            QVERIFY(QFileInfo(sample + "/.omasheet-sample").isFile());
+            QVERIFY(QFileInfo(sample + "/.charkeep-sample").isFile());
             QVERIFY(QFileInfo(sample + "/session-log.json").isFile());
             QVERIFY(QFileInfo(sample + "/characters.json").permissions() & QFileDevice::WriteOwner);
         }
@@ -2146,7 +2146,7 @@ private slots:
             backend.shareCharacter("hollis");
             QCOMPARE(backend.notice().value("kind").toString(), QString("shared"));
             shared = backend.notice().value("path").toString();
-            QCOMPARE(QFileInfo(shared).fileName(), QString("Hollis.omasheet"));
+            QCOMPARE(QFileInfo(shared).fileName(), QString("Hollis.charkeep"));
             QVERIFY(backend.notice().value("sheet").toBool());
             QVERIFY(backend.notice().value("pictures").toBool());
             QFile f(shared);
@@ -2191,15 +2191,15 @@ private slots:
         Table table;
         Backend backend(table.store(), table.helper());
         const int before = backend.characters().size();
-        const QString path = table.dir.filePath("odd.omasheet");
+        const QString path = table.dir.filePath("odd.charkeep");
         // Not a shared character at all.
-        write(path, "{\"omasheet\": \"something else\", \"version\": 1, \"character\": {\"name\": \"X\"}}");
+        write(path, "{\"charkeep\": \"something else\", \"version\": 1, \"character\": {\"name\": \"X\"}}");
         backend.importPdf(path);
         QCOMPARE(backend.error(), QString("not-shared"));
         QCOMPARE(backend.characters().size(), before);
         // A character with paths and fields of its own, and files that aren't what they say.
         const QJsonObject doc{
-            {"omasheet", "character"}, {"version", 1},
+            {"charkeep", "character"}, {"version", 1},
             {"character", QJsonObject{{"id", "hollis"}, {"name", "Mal\u0007lory"}, {"className", "Rogue"},
                                       {"pdf", "/etc/passwd"}, {"surprise", "yes"},
                                       {"build", QJsonObject{{"picture", QJsonObject{{"token", "../../outside.png"}}}}}}},
@@ -2229,7 +2229,7 @@ private slots:
         for (int i = 0; i < 6; ++i)
             deep += "/a folder with quite a long name æøå " + QString::number(i);
         QDir().mkpath(deep);
-        const QString moved = deep + "/Mira.omasheet";
+        const QString moved = deep + "/Mira.charkeep";
         QVERIFY(QFile::copy(file, moved));
         QVERIFY(moved.size() > 256);
 
@@ -2237,9 +2237,9 @@ private slots:
         QCOMPARE(Backend::sharedFile(QUrl::fromLocalFile(moved).toString()), moved);
         QCOMPARE(Backend::sharedFile("mira"), QString());                       // a character's id
         QCOMPARE(Backend::sharedFile(table.store()), QString());               // not a shared file
-        QCOMPARE(Backend::sharedFile(deep + "/missing.omasheet"), QString());
+        QCOMPARE(Backend::sharedFile(deep + "/missing.charkeep"), QString());
 
-        // A second start hands the file to the Omasheet that's open.
+        // A second start hands the file to the CharKeep that's open.
         SingleInstance first(table.store());
         QVERIFY(first.listen());
         QSignalSpy got(&first, &SingleInstance::messageReceived);
@@ -3126,9 +3126,9 @@ private slots:
     }
     void theOldHiddenListMovesOnce() {
         QTemporaryDir dir;
-        const QString from = dir.filePath("share/omasheet/characters.json");
-        const QString to = dir.filePath("Documents/Omasheet/characters.json");
-        QDir().mkpath(dir.filePath("share/omasheet"));
+        const QString from = dir.filePath("share/charkeep/characters.json");
+        const QString to = dir.filePath("Documents/CharKeep/characters.json");
+        QDir().mkpath(dir.filePath("share/charkeep"));
         QVERIFY(write(from, kStore));
         Backend::moveOldStore(from, to);
         QVERIFY(QFileInfo::exists(to));
@@ -4590,5 +4590,5 @@ private slots:
     }
 };
 
-QTEST_MAIN(OmasheetTests)
-#include "omasheet_tests.moc"
+QTEST_MAIN(CharKeepTests)
+#include "charkeep_tests.moc"

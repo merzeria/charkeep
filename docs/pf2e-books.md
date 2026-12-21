@@ -1,6 +1,6 @@
 # Pathfinder 2e: which books are allowed
 
-A design note for Omasheet's Pathfinder mode. Status: proposal, nothing
+A design note for Character Keeper's Pathfinder mode. Status: proposal, nothing
 built yet.
 
 ## The problem
@@ -139,7 +139,7 @@ character goes, with nothing new to keep or carry:
   already does for `build.system`.
 - **Phone sync** merges each character field by field (`phonesync.merge`),
   so `build.books` is merged like everything else in a character.
-- **A shared `.omasheet` file** carries the character's books along with
+- **A shared `.charkeep` file** carries the character's books along with
   the character.
 
 (A setting for the whole app was looked at and set aside. It would have

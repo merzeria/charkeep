@@ -2,7 +2,7 @@
 // is, with their picture, name, species and class, and the numbers people
 // ask about (Armor Class, hit points, initiative, the abilities, attacks)
 // and how they look. Drawn by the app itself as a PDF, black on white to
-// print well, in Documents/Omasheet beside the sheets, never over a file.
+// print well, in Documents/CharKeep beside the sheets, never over a file.
 
 #include "backend.h"
 #include "character.h"
@@ -422,7 +422,7 @@ void Backend::writeCard(const QString &id, const QVariantMap &appearance) {
         writer.setPageSize(QPageSize(letter ? QPageSize::Letter : QPageSize::A4));
         writer.setPageMargins(QMarginsF(0, 0, 0, 0));
         writer.setTitle(tr("%1, a character card").arg(c.value("name").toString()));
-        writer.setCreator(QStringLiteral("Omasheet"));
+        writer.setCreator(QStringLiteral("Character Keeper"));
         QPainter painter;
         if (painter.begin(&writer)) {
             const QRectF page(0, 0, writer.width(), writer.height());

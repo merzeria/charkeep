@@ -17,7 +17,7 @@
 
 namespace {
 QString standardFolder() {
-    return QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + "/Omasheet";
+    return QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + "/CharKeep";
 }
 }
 

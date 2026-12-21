@@ -44,7 +44,7 @@ Item {
             wrapMode: Text.Wrap
             color: win.subtle
             text: step.late
-                  ? qsTr("It was chosen at level %1, before Omasheet knew it. Tell it once, and its features arrive at the right levels from now on.").arg(step.subclassLevel)
+                  ? qsTr("It was chosen at level %1, before Character Keeper knew it. Tell it once, and its features arrive at the right levels from now on.").arg(step.subclassLevel)
                   : qsTr("Pick from the wikis' list, type a name to look it up, or paste a link to its page on dnd5e.wikidot.com, dnd2024.wikidot.com, dandwiki.com or dnd-5e.fandom.com.")
         }
 

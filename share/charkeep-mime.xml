@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A character shared from Character Keeper, opened in it with a double-click. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-charkeep">
+    <comment>Shared character</comment>
+    <comment xml:lang="da">Delt figur</comment>
+    <sub-class-of type="application/json"/>
+    <glob pattern="*.charkeep"/>
+    <icon name="charkeep"/>
+  </mime-type>
+</mime-info>

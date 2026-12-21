@@ -7,7 +7,7 @@
 
 class QNetworkAccessManager;
 
-// Whether a newer Omasheet is out: at most once a day it asks GitHub for the
+// Whether a newer Character Keeper is out: at most once a day it asks GitHub for the
 // latest release, and if that's newer than this one, says so until it's
 // dismissed. It never downloads or installs anything; the notice links to
 // the release page. Nothing about the user or their characters is sent.

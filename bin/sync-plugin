@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copies what the Omasheet bar plugin shares with the app into it: sheet.py,
+# Copies what the Character Keeper bar plugin shares with the app into it: sheet.py,
 # and the resource rules and conditions in Resources.js, generated from rules.json.
 set -euo pipefail
 plugin="${1:-$HOME/.config/omarchy/plugins/io.github.merzeria.omasheet}"
@@ -16,7 +16,7 @@ python3 -I - "$here/src/rules.json" "$plugin/Resources.js" <<'PY'
 import json, re, sys
 rules = json.load(open(sys.argv[1], encoding="utf-8"))
 hit_die = {k: v["hitDie"] for k, v in rules["classes"].items()}
-block = ("// BEGIN rules: generated from the Omasheet app's rules.json by its\n"
+block = ("// BEGIN rules: generated from the Character Keeper app's rules.json by its\n"
          "// bin/sync-plugin. Change them there.\n"
          "var HIT_DIE = " + json.dumps(hit_die, sort_keys=True) + "\n"
          "var RULES = [\n" + ",\n".join("  " + json.dumps(r, ensure_ascii=False) for r in rules["resources"]) + "\n]\n"

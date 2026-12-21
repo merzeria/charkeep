@@ -9,7 +9,7 @@
 // The rules that turn what a character is and carries into the numbers on
 // a sheet: ability modifiers, saves, skills, Armor Class, attacks, carried
 // weight. They read the SRD data compiled into the app (rules.json), and
-// what Omasheet keeps about the character in the shared list:
+// what Character Keeper keeps about the character in the shared list:
 //
 //   build      what a character is: species, background, ability scores,
 //              proficiencies, fighting styles (made by the builder, or only

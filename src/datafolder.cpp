@@ -218,10 +218,10 @@ void prune(const QString &folder, int keep) {
 
 QString target(const QString &chosen) {
     const QDir dir(chosen);
-    if (QFileInfo(dir.filePath(kList)).isFile() || dir.dirName().compare("Omasheet", Qt::CaseInsensitive) == 0
+    if (QFileInfo(dir.filePath(kList)).isFile() || dir.dirName().compare("CharKeep", Qt::CaseInsensitive) == 0
         || dir.isEmpty(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot))
         return QDir::cleanPath(dir.absolutePath());
-    return QDir::cleanPath(dir.absoluteFilePath("Omasheet"));
+    return QDir::cleanPath(dir.absoluteFilePath("CharKeep"));
 }
 
 bool copyAll(const QString &from, const QString &to, QString *error) {
@@ -267,10 +267,10 @@ bool makeSample(const QString &folder, QString *error) {
         return false;
     }
     // Written out rather than copied: a copy of a compiled-in file is read-only.
-    for (const QString &name : {QStringLiteral(".omasheet-sample"), QStringLiteral("session-log.json"),
+    for (const QString &name : {QStringLiteral(".charkeep-sample"), QStringLiteral("session-log.json"),
                                 QStringLiteral("encounter.json"), kList}) {
         QByteArray bytes;
-        if (name != ".omasheet-sample") {
+        if (name != ".charkeep-sample") {
             QFile in(":/sample/" + name);
             if (!in.open(QIODevice::ReadOnly)) {
                 *error = QStringLiteral("no-sample");
@@ -290,7 +290,7 @@ bool makeSample(const QString &folder, QString *error) {
 
 void clearSample(const QString &folder, const QString &inUse) {
     if (folder.isEmpty() || QDir::cleanPath(folder) == QDir::cleanPath(inUse)
-        || !QFileInfo(folder + "/.omasheet-sample").isFile())
+        || !QFileInfo(folder + "/.charkeep-sample").isFile())
         return;
     QDir(folder).removeRecursively();
 }

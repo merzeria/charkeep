@@ -185,9 +185,9 @@ Item {
                         text: {
                             const n = backend.notice
                             if (n.kind === "created") return (win.mouseMode ? qsTr("Equipment has what they carry, and Printable sheet makes one, which becomes their sheet.") : qsTr("Press %1 for what they carry, or %2 to make a printable sheet, which becomes their sheet.").arg(win.k("equipment")).arg(win.k("makeSheet")))
-                            if (n.kind === "imported") return n.copied ? qsTr("Their sheet is copied to %1, and the copy is the one Omasheet writes to. The original is left as it was.").arg(n.path)
+                            if (n.kind === "imported") return n.copied ? qsTr("Their sheet is copied to %1, and the copy is the one Character Keeper writes to. The original is left as it was.").arg(n.path)
                                                                        : qsTr("Their sheet is %1.").arg(n.path)
-                            if (n.kind === "shared") return qsTr("Saved as %1, with %2. Send the file to whoever should have them: a double-click on it adds them to their Omasheet.")
+                            if (n.kind === "shared") return qsTr("Saved as %1, with %2. Send the file to whoever should have them: a double-click on it adds them to their Character Keeper.")
                                                             .arg(n.path).arg(n.sheet && n.pictures ? qsTr("their pictures and sheet") : n.sheet ? qsTr("their sheet") : n.pictures ? qsTr("their pictures") : qsTr("everything about them"))
                             if (n.kind === "received") return n.path ? qsTr("From a shared file, with their sheet, now %1. The shared file is left as it was.").arg(n.path)
                                                                      : qsTr("From a shared file. The shared file is left as it was.")

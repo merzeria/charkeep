@@ -169,7 +169,7 @@ void Backend::storeStats(const QString &id, const QJsonObject &stats) {
     });
 }
 
-// Numbers read from a sheet before Omasheet knew weapon mastery have none:
+// Numbers read from a sheet before Character Keeper knew weapon mastery have none:
 // each such 2024 character's sheet is read again once, quietly, at start.
 void Backend::refreshOldStats() {
     for (const QVariant &v : m_characters) {
@@ -285,7 +285,7 @@ void Backend::addEquipment(const QVariantMap &entry) {
                 return false;
             const QJsonObject known = Character::magicItem(name);
             QJsonObject item{{"name", known.isEmpty() ? name : known.value("name").toString()}, {"attuned", false}};
-            // One from a wiki or Open5e brings what Omasheet read there.
+            // One from a wiki or Open5e brings what Character Keeper read there.
             if (known.isEmpty() && entry.contains("wiki")) {
                 const QJsonObject wiki = QJsonObject::fromVariantMap(entry.value("wiki").toMap());
                 item["attunement"] = wiki.value("attunement").toBool();
@@ -688,7 +688,7 @@ void Backend::importPdf(const QString &path) {
     const QFileInfo info(path);
     if (m_leveling)
         return;
-    if (info.suffix().compare("omasheet", Qt::CaseInsensitive) == 0) {
+    if (info.suffix().compare("charkeep", Qt::CaseInsensitive) == 0) {
         importShared(path);
         return;
     }

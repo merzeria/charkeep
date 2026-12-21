@@ -839,7 +839,7 @@ QJsonObject derive(const QJsonObject &c) {
         castings.append(one);
     }
 
-    // Proficiencies and features as text, for characters Omasheet built.
+    // Proficiencies and features as text, for characters Character Keeper built.
     QString proficiencies;
     if (!build.isEmpty() && build.contains("skills")) {
         QStringList armorText, weaponText;

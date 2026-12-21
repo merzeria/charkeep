@@ -1,12 +1,12 @@
 [Desktop Entry]
 Type=Application
-Name=Omasheet
-Name[da]=Omasheet
+Name=Character Keeper
+Name[da]=Character Keeper
 Comment=Make D&D characters, keep their gear, and level them up on their sheets
 Comment[da]=Lav D&D-figurer, hold styr på deres udstyr, og stig dem et niveau op på deres ark
-Exec=omasheet %f
-Icon=omasheet
+Exec=charkeep %f
+Icon=charkeep
 Terminal=false
 Categories=Game;RolePlaying;
-StartupWMClass=omasheet
-MimeType=application/x-omasheet;
+StartupWMClass=charkeep
+MimeType=application/x-charkeep;

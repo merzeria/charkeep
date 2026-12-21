@@ -1,5 +1,5 @@
 // A character as one file to give someone: the character, their pictures
-// and their PDF sheet, in <Name>.omasheet. Adding one treats it as a file
+// and their PDF sheet, in <Name>.charkeep. Adding one treats it as a file
 // from anyone: only what a character has is taken, every part is checked
 // for what it says it is and kept within bounds, and nothing already there
 // is written over.
@@ -111,9 +111,9 @@ void Backend::shareCharacter(const QString &who) {
     c.remove("id");
     c.remove("pdf");
 
-    const QJsonObject doc{{"omasheet", "character"}, {"version", 1}, {"character", c}, {"files", files}};
+    const QJsonObject doc{{"charkeep", "character"}, {"version", 1}, {"character", c}, {"files", files}};
     const QString name = c.value("name").toString();
-    const QString path = freePath(dataFolder(), fileBase(name, "Character"), ".omasheet");
+    const QString path = freePath(dataFolder(), fileBase(name, "Character"), ".charkeep");
     if (!writeWhole(path, QJsonDocument(doc).toJson(QJsonDocument::Compact))) {
         fail("no-folder");
         return;
@@ -133,7 +133,7 @@ bool Backend::importShared(const QString &path) {
     const QJsonObject doc = QJsonDocument::fromJson(file.readAll()).object();
     const QJsonObject in = doc.value("character").toObject();
     const QString name = cleanName(in.value("name").toString(), 40);
-    if (doc.value("omasheet").toString() != "character" || doc.value("version").toInt() != 1 || name.isEmpty()) {
+    if (doc.value("charkeep").toString() != "character" || doc.value("version").toInt() != 1 || name.isEmpty()) {
         fail("not-shared");
         return false;
     }
@@ -208,7 +208,7 @@ QString Backend::sharedFile(const QString &argument) {
     const QUrl url(argument);
     const QString path = url.isLocalFile() ? url.toLocalFile() : argument;
     const QFileInfo info(path);
-    if (info.suffix().compare("omasheet", Qt::CaseInsensitive) != 0 || !info.isFile())
+    if (info.suffix().compare("charkeep", Qt::CaseInsensitive) != 0 || !info.isFile())
         return {};
     return info.absoluteFilePath();
 }

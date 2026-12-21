@@ -73,7 +73,7 @@ void WinFilePicker::show() {
         } else {
             const std::wstring name = wide(m_image ? QCoreApplication::translate("PortalFilePicker", "Pictures")
                                                    : QCoreApplication::translate("PortalFilePicker", "Character sheets and shared characters"));
-            const COMDLG_FILTERSPEC filter[] = {{name.c_str(), m_image ? L"*.jpg;*.jpeg;*.png;*.webp" : L"*.pdf;*.omasheet"}};
+            const COMDLG_FILTERSPEC filter[] = {{name.c_str(), m_image ? L"*.jpg;*.jpeg;*.png;*.webp" : L"*.pdf;*.charkeep"}};
             if (!m_folder) {
                 dialog->SetFileTypes(1, filter);
                 dialog->SetDefaultExtension(m_image ? L"jpg" : L"pdf");

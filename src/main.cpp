@@ -1,5 +1,5 @@
-// omasheet — level up D&D characters step by step, and write each level to
-// their PDF sheet. `omasheet <id>` opens with that character selected.
+// charkeep — level up D&D characters step by step, and write each level to
+// their PDF sheet. `charkeep <id>` opens with that character selected.
 
 #include <QFont>
 #include <QFontDatabase>
@@ -35,14 +35,14 @@ using NativeFilePicker = PortalFilePicker;
 
 int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
-    app.setApplicationName("omasheet");
-    app.setApplicationVersion(QStringLiteral(OMASHEET_VERSION));
+    app.setApplicationName("charkeep");
+    app.setApplicationVersion(QStringLiteral(CHARKEEP_VERSION));
 
-    // Matches the window to omasheet.desktop, so the compositor (Wayland app_id)
+    // Matches the window to charkeep.desktop, so the compositor (Wayland app_id)
     // and the launcher pick up the installed icon. The compiled-in copy covers
     // a run from build/, and needs qt6-svg's icon engine.
-    app.setDesktopFileName("omasheet");
-    app.setWindowIcon(QIcon::fromTheme("omasheet", QIcon(":/omasheet.svg")));
+    app.setDesktopFileName("charkeep");
+    app.setWindowIcon(QIcon::fromTheme("charkeep", QIcon(":/charkeep.svg")));
 
     QQuickStyle::setStyle("Material");
 
@@ -90,8 +90,8 @@ int main(int argc, char *argv[]) {
     if (!startId.isEmpty())
         backend.selectId(startId);
 #ifdef Q_OS_WIN
-    // .omasheet files open here when double-clicked, wherever the folder
-    // with Omasheet.exe has been put.
+    // .charkeep files open here when double-clicked, wherever the folder
+    // with CharKeep.exe has been put.
     if (!looking)
         registerFileType();
 #endif

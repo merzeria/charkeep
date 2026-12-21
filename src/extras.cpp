@@ -1,4 +1,4 @@
-// What a player adds by hand beyond the rules Omasheet knows: bonuses from
+// What a player adds by hand beyond the rules Character Keeper knows: bonuses from
 // homebrew, feats, proficiencies, and a species' or a magic item's traits.
 
 #include "backend.h"

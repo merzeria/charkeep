@@ -61,7 +61,7 @@ Item {
                 add(section.title, list)
             }
         } else if (pdf === "") {
-            // Built in Omasheet: what the builder chose, by name.
+            // Built in Character Keeper: what the builder chose, by name.
             const built = ((backend.character.build || {}).features || []).map(function (name) {
                 return { feature: { name: String(name), source: "", uses: [], text: "", options: [] } }
             })

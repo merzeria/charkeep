@@ -92,15 +92,15 @@ Backend::Backend(const QString &storePath, const QStringList &helper, QObject *p
     : QObject(parent), m_storePath(storePath.isEmpty() ? defaultStorePath() : storePath),
       m_helper(helper.isEmpty() ? bundledHelper() : helper) {
     // Tests and screenshots point the app at a list of their own.
-    m_storeFixed = !qEnvironmentVariableIsEmpty("OMASHEET_STORE");
+    m_storeFixed = !qEnvironmentVariableIsEmpty("CHARKEEP_STORE");
     // The sample party's folder: beside a list given by tests, so they never
     // write in the user's own.
     m_sampleFolder = storePath.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/sample"
                                          : QFileInfo(m_storePath).absolutePath() + "/sample-party";
     DataFolder::clearSample(m_sampleFolder, QFileInfo(m_storePath).absolutePath());
-    m_settingsPath = storePath.isEmpty() && qEnvironmentVariableIsEmpty("OMASHEET_STORE")
-                         ? QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation) + "/omasheet.ini"
-                         : QFileInfo(m_storePath).absolutePath() + "/.omasheet-window.ini";
+    m_settingsPath = storePath.isEmpty() && qEnvironmentVariableIsEmpty("CHARKEEP_STORE")
+                         ? QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation) + "/charkeep.ini"
+                         : QFileInfo(m_storePath).absolutePath() + "/.charkeep-window.ini";
     m_listOpen = QSettings(m_settingsPath, QSettings::IniFormat).value("window/listOpen", true).toBool();
     m_settings = new Settings(m_settingsPath, this);
     m_updates = new Updates(m_settingsPath, QCoreApplication::applicationVersion(), Updates::kSource, this);
@@ -125,12 +125,12 @@ Backend::Backend(const QString &storePath, const QStringList &helper, QObject *p
 }
 
 QString Backend::defaultStorePath() {
-    // OMASHEET_STORE points the app at another list, to try it on made-up
+    // CHARKEEP_STORE points the app at another list, to try it on made-up
     // characters without touching the real ones.
-    const QString other = qEnvironmentVariable("OMASHEET_STORE");
+    const QString other = qEnvironmentVariable("CHARKEEP_STORE");
     if (!other.isEmpty())
         return other;
-    const QString ini = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation) + "/omasheet.ini";
+    const QString ini = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation) + "/charkeep.ini";
     // Trying the app on the sample party.
     if (QSettings(ini, QSettings::IniFormat).value("data/sample").toBool())
         return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/sample/characters.json";
@@ -140,8 +140,8 @@ QString Backend::defaultStorePath() {
         return chosen + "/characters.json";
     // In the Documents folder, beside the sheets the app makes, where it is
     // easy to find, back up, or copy to another computer as one folder.
-    const QString path = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + "/Omasheet/characters.json";
-    moveOldStore(QDir::homePath() + "/.local/share/omasheet/characters.json", path);
+    const QString path = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + "/Character Keeper/characters.json";
+    moveOldStore(QDir::homePath() + "/.local/share/charkeep/characters.json", path);
     return path;
 }
 
@@ -253,7 +253,7 @@ void Backend::load() {
     if (!m_storeMissing && !list.isEmpty())
         m_log->observe(list);
     // A character changed elsewhere (levelled up in the plugin, or saved by
-    // an older Omasheet) gets the app's numbers again. Saving reloads, and
+    // an older Character Keeper) gets the app's numbers again. Saving reloads, and
     // then they match, so this settles after one write.
     if (!stale.isEmpty())
         QTimer::singleShot(0, this, [this, stale] {

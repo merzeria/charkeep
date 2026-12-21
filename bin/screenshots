@@ -2,11 +2,11 @@
 # Remakes the README's pictures in docs/ from the made-up characters in
 # docs/sample-characters.json, with their session log and a fight going on
 # (docs/sample-session-log.json, docs/sample-encounter.json), never the real
-# list: the app is pointed at a temporary copy with OMASHEET_STORE. Uses Omarchy's look tool, so it needs
+# list: the app is pointed at a temporary copy with CHARKEEP_STORE. Uses Omarchy's look tool, so it needs
 # an Omarchy desktop, and the wiki for the level-up's class table.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
-app="$repo/build/omasheet"
+app="$repo/build/charkeep"
 [[ -x $app ]] || { echo "screenshots: build the app first with bin/build" >&2; exit 1; }
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -14,12 +14,12 @@ trap 'rm -rf "$work"' EXIT
 shot() {
   local name=$1 keys=$2 mouse=${3:-false}
   # A fresh copy each time, so one picture never changes the next.
-  rm -rf "${work:?}"/* "$work"/.omasheet-window.ini
+  rm -rf "${work:?}"/* "$work"/.charkeep-window.ini
   cp "$repo/docs/sample-characters.json" "$work/characters.json"
   cp "$repo/docs/sample-session-log.json" "$work/session-log.json"
   cp "$repo/docs/sample-encounter.json" "$work/encounter.json"
-  printf '[ui]\nmouseMode=%s\n' "$mouse" >"$work/.omasheet-window.ini"
-  OMASHEET_STORE="$work/characters.json" omarchy agent look app --theme tokyo-night --size 1200x800 \
+  printf '[ui]\nmouseMode=%s\n' "$mouse" >"$work/.charkeep-window.ini"
+  CHARKEEP_STORE="$work/characters.json" omarchy agent look app --theme tokyo-night --size 1200x800 \
     --after 4 --keys "$keys" --out "$repo/docs/$name.png" -- "$app" >/dev/null
   echo "docs/$name.png"
 }

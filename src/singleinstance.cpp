@@ -9,7 +9,7 @@
 SingleInstance::SingleInstance(const QString &storePath, QObject *parent) : QObject(parent) {
     const QByteArray key = QCryptographicHash::hash(QFileInfo(storePath).absoluteFilePath().toUtf8(),
                                                     QCryptographicHash::Sha256).toHex().left(16);
-    m_name = "omasheet-" + QString::fromLatin1(key);
+    m_name = "charkeep-" + QString::fromLatin1(key);
 #ifndef Q_OS_WIN
     // In the user's own runtime folder rather than /tmp, where anyone could
     // take the name first. (Windows' named pipes are per session already.)

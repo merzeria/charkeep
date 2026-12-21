@@ -67,7 +67,7 @@ Item {
 
         Label {
             Layout.fillWidth: true
-            text: qsTr("Welcome to Omasheet")
+            text: qsTr("Welcome to Character Keeper")
             font.pixelSize: 30
             font.bold: true
             wrapMode: Text.Wrap

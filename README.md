@@ -1,6 +1,6 @@
-# Omasheet
+# Character Keeper
 
-![Omasheet showing a fighter's page: the page menu at the top, a level-up waiting, and her hit points with short and long rests](docs/character.png)
+![Character Keeper showing a fighter's page: the page menu at the top, a level-up waiting, and her hit points with short and long rests](docs/character.png)
 
 Make D&D 5e characters, keep what they carry, and level them up one step at a time, with everything written to a PDF sheet. At the table it keeps hit points, conditions, rests, spells and resources, runs the party's fights in initiative order, and writes down what happened, session by session. It prints a fresh sheet, a card to show the table who the character is, and spell cards to cut out.
 
@@ -8,7 +8,7 @@ It runs on Omarchy and on Windows, and works from the keyboard or the mouse, as 
 
 ## Getting started
 
-With no characters yet, Omasheet opens on a welcome page with three ways in: **add a character from their PDF sheet** (from D&D Beyond or the official fillable sheet), **build a new one** step by step, or **try it with a sample party**. The sample party lives in a folder of its own, away from your characters; a line at the top of the window says so, and *Leave the sample* goes back to your own and clears the sample away.
+With no characters yet, Character Keeper opens on a welcome page with three ways in: **add a character from their PDF sheet** (from D&D Beyond or the official fillable sheet), **build a new one** step by step, or **try it with a sample party**. The sample party lives in a folder of its own, away from your characters; a line at the top of the window says so, and *Leave the sample* goes back to your own and clears the sample away.
 
 ## Mouse or keyboard
 
@@ -16,7 +16,7 @@ With no characters yet, Omasheet opens on a welcome page with three ways in: **a
 
 Everything can be done either way. The menu at the top left (☰) goes to every page (the character, equipment, bonuses and traits, features, spells, the party and the session log), and has New character, Add from PDF, Settings, the shortcuts and Quit. A right-click on a row in a list shows what can be done with it: cast a spell or prepare it, remove an item or change its magic bonus, attune, hide a feature, take someone out of the fight.
 
-**Settings** (in the menu, or **Ctrl+,**) has the choice of **Keyboard** or **Mouse**. In mouse mode the buttons say only what they do, without their keys, the hints under the lists that name keys are left out, and each row has a **⋯** button for its menu; the keys still work. Below that, every key can be changed: choose the action (a click, or Enter) and press the new key, or Esc to keep it. A key another action already has on the same page is refused, saying which; *Reset* puts one back, *Reset all keys* the lot. The arrows, Enter, Esc, Space, Delete, 1–9 and copy and paste stay as they are. The settings are kept in `omasheet.ini` in the app's settings folder.
+**Settings** (in the menu, or **Ctrl+,**) has the choice of **Keyboard** or **Mouse**. In mouse mode the buttons say only what they do, without their keys, the hints under the lists that name keys are left out, and each row has a **⋯** button for its menu; the keys still work. Below that, every key can be changed: choose the action (a click, or Enter) and press the new key, or Esc to keep it. A key another action already has on the same page is refused, saying which; *Reset* puts one back, *Reset all keys* the lot. The arrows, Enter, Esc, Space, Delete, 1–9 and copy and paste stay as they are. The settings are kept in `charkeep.ini` in the app's settings folder.
 
 ## A new character
 
@@ -46,7 +46,7 @@ E opens the character's equipment, and A adds to it from the SRD's weapons, armo
 - **Fighting style**: the ones the class chooses from in its rules (Archery, Defense, Great Weapon Fighting, the Paladin's Blessed Warrior and the rest), as many as it has at its level, from 1 for a Fighter, 2 for a Paladin or Ranger, and the Champion's second. Archery, Defense, Dueling, Thrown Weapon Fighting and Unarmed Fighting count in the attacks and Armor Class, and the rest are noted on the weapons they apply to. A style the character's sheet names (D&D Beyond lists it under Feats) counts without choosing it here, and the character builder asks a new Fighter for one.
 - **Magic items** with attunement, up to three; attuned items that set a score or add to saves count.
 
-W, or *Write to the sheet*, writes the attacks, Armor Class, coins, gear and attuned items to the sheet, and what was added under *Bonuses and traits*: a skill or save proficiency (or expertise) ticks its box and raises the number to what proficiency makes it, never lowering one; tools, languages, weapons and armor join the sheet's proficiencies; and feats and traits not yet on the sheet go in its features, under "Added in Omasheet", Tough adding its hit points as it does. Writing again changes nothing more. Every weapon gets a row: those carried, and any the sheet itself lists, so a weapon written on the sheet by hand or by D&D Beyond is kept.
+W, or *Write to the sheet*, writes the attacks, Armor Class, coins, gear and attuned items to the sheet, and what was added under *Bonuses and traits*: a skill or save proficiency (or expertise) ticks its box and raises the number to what proficiency makes it, never lowering one; tools, languages, weapons and armor join the sheet's proficiencies; and feats and traits not yet on the sheet go in its features, under "Added in Character Keeper", Tough adding its hit points as it does. Writing again changes nothing more. Every weapon gets a row: those carried, and any the sheet itself lists, so a weapon written on the sheet by hand or by D&D Beyond is kept.
 
 **Weapon mastery (2024 rules).** The masteries a sheet names are read from it: D&D Beyond lists them under Weapon Mastery as "Shotgun (Push)", and a weapon written as "Rapier (Vex)" counts too. Under Equipment a mastered weapon shows its mastery (hover for what it does), one mastered but not carried is listed under *Mastered, not carried*, without an attack until its menu carries it, and a carried weapon's menu masters it or not. The mastery is written first in the weapon's notes on the sheet. The modern and futuristic firearms have the 2024 Dungeon Master's Guide's names and masteries (Automatic Rifle, Semiautomatic Pistol, Shotgun and the rest). A level-up that brings more masteries (a fighter's fourth at level 4) asks which weapons; they're kept with the character and written to the sheet.
 
@@ -54,7 +54,7 @@ W, or *Write to the sheet*, writes the attacks, Armor Class, coins, gear and att
 
 ## Bonuses and traits
 
-B opens what the rules can't know about a character, for homebrew, a species from another book (Giff, say), or a feat Omasheet has no numbers for:
+B opens what the rules can't know about a character, for homebrew, a species from another book (Giff, say), or a feat Character Keeper has no numbers for:
 
 - **Bonuses** to hit point maximum, Armor Class, initiative, speed, saving throws, Passive Perception, attack and damage rolls, and spell save DC and attack. ← → changes the highlighted one, Del sets it back to none.
 - **Feats**, picked from a list or typed. Those with numbers count: Tough adds its hit points for every level, Alert, Mobile and Speedy, Observant, Resilient (Wisdom), Medium Armor Master, and the armor and weapon training feats.
@@ -67,12 +67,12 @@ For a character with a sheet, the sheet's own hit points, saves, skills and spee
 
 ![A wizard's spells in mouse mode: cantrips and first-level spells, Fire Bolt opened with what it does, and a ⋯ button on each](docs/spells.png)
 
-- **Features** (F): every feature on the character's sheet with what it does, as the table needs to read it out: the class's, the subclass's (a Gunslinger's trick shots, Gunsmith), the species' and the feats', with how often each can be used. Read from the sheet each time it changes, so a new D&D Beyond export shows straight away; `/` searches names and descriptions. **A** adds a feature of the character's own, with what it does and how often (it's one of the traits on **B**'s page too), **Enter** changes it and **Delete** removes it. **Delete** on one of the sheet's hides it instead, leaving the sheet as it is; **V** shows the hidden ones again. A character made in Omasheet lists the builder's features and their own.
+- **Features** (F): every feature on the character's sheet with what it does, as the table needs to read it out: the class's, the subclass's (a Gunslinger's trick shots, Gunsmith), the species' and the feats', with how often each can be used. Read from the sheet each time it changes, so a new D&D Beyond export shows straight away; `/` searches names and descriptions. **A** adds a feature of the character's own, with what it does and how often (it's one of the traits on **B**'s page too), **Enter** changes it and **Delete** removes it. **Delete** on one of the sheet's hides it instead, leaving the sheet as it is; **V** shows the hidden ones again. A character made in Character Keeper lists the builder's features and their own.
 - **Spells** (M): the character's spells by level, from their sheet (a D&D Beyond export's spell pages, with casting time, range, duration, save and notes) or from the character builder, with the slots for each level on top. Highlighting a spell looks up what it does on the wiki for the character's rules, once. **Enter** casts it: with one slot it can use, that slot is spent; with a choice (a higher slot to upcast, a warlock's pact slot, or a ritual that needs none) a short list asks, and 1–9 pick. Clicking a slot uses it or gives it back. A long rest brings every slot back, a short rest a warlock's. Clerics, druids, wizards, paladins and artificers mark the spells prepared today with **P** (the sheet's marks to begin with; always-prepared spells stay prepared), and **V** lists only those. **A** adds a spell from the class's list, or by name; **Delete** removes one added here. The sheet itself isn't changed.
 - **Death saves**: at 0 hit points the hit point card counts successes and failures. **D** rolls one (10 or more succeeds, a 1 is two failures, a 20 brings the character back with 1 hit point); damage while down is a failure, healing ends them, and a click on a circle marks one by hand.
 - **Conditions** (K): Poisoned, Prone, Grappled and the rest, on or off, with what each does in the character's rules, and the level of exhaustion. A long rest takes a level of exhaustion away.
 - **With the bar plugin**: the app and the [Omasheet bar plugin](https://github.com/merzeria/omasheet-plugin) share one character list, and each follows the other's changes as they're saved. The app also saves its numbers beside each character (attacks with what's carried, Armor Class, saves and skills), and the plugin's Sheet tab rolls with them. Middle clicking the plugin's d20 opens the app on the character it shows; with the app already open, its window switches to that character and comes forward rather than opening a second one.
-- **Add from PDF** (I) takes a character from their sheet: the official fillable 5e sheet or a D&D Beyond export. The sheet is copied into `Documents/Omasheet`, and the copy is the one Omasheet writes to; the original stays as it was.
+- **Add from PDF** (I) takes a character from their sheet: the official fillable 5e sheet or a D&D Beyond export. The sheet is copied into `Documents/CharKeep`, and the copy is the one Character Keeper writes to; the original stays as it was.
 - **Hit points** (H): `7` is damage, which temporary hit points soak first, `+5` heals, `t5` gives temporary hit points, `=30` sets them and `max 40` the maximum. They're written to the sheet a moment after the last change.
 - **Resources**: what the class spends and gets back by resting, such as Second Wind, Action Surge, Rage, Channel Divinity, Ki and Bardic Inspiration, with as many uses as the character's level and rules give. 1 to 9 use one. *Add your own* adds anything else: one the app knows, such as a Gunslinger's Grit, needs only its name, and any other takes a number of uses.
 - **Rests**: R is a short rest. Spend hit dice, typing what you rolled at the table or letting the app roll, and Constitution is added to each. L is a long rest: hit points, resources, and all the hit dice back in the 2024 rules, or half of them in the 2014 ones.
@@ -91,19 +91,19 @@ For a character with a sheet, the sheet's own hit points, saves, skills and spee
 - **Beside the list** (below it in a narrow window) is whoever is highlighted, as a DM wants them. A character shows their saving throws, passive Perception, Insight and Investigation, spell save DC, languages and best skills. A monster from Open5e shows its whole stat block: speed, senses, saves, skills, resistances and immunities, traits, and its actions, bonus actions, reactions and legendary actions, with a button to roll each attack and its damage. The stat block is fetched once and kept for offline use.
 - **D** is a group roll: a save, a skill check or an ability check for the party, the monsters or everyone, with advantage or disadvantage, against a DC if you give one. Each one's roll is listed, with who passed. A monster typed in by hand has no stat block, so it rolls at +0 and is marked so.
 - **Z** types what the highlighted one is concentrating on. When they take damage, the page reminds you of the Constitution save and its DC (10, or half the damage); when they drop to 0, their concentration ends.
-- A character's hit points and conditions are their own, so the overview, their sheet and the bar plugin follow what happens in the fight. Monsters keep theirs in the fight, which is saved in `~/Documents/Omasheet/encounter.json` and is still there when the app opens again. **End the fight** sends the monsters away and clears initiative.
+- A character's hit points and conditions are their own, so the overview, their sheet and the bar plugin follow what happens in the fight. Monsters keep theirs in the fight, which is saved in `~/Documents/CharKeep/encounter.json` and is still there when the app opens again. **End the fight** sends the monsters away and clears initiative.
 
 **U**, on any page (or *Rules* in the ☰ menu), opens a short rules reference: the conditions, exhaustion, cover, typical DCs, concentration, travel pace, light, grappling, falling and resting, and the weapon masteries, in the 2014 or 2024 wording. Typing filters it, so `grap` finds grappling and the Grappled condition.
 
 ## Pictures
 
-**V** (or a click on the round portrait beside the name) shows the character's pictures: a full picture from head to toe, to show the table, and a portrait whose round crop appears in the character list, beside the name and on the bar plugin's cards. Choose a picture or drop one on its place; drag the circle to move the crop and scroll to size it. JPEG, PNG and WebP work, and copies are kept in `~/Documents/Omasheet/pictures/`, so the originals stay where they are. D&D Beyond's PDF leaves its picture out, so save it from the site and add it here.
+**V** (or a click on the round portrait beside the name) shows the character's pictures: a full picture from head to toe, to show the table, and a portrait whose round crop appears in the character list, beside the name and on the bar plugin's cards. Choose a picture or drop one on its place; drag the circle to move the crop and scroll to size it. JPEG, PNG and WebP work, and copies are kept in `~/Documents/CharKeep/pictures/`, so the originals stay where they are. D&D Beyond's PDF leaves its picture out, so save it from the site and add it here.
 
 The **Prompt** tab makes a prompt to paste into any image generator, from what the app knows: species, class and subclass, how the sheet describes them (age, height, skin, eyes, hair), and the armour and weapons they carry now, so new gear shows up by itself. Write what has changed beside it (a lost arm, a scar, a new cloak) and a style of your own if you like; both are kept with the character, and **Copy** puts the portrait's or the full picture's prompt on the clipboard.
 
 ## A character card
 
-**Ctrl+P** (or *Printable card* under **V**) makes a one-page PDF to show the table who the character is: their full picture (or portrait), name, species, class, subclass and background, then Armor Class, hit points, initiative, speed, passive Perception and proficiency, the six abilities, their attacks, how the sheet describes their looks, and their features by where they come from. It's black on white so it prints well, on A4, or on Letter where that's the paper. It's saved in `~/Documents/Omasheet/` as `<Name> card.pdf`, never over an existing file, and opens to print from the note that says it's ready.
+**Ctrl+P** (or *Printable card* under **V**) makes a one-page PDF to show the table who the character is: their full picture (or portrait), name, species, class, subclass and background, then Armor Class, hit points, initiative, speed, passive Perception and proficiency, the six abilities, their attacks, how the sheet describes their looks, and their features by where they come from. It's black on white so it prints well, on A4, or on Letter where that's the paper. It's saved in `~/Documents/CharKeep/` as `<Name> card.pdf`, never over an existing file, and opens to print from the note that says it's ready.
 
 ## The session log
 
@@ -117,7 +117,7 @@ On the spells (**M**), **Ctrl+P** or *Spell cards* makes a card for each spell l
 
 ## A printable sheet
 
-S makes a fresh copy of the official fillable sheet (downloaded once from Wizards of the Coast and checked) filled with the character: scores, saves and skills ticked, attacks, equipment, features, proficiencies, spells and slots. It goes in `~/Documents/Omasheet/`, never over an existing file, and becomes the sheet of a character who had none. A D&D Beyond export can be copied onto it too, to print on the plain sheet.
+S makes a fresh copy of the official fillable sheet (downloaded once from Wizards of the Coast and checked) filled with the character: scores, saves and skills ticked, attacks, equipment, features, proficiencies, spells and slots. It goes in `~/Documents/CharKeep/`, never over an existing file, and becomes the sheet of a character who had none. A D&D Beyond export can be copied onto it too, to print on the plain sheet.
 
 ## Levelling up
 
@@ -129,11 +129,11 @@ A level-up goes through:
 - **Skill**: a new Bard, Ranger or Rogue brings one skill: any for a bard, one of the class's own for the others. It's ticked on the sheet, with the proficiency bonus added to the skill and its passive score.
 - **Hit points**: the average, or one roll (from the system's random source) that stands once it's made.
 - **Ability or feat**, at an Ability Score Improvement: +2 to one score or +1 to two, or a feat from the wiki's list (the 2024 rules' General feats, Epic Boons from level 19), with the +1 most 2024 feats bring. A raised score carries through to everything that uses it: the modifier, saves, skills, passives, initiative, spell save DC and attack, the attack and damage of weapons that use it, and hit points for Constitution.
-- **Subclass**, when its level comes, or once for a character whose subclass Omasheet doesn't know yet. Pick from the wikis' list, look one up by name, or paste a link to its page on dnd5e.wikidot.com, dnd2024.wikidot.com, dandwiki.com or dnd-5e.fandom.com (such as `https://dnd-5e.fandom.com/wiki/Fighter#Rune_Knight`). Its features arrive at their levels from then on.
+- **Subclass**, when its level comes, or once for a character whose subclass Character Keeper doesn't know yet. Pick from the wikis' list, look one up by name, or paste a link to its page on dnd5e.wikidot.com, dnd2024.wikidot.com, dandwiki.com or dnd-5e.fandom.com (such as `https://dnd-5e.fandom.com/wiki/Fighter#Rune_Knight`). Its features arrive at their levels from then on.
 - **Spells**, for casters (Eldritch Knights and Arcane Tricksters too): the class's list, up to the highest level the new slots reach, with the class table's counts as a guide.
 - **Review**: everything that changes, before anything is written.
 
-Writing a level updates the class and level, proficiency bonus and everything proficient, maximum hit points and hit dice, spell slots, the chosen spells (on the official sheet's lines for their level, or in a D&D Beyond export's spell table), and adds the new features with links to their pages. The previous file is kept beside the sheet as `<name>.pdf.bak`. Anything Omasheet can't decide for the player, such as Armor Class after a Dexterity increase, is listed when it's done.
+Writing a level updates the class and level, proficiency bonus and everything proficient, maximum hit points and hit dice, spell slots, the chosen spells (on the official sheet's lines for their level, or in a D&D Beyond export's spell table), and adds the new features with links to their pages. The previous file is kept beside the sheet as `<name>.pdf.bak`. Anything Character Keeper can't decide for the player, such as Armor Class after a Dexterity increase, is listed when it's done.
 
 A character with several classes shows them as "Fighter 3 / Wizard 2", read that way from a D&D Beyond sheet and written that way on it. Hit dice are counted per die, spent largest first; spell slots follow the multiclass spellcaster table, with a warlock's pact slots apart; resources and fighting styles come from each class at its own level. The Spells page shows a casting line for each class, finds spells to add in every class's list (each marked with its classes), and asks only the spells of a class that prepares (Cleric, Druid, Wizard, Paladin, Artificer) to be prepared; a Sorcerer's or Bard's are always ready.
 
@@ -141,19 +141,19 @@ It works with the official fillable 5e sheet and with D&D Beyond's PDF exports. 
 
 ## Sharing a character
 
-**Ctrl+E**, or *Share this character* in the ☰ menu, saves the character as one file, `<Name>.omasheet`, beside the others: everything about them, with their pictures and sheet. Send it to whoever should have them, such as the DM or a friend's computer. A double-click on the file adds it to their Omasheet (on Windows once Omasheet has been opened there once), as does *Add from PDF*, and the character is added beside any of the same name, with nothing written over. A shared file is taken with care: only what a character has is read from it, and pictures and sheets must be what they say they are.
+**Ctrl+E**, or *Share this character* in the ☰ menu, saves the character as one file, `<Name>.charkeep`, beside the others: everything about them, with their pictures and sheet. Send it to whoever should have them, such as the DM or a friend's computer. A double-click on the file adds it to their Character Keeper (on Windows once Character Keeper has been opened there once), as does *Add from PDF*, and the character is added beside any of the same name, with nothing written over. A shared file is taken with care: only what a character has is read from it, and pictures and sheets must be what they say they are.
 
 ## On your phone
 
-[SailSheet](https://github.com/merzeria/sailsheet) is Omasheet for Sailfish OS phones: hit points, rolls, spells, rests, the party's fights, level-ups and the rest, at the table. **Sync with phone** in the ☰ menu brings the two together over your home network: Omasheet shows this computer's address and a 6-digit code to type on the phone, and both end up with the same characters, sheets and pictures. Where both changed the same thing, what changes at the table (hit points, slots, resources, conditions, coins and gear) comes from the phone, and the rest from the computer. Omasheet listens only while that window is open, for ten minutes at most, and backs up the list first. If the phone can't reach the computer, let port 52790 in through the firewall from your home network.
+[SailSheet](https://github.com/merzeria/sailsheet) is Character Keeper for Sailfish OS phones: hit points, rolls, spells, rests, the party's fights, level-ups and the rest, at the table. **Sync with phone** in the ☰ menu brings the two together over your home network: Character Keeper shows this computer's address and a 6-digit code to type on the phone, and both end up with the same characters, sheets and pictures. Where both changed the same thing, what changes at the table (hit points, slots, resources, conditions, coins and gear) comes from the phone, and the rest from the computer. Character Keeper listens only while that window is open, for ten minutes at most, and backs up the list first. If the phone can't reach the computer, let port 52790 in through the firewall from your home network.
 
-A single character can also go to the phone as a shared `.omasheet` file.
+A single character can also go to the phone as a shared `.charkeep` file.
 
 ## Backups and where characters are kept
 
-Omasheet backs up the characters, their pictures and sheets, the session log and the fight each time it opens, every two hours while it's open, and before a level-up, whenever something changed since the last backup. The newest 20 are kept in a `backups` folder beside the characters. **Settings → Restore…** puts one back: everything as it was then, after backing up what's there now so that can be had again. *Back up now* makes one there and then.
+Character Keeper backs up the characters, their pictures and sheets, the session log and the fight each time it opens, every two hours while it's open, and before a level-up, whenever something changed since the last backup. The newest 20 are kept in a `backups` folder beside the characters. **Settings → Restore…** puts one back: everything as it was then, after backing up what's there now so that can be had again. *Back up now* makes one there and then.
 
-Characters live in `Documents/Omasheet` unless **Settings → Change…** chooses another folder, such as one OneDrive or Dropbox keeps, which backs them up and has them on other computers too. Everything is copied there, backups included, and the old folder is left as it was; a folder that already has characters (from another computer) is used as it is, with nothing copied over it. Omasheet then starts again on the new folder. The Omarchy bar plugin keeps reading `Documents/Omasheet`.
+Characters live in `Documents/CharKeep` unless **Settings → Change…** chooses another folder, such as one OneDrive or Dropbox keeps, which backs them up and has them on other computers too. Everything is copied there, backups included, and the old folder is left as it was; a folder that already has characters (from another computer) is used as it is, with nothing copied over it. Character Keeper then starts again on the new folder. The Omarchy bar plugin keeps reading `Documents/CharKeep`.
 
 ## Shortcuts
 
@@ -199,7 +199,7 @@ These are the keys as they come; Settings changes them, and the buttons and **?*
 | J | The session log: what happened, session by session |
 | A, Enter, Delete, Ctrl+Z | In the log: write a note, title a session, remove a line, put it back |
 | Ctrl+P | Make a printable card of the character, or on the spells, a card for each spell |
-| Ctrl+E | Share the character as one file, with their pictures and sheet, for someone else's Omasheet |
+| Ctrl+E | Share the character as one file, with their pictures and sheet, for someone else's Character Keeper |
 | Space, Shift+Space | In a fight: the next turn, or back one |
 | A, R | In the party: add monsters, or roll the initiative still missing |
 | Enter, H, K | In the party: type the highlighted one's initiative, hit points or conditions |
@@ -211,26 +211,26 @@ These are the keys as they come; Settings changes them, and the buttons and **?*
 
 ## Where things come from
 
-- Characters: `~/Documents/Omasheet/characters.json`, beside the sheets the app makes, and shared with the [Omasheet bar plugin](https://github.com/merzeria/omasheet-plugin); either can change it and the other follows. `OMASHEET_STORE=<file> omasheet` uses another list, to try things on made-up characters. To move to another computer, copy the whole `Omasheet` folder: sheets inside it stay linked wherever it ends up, while sheets elsewhere keep their full path. A list from before this version, in `~/.local/share/omasheet`, moves there by itself.
-- Class tables, subclasses, feats and spells: [dnd5e.wikidot.com](https://dnd5e.wikidot.com) for the 2014 rules and [dnd2024.wikidot.com](https://dnd2024.wikidot.com) for 2024, and a subclass's features from a page there or on [dandwiki.com](https://www.dandwiki.com) (homebrew). Only names, levels and table values are used, with links to the pages, and they're kept for 30 days in `~/.cache/omasheet`.
-- Species, backgrounds, magic items and the 2014 books' subclasses beyond those: [the D&D 5e Wiki on Fandom](https://dnd-5e.fandom.com), read through its MediaWiki API and kept for 30 days in `~/.cache/omasheet`. Only names, numbers and short facts are used, with a link to the page.
+- Characters: `~/Documents/CharKeep/characters.json`, beside the sheets the app makes, and shared with the [Omasheet bar plugin](https://github.com/merzeria/omasheet-plugin); either can change it and the other follows. `CHARKEEP_STORE=<file> charkeep` uses another list, to try things on made-up characters. To move to another computer, copy the whole `Character Keeper` folder: sheets inside it stay linked wherever it ends up, while sheets elsewhere keep their full path. A list from before this version, in `~/.local/share/charkeep`, moves there by itself.
+- Class tables, subclasses, feats and spells: [dnd5e.wikidot.com](https://dnd5e.wikidot.com) for the 2014 rules and [dnd2024.wikidot.com](https://dnd2024.wikidot.com) for 2024, and a subclass's features from a page there or on [dandwiki.com](https://www.dandwiki.com) (homebrew). Only names, levels and table values are used, with links to the pages, and they're kept for 30 days in `~/.cache/charkeep`.
+- Species, backgrounds, magic items and the 2014 books' subclasses beyond those: [the D&D 5e Wiki on Fandom](https://dnd-5e.fandom.com), read through its MediaWiki API and kept for 30 days in `~/.cache/charkeep`. Only names, numbers and short facts are used, with a link to the page.
 - More species, backgrounds and magic items: the index pages of [dnd2024.wikidot.com](https://dnd2024.wikidot.com) for the 2024 books, and [Open5e](https://open5e.com)'s API (`api.open5e.com`) for the SRDs and openly licensed books. The lists are fetched the first time they're searched, and an entry when it's picked; both are kept for 30 days like the rest.
 - Weapons, armor, gear, magic items, feats, species, backgrounds and kits: `src/rules.json`, from the System Reference Document 5.1 and 5.2 by Wizards of the Coast, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-- The blank sheet: [the official fillable 5e character sheet](https://media.wizards.com/2016/dnd/downloads/5E_CharacterSheet_Fillable.pdf), cached in `~/.cache/omasheet`.
+- The blank sheet: [the official fillable 5e character sheet](https://media.wizards.com/2016/dnd/downloads/5E_CharacterSheet_Fillable.pdf), cached in `~/.cache/charkeep`.
 - Class guides: [rpgbot.net](https://rpgbot.net), opened in the browser. It has none for the Blood Hunter or the Mystic, so they have no link.
 - Reading and writing sheets needs Python 3 and pypdf (`omarchy pkg add python-pypdf`); `src/sheet.py`, compiled into the app, does it.
 
-`omasheet <id>` opens with that character selected; the bar plugin's level-up box has a button for it.
+`charkeep <id>` opens with that character selected; the bar plugin's level-up box has a button for it.
 
 ## On Windows
 
-Omasheet also runs on Windows, for players at the table who don't use Omarchy. Download `Omasheet-windows-x64.zip` from the [latest release](https://github.com/merzeria/omasheet/releases/latest), unpack it anywhere (a USB stick works), and run `Omasheet.exe`. It needs no installer, and has Python and pypdf inside.
+Character Keeper also runs on Windows, for players at the table who don't use Omarchy. Download `CharKeep-windows-x64.zip` from the [latest release](https://github.com/merzeria/charkeep/releases/latest), unpack it anywhere (a USB stick works), and run `CharKeep.exe`. It needs no installer, and has Python and pypdf inside.
 
-Characters are kept in `Documents\Omasheet`, as on Linux, or in a folder of your choosing, such as OneDrive's (see [Backups](#backups-and-where-characters-are-kept)). *Add from PDF*, under the character list or in the ☰ menu, adds a character from their PDF sheet. For using it with the mouse, choose *Mouse* in Settings (see [Mouse or keyboard](#mouse-or-keyboard)). The app follows the Windows display language, light or dark mode, and accent colour, and uses the [Inter](https://rsms.me/inter/) font, which is bundled under the SIL Open Font License.
+Characters are kept in `Documents\CharKeep`, as on Linux, or in a folder of your choosing, such as OneDrive's (see [Backups](#backups-and-where-characters-are-kept)). *Add from PDF*, under the character list or in the ☰ menu, adds a character from their PDF sheet. For using it with the mouse, choose *Mouse* in Settings (see [Mouse or keyboard](#mouse-or-keyboard)). The app follows the Windows display language, light or dark mode, and accent colour, and uses the [Inter](https://rsms.me/inter/) font, which is bundled under the SIL Open Font License.
 
 Windows may warn about an app from an unknown publisher the first time, since the build isn't signed: choose *More info*, then *Run anyway*.
 
-When a newer version is out, a line at the top of the window says so, with a link to download it. Omasheet asks GitHub once a day which version is newest; nothing about you or your characters is sent, nothing is installed by itself, and Settings can turn it off.
+When a newer version is out, a line at the top of the window says so, with a link to download it. Character Keeper asks GitHub once a day which version is newest; nothing about you or your characters is sent, nothing is installed by itself, and Settings can turn it off.
 
 ## Building
 
@@ -238,7 +238,7 @@ It builds on Arch and Omarchy with Qt 6:
 
 ```bash
 omarchy pkg add base-devel cmake qt6-base qt6-declarative qt6-svg qt6-wayland python-pypdf
-git clone https://github.com/merzeria/omasheet.git && cd omasheet
+git clone https://github.com/merzeria/charkeep.git && cd charkeep
 bin/build
 bin/test
 cmake --install build --prefix ~/.local   # adds it to the app launcher

@@ -11,7 +11,7 @@
 #include <QVariant>
 #include <functional>
 
-// The characters the Omasheet bar plugin keeps, and a level-up for one of
+// The characters the Character Keeper bar plugin keeps, and a level-up for one of
 // them: the plan from the class table on the wiki, the player's choices one
 // step at a time, and the write to the character's sheet through sheet.py.
 class Encounter;
@@ -35,7 +35,7 @@ class Backend : public QObject {
     Q_PROPERTY(QObject *sessionLog READ sessionLogObject CONSTANT)
     // The app's settings: see settings.h.
     Q_PROPERTY(QObject *settings READ settingsObject CONSTANT)
-    // Whether a newer Omasheet is out (updates.cpp).
+    // Whether a newer Character Keeper is out (updates.cpp).
     Q_PROPERTY(QObject *updates READ updatesObject CONSTANT)
     // Syncing with SailSheet on a phone, over the home network.
     Q_PROPERTY(QObject *phoneSync READ phoneSyncObject CONSTANT)
@@ -94,7 +94,7 @@ class Backend : public QObject {
     // Where the characters are kept, and their backups (backups.cpp).
     Q_PROPERTY(QString dataFolder READ dataFolder CONSTANT)
     Q_PROPERTY(bool dataFolderIsDefault READ dataFolderIsDefault CONSTANT)
-    // Given by OMASHEET_STORE: not changed in Settings.
+    // Given by CHARKEEP_STORE: not changed in Settings.
     Q_PROPERTY(bool dataFolderFixed READ dataFolderFixed CONSTANT)
     Q_PROPERTY(QVariantList backups READ backups NOTIFY backupsChanged)
     // Trying the app on the sample party, in a folder of its own.
@@ -157,7 +157,7 @@ public:
     QVariantMap catalog() const;
     QString guideUrl() const;
     QVariantMap notice() const { return m_notice; }
-    // Where fresh sheets are saved: ~/Documents/Omasheet.
+    // Where fresh sheets are saved: ~/Documents/CharKeep.
     void setSheetFolder(const QString &folder) { m_sheetFolder = folder; }
     static QString guideFor(const QString &className, const QString &rules);
     // sheet.py for others, such as the builder: `done` gets a good reply,
@@ -443,7 +443,7 @@ private:
     SessionLog *m_log = nullptr;
     Settings *m_settings = nullptr;
     // This computer's window settings: in the config folder, or beside a
-    // list given by path (a test's, or OMASHEET_STORE's), never the user's.
+    // list given by path (a test's, or CHARKEEP_STORE's), never the user's.
     QString m_settingsPath;
     bool m_listOpen = true;
     QVariantList m_traits;

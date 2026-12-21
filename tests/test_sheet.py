@@ -625,7 +625,7 @@ class Saving(unittest.TestCase):
         return json.loads(printed.getvalue().strip().splitlines()[-1])
 
     def leftovers(self):
-        return [name for name in os.listdir(self.dir.name) if name.startswith(".omasheet-")]
+        return [name for name in os.listdir(self.dir.name) if name.startswith(".charkeep-")]
 
     def test_writes_and_keeps_the_original_as_backup(self):
         reply = self.write()

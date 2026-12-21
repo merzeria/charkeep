@@ -10,7 +10,7 @@ ApplicationWindow {
     minimumWidth: 800
     minimumHeight: 560
     visible: true
-    title: "Omasheet"
+    title: "Character Keeper"
     color: theme.background
 
     Material.theme: theme.light ? Material.Light : Material.Dark
@@ -108,7 +108,7 @@ ApplicationWindow {
     function fileName(path) { return String(path || "").split("/").pop() }
     function errorText(code) {
         switch (code) {
-        case "python": return qsTr("Omasheet needs Python 3 to read and write sheets, and it isn't installed.")
+        case "python": return qsTr("Character Keeper needs Python 3 to read and write sheets, and it isn't installed.")
         case "missing-pypdf": return qsTr("Reading PDF sheets needs pypdf. Install it with: omarchy pkg add python-pypdf")
         case "wiki-unavailable": return qsTr("The wiki couldn't be reached. Check the connection and try again.")
         case "no-such-page": return qsTr("Nothing by that name on the wikis. Try a link to its page instead.")
@@ -122,12 +122,12 @@ ApplicationWindow {
         case "no-spell-list": return qsTr("The wiki has no spell list for this class.")
         case "attunement-full": return qsTr("Only three magic items can be attuned at once. End an attunement first.")
         case "offline": return qsTr("The blank sheet couldn't be downloaded from Wizards of the Coast. Check the connection and try again.")
-        case "blank-sheet-changed": return qsTr("The blank sheet from Wizards of the Coast isn't the one Omasheet knows, so it wasn't used.")
-        case "no-folder": case "exists": return qsTr("The printable sheet couldn't be saved in Documents/Omasheet.")
-        case "card": return qsTr("The character card couldn't be saved in Documents/Omasheet.")
+        case "blank-sheet-changed": return qsTr("The blank sheet from Wizards of the Coast isn't the one Character Keeper knows, so it wasn't used.")
+        case "no-folder": case "exists": return qsTr("The printable sheet couldn't be saved in Documents/CharKeep.")
+        case "card": return qsTr("The character card couldn't be saved in Documents/CharKeep.")
         case "store-full": return qsTr("The character list is full: 50 characters.")
         case "file-chooser": return qsTr("The desktop's file chooser couldn't be opened.")
-        case "not-shared": return qsTr("That file isn't a character shared from Omasheet, or it's damaged.")
+        case "not-shared": return qsTr("That file isn't a character shared from Character Keeper, or it's damaged.")
         default: return qsTr("Something went wrong (%1).").arg(code)
         }
     }
@@ -527,14 +527,14 @@ ApplicationWindow {
                             }
                         }
                         Item { Layout.fillWidth: true }
-                        // A newer Omasheet is out: where to get it, until dismissed.
+                        // A newer Character Keeper is out: where to get it, until dismissed.
                         RowLayout {
                             objectName: "updateNotice"
                             visible: backend.updates.available
                             spacing: 2
                             Label {
                                 Layout.rightMargin: 6
-                                text: qsTr("Omasheet %1 is out").arg(backend.updates.latest)
+                                text: qsTr("Character Keeper %1 is out").arg(backend.updates.latest)
                                 color: theme.accent
                                 font.bold: true
                             }
@@ -858,7 +858,7 @@ ApplicationWindow {
                     syncing: qsTr("Syncing…"),
                     synced: qsTr("Synced with the phone at %1. Characters changed there are here now.")
                             .arg(Qt.formatTime(new Date(phoneSync.sync.lastSync), Locale.ShortFormat)),
-                    portBusy: qsTr("Port %1 is in use by another program, so the phone can't reach Omasheet.").arg(phoneSync.sync.port),
+                    portBusy: qsTr("Port %1 is in use by another program, so the phone can't reach Character Keeper.").arg(phoneSync.sync.port),
                     timedOut: qsTr("Stopped after %1 minutes without the phone. Open this again to sync.").arg(10),
                     tooManyTries: qsTr("Stopped: a wrong code was typed too often. Open this again for a new code.")
                 })[phoneSync.sync.status] || ""
@@ -925,7 +925,7 @@ ApplicationWindow {
                     { keys: win.k("add") + "  Enter  Del", action: qsTr("In the log: write a note, title a session, or remove a line") },
                     { keys: win.k("restore"), action: qsTr("In the log: put back the line just removed") },
                     { keys: win.k("print"), action: qsTr("Make a printable card of the character, or on the spells, a card for each spell") },
-                    { keys: win.k("share"), action: qsTr("Share the character as one file, with their pictures and sheet, for someone else's Omasheet") },
+                    { keys: win.k("share"), action: qsTr("Share the character as one file, with their pictures and sheet, for someone else's Character Keeper") },
                     { keys: "Space  " + win.k("previousTurn"), action: qsTr("In a fight: the next turn, or back one") },
                     { keys: win.k("add", "rollInitiative"), action: qsTr("In the party: add monsters, or roll the initiative still missing") },
                     { keys: "Enter  " + win.k("hp", "conditions"), action: qsTr("In the party: type the initiative, hit points or conditions of the highlighted one") },

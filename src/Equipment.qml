@@ -28,7 +28,7 @@ Item {
         const ownNumbers = !hasSheet || (backend.character.build && backend.character.build.skills)
         const hp = backend.character.hp || ({})
         if (ownNumbers && hp.max > 0)
-            bonus("hp", qsTr("Hit point maximum"), String(hp.max), qsTr("Change it for a homebrew trait or a feat Omasheet doesn't know"))
+            bonus("hp", qsTr("Hit point maximum"), String(hp.max), qsTr("Change it for a homebrew trait or a feat Character Keeper doesn't know"))
         bonus("ac", qsTr("Armor Class"), win.signed(equipment.acBonus || 0), qsTr("On top of armor, shield and items"))
         bonus("initiative", qsTr("Initiative"), win.signed(bonuses.initiative || 0))
         if (ownNumbers) {
@@ -77,7 +77,7 @@ Item {
         for (let m = 0; m < masteredOnly.length; m++) {
             const a = masteredOnly[m]
             out.push({ kind: "mastered", index: m, value: "", name: a.name, known: a.known,
-                       detail: a.known ? qsTr("No attack until it's carried") : qsTr("Not a weapon Omasheet knows; add it by hand"),
+                       detail: a.known ? qsTr("No attack until it's carried") : qsTr("Not a weapon Character Keeper knows; add it by hand"),
                        proficient: true, mastery: a.mastery || "", masteryText: a.masteryText || "" })
         }
         // Counting ammunition is a table's choice; reloading is counted
@@ -434,7 +434,7 @@ Item {
                 visible: page.section === "extras" ? page.rows.filter(function (r) { return r.kind !== "bonus" }).length === 0
                                                    : page.rows.length <= 5
                 text: page.section === "extras"
-                      ? (win.mouseMode ? qsTr("A row's ⋯ button changes or removes it. Add brings a feat, a proficiency, a language or a trait, such as one of a species Omasheet doesn't know.") : qsTr("←→ change the highlighted bonus. Press %1 to add a feat, a proficiency, a language or a trait, such as one of a species Omasheet doesn't know.").arg(win.k("add")))
+                      ? (win.mouseMode ? qsTr("A row's ⋯ button changes or removes it. Add brings a feat, a proficiency, a language or a trait, such as one of a species Character Keeper doesn't know.") : qsTr("←→ change the highlighted bonus. Press %1 to add a feat, a proficiency, a language or a trait, such as one of a species Character Keeper doesn't know.").arg(win.k("add")))
                       : (win.mouseMode ? qsTr("Nothing carried yet. Add brings weapons, armor, gear or magic items.") : qsTr("Nothing carried yet. Press %1 to add weapons, armor, gear or magic items.").arg(win.k("add")))
                 color: win.subtle
                 wrapMode: Text.Wrap
