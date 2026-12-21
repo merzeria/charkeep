@@ -56,8 +56,10 @@ Theme::Theme(const QString &directory, QObject *parent, const QString &hyprctl, 
     // failing both the system's own colors. Tests give their own folders and
     // only ask for the system when they want it.
     m_sources << m_directory + "/theme/colors.toml";
-    const QString cache = qEnvironmentVariableIsEmpty("XDG_CACHE_HOME") ? QDir::homePath() + "/.cache"
-                                                                         : qEnvironmentVariable("XDG_CACHE_HOME");
+    // A Flatpak's XDG_CACHE_HOME is its own; Ryoku writes the user's.
+    const QString cache = qEnvironmentVariableIsEmpty("XDG_CACHE_HOME") || qEnvironmentVariableIsSet("FLATPAK_ID")
+                              ? QDir::homePath() + "/.cache"
+                              : qEnvironmentVariable("XDG_CACHE_HOME");
     if (!ryokuColors.isEmpty())
         m_sources << ryokuColors;
     else if (directory.isEmpty())

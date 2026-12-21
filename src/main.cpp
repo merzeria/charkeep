@@ -41,7 +41,8 @@ int main(int argc, char *argv[]) {
     // Matches the window to charkeep.desktop, so the compositor (Wayland app_id)
     // and the launcher pick up the installed icon. The compiled-in copy covers
     // a run from build/, and needs qt6-svg's icon engine.
-    app.setDesktopFileName("charkeep");
+    // A Flatpak's desktop file is named for its app id.
+    app.setDesktopFileName(qEnvironmentVariableIsSet("FLATPAK_ID") ? qEnvironmentVariable("FLATPAK_ID") : QStringLiteral("charkeep"));
     app.setWindowIcon(QIcon::fromTheme("charkeep", QIcon(":/charkeep.svg")));
 
     QQuickStyle::setStyle("Material");

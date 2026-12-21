@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.merzeria.charkeep</id>
+  <name>Character Keeper</name>
+  <summary>Make D&amp;D 5e characters and keep them at the table</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.github.merzeria">
+    <name>merzeria</name>
+  </developer>
+  <description>
+    <p>Make D&amp;D 5e characters, keep what they carry, and level them up one step at a time, with everything written to their PDF sheet.</p>
+    <p>At the table it keeps hit points, conditions, rests, spells and resources, runs the party's fights in initiative order, and writes down what happened, session by session. It prints a fresh sheet, a character card and spell cards to cut out.</p>
+    <ul>
+      <li>Add characters from a D&amp;D Beyond export or the official fillable sheet</li>
+      <li>Build new ones by the 2014 or the 2024 rules, multiclassing included</li>
+      <li>Works from the keyboard or the mouse</li>
+      <li>Syncs with Character Keeper on a Sailfish OS phone</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">io.github.merzeria.charkeep.desktop</launchable>
+  <url type="homepage">https://github.com/merzeria/charkeep</url>
+  <url type="bugtracker">https://github.com/merzeria/charkeep/issues</url>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/merzeria/charkeep/main/docs/character.png</image>
+      <caption>A character's page, with a level-up waiting</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/merzeria/charkeep/main/docs/spells.png</image>
+      <caption>Spells and slots</caption>
+    </screenshot>
+  </screenshots>
+  <categories>
+    <category>Game</category>
+    <category>RolePlaying</category>
+  </categories>
+  <provides>
+    <binary>charkeep</binary>
+    <mediatype>application/x-charkeep</mediatype>
+  </provides>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="3.0.1" date="2026-12-21"/>
+    <release version="3.0.0" date="2026-12-21"/>
+  </releases>
+</component>

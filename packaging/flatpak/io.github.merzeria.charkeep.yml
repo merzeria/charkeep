@@ -1,0 +1,63 @@
+# The Flatpak: Qt from the KDE runtime, Python from the runtime with pypdf
+# beside it. Built from this checkout:
+#   flatpak run org.flatpak.Builder --user --install --force-clean \
+#     --install-deps-from=flathub build-flatpak packaging/flatpak/io.github.merzeria.charkeep.yml
+id: io.github.merzeria.charkeep
+runtime: org.kde.Platform
+runtime-version: '6.11'
+sdk: org.kde.Sdk
+command: charkeep
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # Looking up rules on the wikis and Open5e, and syncing with the phone.
+  - --share=network
+  # The characters, their sheets and pictures.
+  - --filesystem=xdg-documents/CharKeep:create
+  # Following Omarchy's or Ryoku's colours and Omarchy's language, read only.
+  - --filesystem=~/.local/state/omarchy:ro
+  - --filesystem=~/.local/share/omarchy:ro
+  - --filesystem=~/.config/omarchy:ro
+  - --filesystem=~/.cache/ryoku:ro
+modules:
+  # A venv, so `python3 -I` (as the app runs sheet.py) still finds pypdf.
+  - name: pypdf
+    buildsystem: simple
+    build-commands:
+      - python3 -m venv /app/venv
+      - /app/venv/bin/pip install --no-index --no-deps --no-compile pypdf-7.4.2-py3-none-any.whl
+      - /app/venv/bin/python3 -m compileall -q /app/venv/lib
+      # Started by the venv's own path, so Python knows it's in the venv.
+      - install -d /app/bin
+      - printf '#!/bin/sh\nexec /app/venv/bin/python3 "$@"\n' > /app/bin/python3
+      - chmod 755 /app/bin/python3
+    sources:
+      - type: file
+        url: https://files.pythonhosted.org/packages/22/9e/d1dfa9f3fe72390050fff365c34137aab93f9d46771046fdd33ba0281ada/pypdf-7.4.2-py3-none-any.whl
+        sha256: 50c057d2928b337757944aff50d9da4f72666381f9f94f3684f490f1380bd3f7
+
+  - name: charkeep
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DCHARKEEP_TESTS=OFF
+      # Flatpak updates it, so it never asks GitHub for a newer version.
+      - -DCHARKEEP_UPDATE_CHECK=OFF
+      - -DCHARKEEP_VERSION=3.0.1
+    post-install:
+      # Exported files are named for the app id.
+      - mv /app/share/applications/charkeep.desktop /app/share/applications/io.github.merzeria.charkeep.desktop
+      - sed -i 's/^Icon=charkeep$/Icon=io.github.merzeria.charkeep/' /app/share/applications/io.github.merzeria.charkeep.desktop
+      - mv /app/share/icons/hicolor/scalable/apps/charkeep.svg /app/share/icons/hicolor/scalable/apps/io.github.merzeria.charkeep.svg
+      - mv /app/share/mime/packages/charkeep.xml /app/share/mime/packages/io.github.merzeria.charkeep.xml
+      - sed -i 's/<icon name="charkeep"\/>/<icon name="io.github.merzeria.charkeep"\/>/' /app/share/mime/packages/io.github.merzeria.charkeep.xml
+      - install -Dm644 share/io.github.merzeria.charkeep.metainfo.xml /app/share/metainfo/io.github.merzeria.charkeep.metainfo.xml
+    sources:
+      - type: dir
+        path: ../..
+        skip:
+          - build
+          - build-flatpak
+          - .flatpak-builder

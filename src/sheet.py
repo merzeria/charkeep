@@ -87,10 +87,12 @@ MAX_PDF_BYTES = 50 * 1024 * 1024
 MAX_PAGE_BYTES = 3 * 1024 * 1024
 FETCH_TIMEOUT = 10
 CACHE_DAYS = 30
-# Windows keeps caches in the local app data folder, not in the home folder.
+# Windows keeps caches in the local app data folder, not in the home folder;
+# elsewhere XDG_CACHE_HOME says where (a Flatpak's own, writable one).
 CACHE_DIR = (os.path.join(os.environ["LOCALAPPDATA"], "CharKeep", "cache")
              if os.name == "nt" and os.environ.get("LOCALAPPDATA")
-             else os.path.join(os.path.expanduser("~"), ".cache", "charkeep"))
+             else os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache"),
+                               "charkeep"))
 
 HIT_DIE = {
     "artificer": 8, "barbarian": 12, "bard": 8, "cleric": 8, "druid": 8,
