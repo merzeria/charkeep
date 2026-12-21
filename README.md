@@ -232,6 +232,21 @@ Windows may warn about an app from an unknown publisher the first time, since th
 
 When a newer version is out, a line at the top of the window says so, with a link to download it. Character Keeper asks GitHub once a day which version is newest; nothing about you or your characters is sent, nothing is installed by itself, and Settings can turn it off.
 
+## On Arch, Ryoku and Omarchy
+
+Download `charkeep-<version>-x86_64.pkg.tar.zst` from the [latest release](https://github.com/merzeria/charkeep/releases/latest) and install it with pacman, which brings Qt, Python and pypdf along:
+
+```bash
+sudo pacman -U charkeep-*-x86_64.pkg.tar.zst
+```
+
+Or build the package yourself from `packaging/aur/PKGBUILD`:
+
+```bash
+git clone https://github.com/merzeria/charkeep.git && cd charkeep/packaging/aur
+makepkg -si
+```
+
 ## Building
 
 It needs Qt 6.6 or newer (Qt Quick Controls, SVG and, on Wayland, the Wayland platform plugin), CMake, a C++17 compiler, and Python 3 with pypdf.
