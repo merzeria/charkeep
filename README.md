@@ -4,7 +4,7 @@
 
 Make D&D 5e characters, keep what they carry, and level them up one step at a time, with everything written to a PDF sheet. At the table it keeps hit points, conditions, rests, spells and resources, runs the party's fights in initiative order, and writes down what happened, session by session. It prints a fresh sheet, a card to show the table who the character is, and spell cards to cut out.
 
-It runs on Linux (built and tested on Arch) and on Windows, and works from the keyboard or the mouse, as you like. It follows the desktop's colours, light or dark mode and language: Omarchy's theme or Ryoku's wallpaper colours when it finds them, and otherwise the system's own. On Omarchy it can share its characters with the [Omasheet panel](https://github.com/merzeria/omasheet-plugin) in the bar, which adds a dice tray; either can keep hit points and XP at the table. On a Sailfish OS phone, [SailSheet](https://github.com/merzeria/sailsheet) takes the characters to the table and syncs them back.
+It runs on Linux (built and tested on Arch) and on Windows, and works from the keyboard or the mouse, as you like. It follows the desktop's colours, light or dark mode and language: Omarchy's theme or Ryoku's wallpaper colours when it finds them, and otherwise the system's own. On Omarchy it can share its characters with the [Omasheet panel](https://github.com/merzeria/omasheet-plugin) in the bar, which adds a dice tray; either can keep hit points and XP at the table. On a Sailfish OS phone, [Character Keeper for Sailfish OS](https://github.com/merzeria/charkeep-sailfish) takes the characters to the table and syncs them back.
 
 ## Getting started
 
@@ -145,7 +145,7 @@ It works with the official fillable 5e sheet and with D&D Beyond's PDF exports. 
 
 ## On your phone
 
-[SailSheet](https://github.com/merzeria/sailsheet) is Character Keeper for Sailfish OS phones: hit points, rolls, spells, rests, the party's fights, level-ups and the rest, at the table. **Sync with phone** in the ☰ menu brings the two together over your home network: Character Keeper shows this computer's address and a 6-digit code to type on the phone, and both end up with the same characters, sheets and pictures. Where both changed the same thing, what changes at the table (hit points, slots, resources, conditions, coins and gear) comes from the phone, and the rest from the computer. Character Keeper listens only while that window is open, for ten minutes at most, and backs up the list first. If the phone can't reach the computer, let port 52790 in through the firewall from your home network.
+[Character Keeper for Sailfish OS](https://github.com/merzeria/charkeep-sailfish) is the phone version, version 2.0.0 or later: hit points, rolls, spells, rests, the party's fights, level-ups and the rest, at the table. **Sync with phone** in the ☰ menu brings the two together over your home network: Character Keeper shows this computer's address and a 6-digit code to type on the phone, and both end up with the same characters, sheets and pictures. Where both changed the same thing, what changes at the table (hit points, slots, resources, conditions, coins and gear) comes from the phone, and the rest from the computer. Character Keeper listens only while that window is open, for ten minutes at most, and backs up the list first. If the phone can't reach the computer, let port 52790 in through the firewall from your home network.
 
 A single character can also go to the phone as a shared `.charkeep` file.
 

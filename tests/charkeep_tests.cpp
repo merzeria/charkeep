@@ -306,7 +306,7 @@ struct Window {
 
 } // namespace
 
-// One request to the phone sync, as SailSheet makes it: {status, body}.
+// One request to the phone sync, as the phone app makes it: {status, body}.
 struct SyncReply {
     int status = 0;
     QByteArray body;

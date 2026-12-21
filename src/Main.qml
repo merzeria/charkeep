@@ -791,7 +791,7 @@ ApplicationWindow {
 
     RulesReference { id: rulesReference }
 
-    // Syncing with SailSheet on a phone: listens while this is open, and
+    // Syncing with Character Keeper on a phone: listens while this is open, and
     // shows the address and code to type on the phone.
     Popup {
         id: phoneSync
@@ -825,7 +825,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 visible: phoneSync.sync.running
-                text: qsTr("In SailSheet on the phone, pull down and choose Sync, then type this computer's address and the code. The phone and this computer need to be on the same network.")
+                text: qsTr("In Character Keeper on the phone, pull down and choose Sync, then type this computer's address and the code. The phone and this computer need to be on the same network.")
             }
             GridLayout {
                 columns: 2

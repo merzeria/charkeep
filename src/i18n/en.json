@@ -1000,7 +1000,7 @@
   "Before syncing with a phone": "Before syncing with a phone",
   "Code": "Code",
   "If the phone can't reach this computer, a firewall may be in the way: let port %1 in from your home network.": "If the phone can't reach this computer, a firewall may be in the way: let port %1 in from your home network.",
-  "In SailSheet on the phone, pull down and choose Sync, then type this computer's address and the code. The phone and this computer need to be on the same network.": "In SailSheet on the phone, pull down and choose Sync, then type this computer's address and the code. The phone and this computer need to be on the same network.",
+  "In Character Keeper on the phone, pull down and choose Sync, then type this computer's address and the code. The phone and this computer need to be on the same network.": "In Character Keeper on the phone, pull down and choose Sync, then type this computer's address and the code. The phone and this computer need to be on the same network.",
   "No network": "No network",
   "Port %1 is in use by another program, so the phone can't reach Character Keeper.": "Port %1 is in use by another program, so the phone can't reach Character Keeper.",
   "Stopped after %1 minutes without the phone. Open this again to sync.": "Stopped after %1 minutes without the phone. Open this again to sync.",

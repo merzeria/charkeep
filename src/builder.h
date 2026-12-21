@@ -58,7 +58,7 @@ public:
     QVariantMap scores() const;
     int pointsLeft() const;
     // Ability scores may be rolled this many times, each roll replacing the
-    // last, as many tables allow (SailSheet's rules.py the same).
+    // last, as many tables allow (the phone app's rules.py the same).
     static constexpr int kMaxRolls = 3;
     int rollsUsed() const;
     int rollsLeft() const { return kMaxRolls - rollsUsed(); }

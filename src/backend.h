@@ -37,7 +37,7 @@ class Backend : public QObject {
     Q_PROPERTY(QObject *settings READ settingsObject CONSTANT)
     // Whether a newer Character Keeper is out (updates.cpp).
     Q_PROPERTY(QObject *updates READ updatesObject CONSTANT)
-    // Syncing with SailSheet on a phone, over the home network.
+    // Syncing with Character Keeper on a phone, over the home network.
     Q_PROPERTY(QObject *phoneSync READ phoneSyncObject CONSTANT)
     Q_PROPERTY(QString defaultPictureStyle READ defaultPictureStyle CONSTANT)
     Q_PROPERTY(int targetLevel READ targetLevel NOTIFY currentChanged)

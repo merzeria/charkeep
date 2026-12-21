@@ -8,7 +8,7 @@
 class QTcpServer;
 class QTcpSocket;
 
-// Lets SailSheet, the Sailfish OS companion app, sync with this computer
+// Lets Character Keeper on a Sailfish OS phone sync with this computer
 // over the home network. Runs only while the user has it open, for at most
 // kMinutes, and answers only requests carrying the code it shows. The phone
 // does the merging; this side only hands over and takes back the list and
