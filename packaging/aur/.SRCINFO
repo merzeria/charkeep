@@ -1,6 +1,6 @@
 pkgbase = charkeep
 	pkgdesc = Make D&D 5e characters, keep them at the table, and level them up on their PDF sheets
-	pkgver = 3.0.1
+	pkgver = 3.0.2
 	pkgrel = 1
 	url = https://github.com/merzeria/charkeep
 	arch = x86_64
@@ -16,7 +16,7 @@ pkgbase = charkeep
 	depends = qt6-declarative
 	depends = qt6-svg
 	optdepends = qt6-wayland: native Wayland windows
-	source = charkeep-3.0.1.tar.gz::https://github.com/merzeria/charkeep/archive/refs/tags/v3.0.1.tar.gz
-	sha256sums = 208bab6575581902fb13da5572ef4f42e6b89c8ef51c139e2cf3804c66bb90c1
+	source = charkeep-3.0.2.tar.gz::https://github.com/merzeria/charkeep/archive/refs/tags/v3.0.2.tar.gz
+	sha256sums = ed9c52006fe87d31bb4d43a6512ec9af43cb05fa69508198b1b34b88a9f24fef
 
 pkgname = charkeep

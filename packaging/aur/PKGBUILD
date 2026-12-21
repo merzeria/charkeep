@@ -1,6 +1,6 @@
 # Maintainer: merzeria <84082125+merzeria@users.noreply.github.com>
 pkgname=charkeep
-pkgver=3.0.1
+pkgver=3.0.2
 pkgrel=1
 pkgdesc='Make D&D 5e characters, keep them at the table, and level them up on their PDF sheets'
 arch=(x86_64 aarch64)
@@ -10,7 +10,7 @@ depends=(gcc-libs glibc hicolor-icon-theme python python-pypdf qt6-base qt6-decl
 makedepends=(cmake)
 optdepends=('qt6-wayland: native Wayland windows')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('208bab6575581902fb13da5572ef4f42e6b89c8ef51c139e2cf3804c66bb90c1')
+sha256sums=('ed9c52006fe87d31bb4d43a6512ec9af43cb05fa69508198b1b34b88a9f24fef')
 
 build() {
   # pacman updates it, so it never asks GitHub for a newer version.
